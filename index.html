@@ -2,7 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0a10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="MTG KB">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <title>MTG Commander Knowledge Base</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -489,9 +495,73 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
   .stat-box .stat-num{font-size:1.25rem}
   .stat-box .stat-desc{font-size:.54rem}
 }
+
+/* PWA INSTALL BANNER */
+.pwa-install-banner{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:200;background:linear-gradient(135deg,var(--purple-deep),var(--purple));color:#fff;padding:12px 20px;border-radius:var(--pill);display:flex;align-items:center;gap:10px;box-shadow:var(--shadow-2);cursor:pointer;animation:slideUp .4s var(--ease);font-size:.85rem;font-weight:600;white-space:nowrap}
+.pwa-install-banner .pwa-icon{font-size:1.3rem}
+.pwa-install-banner .pwa-close{background:none;border:none;color:rgba(255,255,255,.7);font-size:1.1rem;padding:0 0 0 8px;cursor:pointer}
+.pwa-install-banner.hidden{display:none}
+@keyframes slideUp{from{opacity:0;transform:translateX(-50%) translateY(20px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+
+/* FTU ONBOARDING OVERLAY */
+.ftu-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;animation:fadeIn .3s ease}
+.ftu-overlay.hidden{display:none}
+.ftu-container{width:90%;max-width:380px;max-height:85vh;overflow-y:auto;text-align:center}
+.ftu-logo{font-size:3rem;margin-bottom:8px}
+.ftu-title{font-size:1.5rem;font-weight:700;margin-bottom:4px;background:linear-gradient(135deg,var(--purple-light),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.ftu-subtitle{color:var(--text-muted);font-size:.85rem;margin-bottom:24px}
+.ftu-cards{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
+.ftu-card{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--card-radius);padding:16px;text-align:left;display:flex;gap:12px;align-items:flex-start}
+.ftu-card-icon{font-size:1.5rem;flex-shrink:0;margin-top:2px}
+.ftu-card h3{font-size:.9rem;font-weight:600;margin-bottom:4px;color:var(--text)}
+.ftu-card p{font-size:.78rem;color:var(--text-muted);line-height:1.4}
+.ftu-start-btn{width:100%;padding:14px;background:linear-gradient(135deg,var(--purple),var(--purple-deep));color:#fff;border:none;border-radius:var(--pill);font-size:1rem;font-weight:700;cursor:pointer;box-shadow:var(--glow);transition:var(--transition)}
+.ftu-start-btn:active{transform:scale(.97)}
+.ftu-skip{margin-top:12px;color:var(--text-dim);font-size:.78rem;cursor:pointer;background:none;border:none}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
 </style>
 </head>
 <body>
+
+<!-- FTU Onboarding Overlay -->
+<div class="ftu-overlay hidden" id="ftuOverlay">
+  <div class="ftu-container">
+    <div class="ftu-logo">🃏</div>
+    <div class="ftu-title">MTG Commander KB</div>
+    <div class="ftu-subtitle">Your personal Commander deck companion</div>
+    <div class="ftu-cards">
+      <div class="ftu-card">
+        <span class="ftu-card-icon">📸</span>
+        <div><h3>Scan Cards</h3><p>Point your camera at any MTG card to instantly identify it and add it to your collection.</p></div>
+      </div>
+      <div class="ftu-card">
+        <span class="ftu-card-icon">🃏</span>
+        <div><h3>Manage Your Deck</h3><p>Browse your deck list, search by name, and filter by type, mana value, color, or rarity.</p></div>
+      </div>
+      <div class="ftu-card">
+        <span class="ftu-card-icon">🔄</span>
+        <div><h3>Swap & Compare</h3><p>Find better cards by comparing stats side by side, and swap them directly into your deck.</p></div>
+      </div>
+      <div class="ftu-card">
+        <span class="ftu-card-icon">📋</span>
+        <div><h3>Wishlist & Inventory</h3><p>Track cards you want to buy and cards you already own outside your deck.</p></div>
+      </div>
+      <div class="ftu-card">
+        <span class="ftu-card-icon">📖</span>
+        <div><h3>Learn Strategy</h3><p>Built-in rules reference, keyword glossary, and strategy guides for Commander format.</p></div>
+      </div>
+    </div>
+    <button class="ftu-start-btn" onclick="closeFtu()">Let's Go!</button>
+    <button class="ftu-skip" onclick="closeFtu()">Skip intro</button>
+  </div>
+</div>
+
+<!-- PWA Install Banner -->
+<div class="pwa-install-banner hidden" id="pwaInstallBanner" onclick="installPwa()">
+  <span class="pwa-icon">📲</span>
+  <span>Install as App</span>
+  <button class="pwa-close" onclick="event.stopPropagation();dismissInstallBanner()">&times;</button>
+</div>
 
 <header class="app-header">
   <h1>MTG Commander KB <span id="deckNameHeader">Wretched Ranks</span><button class="profile-btn" id="profileBtn" onclick="openProfile()" title="Profile &amp; sync">Sign in</button></h1>
@@ -1044,6 +1114,7 @@ function renderAll() {
 
 // ==================== INIT ====================
 function init() {
+  checkFtu();
   loadCardCache();
   loadAuth();
   loadState();
@@ -4017,6 +4088,56 @@ function showToast(msg) {
   toast.textContent = msg;
   toast.classList.add('show');
   setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// ==================== PWA INSTALL ====================
+let deferredPrompt = null;
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const dismissed = localStorage.getItem('mtg_pwa_dismissed');
+  if (!dismissed) {
+    document.getElementById('pwaInstallBanner').classList.remove('hidden');
+  }
+});
+
+function installPwa() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then((result) => {
+    deferredPrompt = null;
+    document.getElementById('pwaInstallBanner').classList.add('hidden');
+    if (result.outcome === 'accepted') {
+      showToast('App installed!');
+    }
+  });
+}
+
+function dismissInstallBanner() {
+  document.getElementById('pwaInstallBanner').classList.add('hidden');
+  localStorage.setItem('mtg_pwa_dismissed', '1');
+}
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('pwaInstallBanner').classList.add('hidden');
+  deferredPrompt = null;
+});
+
+// ==================== FIRST TIME USER (FTU) ====================
+function checkFtu() {
+  if (!localStorage.getItem('mtg_ftu_done')) {
+    document.getElementById('ftuOverlay').classList.remove('hidden');
+  }
+}
+
+function closeFtu() {
+  document.getElementById('ftuOverlay').classList.add('hidden');
+  localStorage.setItem('mtg_ftu_done', '1');
 }
 
 // ==================== START ====================

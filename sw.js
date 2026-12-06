@@ -1,7 +1,7 @@
-const CACHE_NAME = 'mtg-kb-v1';
+const CACHE_NAME = 'mtg-kb-v2';
 const PRECACHE = [
-  '/mtg/',
-  '/mtg/index.html'
+  './',
+  './index.html'
 ];
 
 self.addEventListener('install', (event) => {
@@ -24,7 +24,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
   // Network-first for API calls
-  if (url.pathname.startsWith('/mtg/api/') || url.hostname === 'api.scryfall.com') {
+  if (url.pathname.includes('/api/') || url.hostname === 'api.scryfall.com') {
     event.respondWith(
       fetch(event.request)
         .then(resp => {

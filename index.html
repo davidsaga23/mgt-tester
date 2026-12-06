@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MTG Commander Knowledge Base</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0d0d14;--bg2:#151525;--bg3:#1e1e35;--bg4:#2a2a4a;
+  --purple:#7b2d8e;--purple-light:#9b4dbe;--gold:#d4a844;
+  --text:#e8e8e8;--text-muted:#8888a8;--text-dim:#666688;
+  --danger:#c0392b;--success:#27ae60;--blue:#2980b9;
+  --card-radius:8px;--transition:0.2s ease;
+}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+a{color:var(--purple-light);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* HEADER */
+.app-header{background:var(--bg2);border-bottom:2px solid var(--purple);padding:12px 16px;position:sticky;top:0;z-index:100}
+.app-header h1{font-size:1.1rem;color:var(--gold);margin-bottom:8px;display:flex;align-items:center;gap:8px}
+.app-header h1 span{font-size:0.75rem;color:var(--text-muted);font-weight:normal}
+.nav-tabs{display:flex;gap:4px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.nav-tabs::-webkit-scrollbar{display:none}
+.nav-tab{background:var(--bg3);color:var(--text-muted);border:1px solid transparent;border-radius:6px 6px 0 0;padding:8px 14px;font-size:0.8rem;cursor:pointer;white-space:nowrap;transition:var(--transition)}
+.nav-tab:hover{background:var(--bg4);color:var(--text)}
+.nav-tab.active{background:var(--purple);color:#fff;border-color:var(--purple)}
+
+/* MAIN */
+main{padding:12px;max-width:960px;margin:0 auto}
+.tab-content{display:none}
+.tab-content.active{display:block}
+
+/* SECTION HEADERS */
+.section-title{font-size:1rem;color:var(--gold);margin:16px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--bg4)}
+.section-subtitle{font-size:0.85rem;color:var(--text-muted);margin-bottom:12px}
+
+/* SEARCH BAR */
+.search-bar{position:relative;margin-bottom:16px}
+.search-bar input{width:100%;padding:10px 14px;padding-right:40px;background:var(--bg3);border:1px solid var(--bg4);border-radius:var(--card-radius);color:var(--text);font-size:0.9rem;outline:none;transition:var(--transition)}
+.search-bar input:focus{border-color:var(--purple)}
+.search-bar input::placeholder{color:var(--text-dim)}
+.search-bar .clear-btn{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:1.1rem;display:none}
+.search-bar input:not(:placeholder-shown) ~ .clear-btn{display:block}
+
+/* FILTER CHIPS */
+.filter-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.filter-chip{background:var(--bg3);border:1px solid var(--bg4);border-radius:16px;padding:4px 12px;font-size:0.75rem;color:var(--text-muted);cursor:pointer;transition:var(--transition)}
+.filter-chip:hover,.filter-chip.active{background:var(--purple);color:#fff;border-color:var(--purple)}
+
+/* CARD GRID */
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.card-item{background:var(--bg3);border-radius:var(--card-radius);overflow:hidden;cursor:pointer;transition:var(--transition);position:relative}
+.card-item:hover{transform:translateY(-2px);box-shadow:0 4px 15px rgba(123,45,142,0.3)}
+.card-item img{width:100%;aspect-ratio:488/680;object-fit:cover;display:block;background:var(--bg4)}
+.card-item .card-label{padding:6px 8px;font-size:0.7rem;line-height:1.2}
+.card-item .card-label .card-name{color:var(--text);font-weight:600}
+.card-item .card-label .card-type{color:var(--text-dim);font-size:0.65rem}
+.card-item .card-qty{position:absolute;top:4px;right:4px;background:var(--purple);color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:0.65rem;font-weight:bold}
+.card-item .remove-btn{position:absolute;top:4px;left:4px;background:var(--danger);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:0.75rem;cursor:pointer;display:none;align-items:center;justify-content:center}
+.card-item:hover .remove-btn{display:flex}
+.card-item .swap-btn{position:absolute;top:4px;left:4px;background:var(--success);color:#fff;border:none;border-radius:50%;width:20px;height:20px;font-size:0.75rem;cursor:pointer;display:none;align-items:center;justify-content:center}
+.card-item:hover .swap-btn{display:flex}
+
+/* DECK COUNT WARNING */
+.deck-warning{background:#4a2800;border:1px solid var(--gold);border-radius:var(--card-radius);padding:8px 12px;margin-bottom:12px;font-size:0.8rem;color:var(--gold)}
+.deck-ok{background:#0a2a0a;border:1px solid var(--success);border-radius:var(--card-radius);padding:8px 12px;margin-bottom:12px;font-size:0.8rem;color:var(--success)}
+
+/* INVENTORY BADGE */
+.inv-badge{background:var(--blue);color:#fff;padding:2px 8px;border-radius:10px;font-size:0.7rem;margin-left:6px}
+
+/* TYPE GROUP */
+.type-group{margin-bottom:20px}
+.type-group-header{display:flex;justify-content:space-between;align-items:center;padding:8px 0;cursor:pointer}
+.type-group-header h3{font-size:0.85rem;color:var(--purple-light)}
+.type-group-header .count{font-size:0.75rem;color:var(--text-dim);background:var(--bg4);padding:2px 8px;border-radius:10px}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.85);z-index:200;padding:16px;overflow-y:auto;align-items:flex-start;justify-content:center}
+.modal-overlay.active{display:flex}
+.modal-content{background:var(--bg2);border-radius:12px;max-width:500px;width:100%;margin:auto;overflow:hidden;border:1px solid var(--bg4)}
+.modal-card-img{width:100%;max-width:300px;margin:16px auto;display:block;border-radius:var(--card-radius)}
+.modal-details{padding:16px}
+.modal-details h2{font-size:1rem;color:var(--gold);margin-bottom:4px}
+.modal-details .modal-type{color:var(--text-muted);font-size:0.8rem;margin-bottom:8px}
+.modal-details .modal-oracle{font-size:0.85rem;line-height:1.5;margin-bottom:12px;color:var(--text);white-space:pre-wrap}
+.modal-details .modal-meta{font-size:0.75rem;color:var(--text-dim)}
+.modal-close{position:absolute;top:12px;right:16px;background:none;border:none;color:var(--text);font-size:1.5rem;cursor:pointer}
+.modal-actions{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--bg4)}
+.modal-actions button{flex:1;padding:8px;border-radius:6px;border:none;cursor:pointer;font-size:0.8rem;font-weight:600;transition:var(--transition)}
+.btn-add{background:var(--success);color:#fff}
+.btn-add:hover{filter:brightness(1.2)}
+.btn-remove{background:var(--danger);color:#fff}
+.btn-remove:hover{filter:brightness(1.2)}
+.btn-secondary{background:var(--bg4);color:var(--text)}
+.btn-secondary:hover{background:var(--bg3)}
+
+/* KEYWORD LIST */
+.keyword-card{background:var(--bg3);border-radius:var(--card-radius);padding:12px;margin-bottom:8px;border-left:3px solid var(--purple)}
+.keyword-card.zombie-relevant{border-left-color:var(--gold)}
+.keyword-card h3{font-size:0.85rem;color:var(--text);margin-bottom:4px;display:flex;align-items:center;gap:6px}
+.keyword-card h3 .kw-badge{font-size:0.6rem;padding:2px 6px;border-radius:8px;background:var(--bg4);color:var(--text-dim)}
+.keyword-card h3 .zombie-badge{background:var(--gold);color:#000;font-weight:bold}
+.keyword-card p{font-size:0.8rem;color:var(--text-muted);line-height:1.4}
+.keyword-card .kw-example{font-size:0.75rem;color:var(--text-dim);margin-top:4px;font-style:italic}
+
+/* RULES SECTION */
+.rule-card{background:var(--bg3);border-radius:var(--card-radius);padding:14px;margin-bottom:10px}
+.rule-card h3{font-size:0.85rem;color:var(--purple-light);margin-bottom:6px}
+.rule-card p{font-size:0.8rem;color:var(--text-muted);line-height:1.5}
+.rule-card .rule-highlight{color:var(--gold);font-weight:bold}
+
+/* TEST DRAW */
+.draw-controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.draw-controls button{padding:8px 16px;border-radius:6px;border:none;cursor:pointer;font-size:0.8rem;font-weight:600;transition:var(--transition)}
+.btn-draw{background:var(--purple);color:#fff}
+.btn-draw:hover{background:var(--purple-light)}
+.btn-mulligan{background:var(--gold);color:#000}
+.btn-mulligan:hover{filter:brightness(1.1)}
+.draw-info{font-size:0.8rem;color:var(--text-muted);margin-bottom:8px}
+.hand-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.hand-card{border-radius:6px;overflow:hidden;transition:var(--transition)}
+.hand-card img{width:100%;display:block;border-radius:6px}
+.hand-card:hover{transform:scale(1.05)}
+.draw-stats{background:var(--bg3);border-radius:var(--card-radius);padding:12px;margin-top:12px;font-size:0.8rem}
+.draw-stats .stat-row{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--bg4)}
+.draw-stats .stat-row:last-child{border-bottom:none}
+.draw-stats .stat-label{color:var(--text-muted)}
+.draw-stats .stat-value{color:var(--gold);font-weight:bold}
+
+/* SEARCH RESULTS */
+.search-results{margin-top:12px}
+.search-status{font-size:0.8rem;color:var(--text-muted);margin-bottom:10px}
+.loading{text-align:center;padding:20px;color:var(--text-dim)}
+.loading::after{content:'';display:inline-block;width:16px;height:16px;border:2px solid var(--purple);border-top-color:transparent;border-radius:50%;animation:spin 0.8s linear infinite;margin-left:8px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* DECK STATS BAR */
+.deck-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(80px,1fr));gap:8px;margin-bottom:16px}
+.stat-box{background:var(--bg3);border-radius:var(--card-radius);padding:8px;text-align:center}
+.stat-box .stat-num{font-size:1.2rem;font-weight:bold;color:var(--gold)}
+.stat-box .stat-desc{font-size:0.65rem;color:var(--text-dim)}
+
+/* COMMANDER FEATURE */
+.commander-feature{display:flex;gap:12px;align-items:flex-start;background:var(--bg3);border-radius:var(--card-radius);padding:12px;margin-bottom:16px;border:1px solid var(--purple)}
+.commander-feature img{width:120px;border-radius:6px;flex-shrink:0}
+.commander-feature .cmd-info h2{font-size:0.95rem;color:var(--gold);margin-bottom:4px}
+.commander-feature .cmd-info p{font-size:0.75rem;color:var(--text-muted);line-height:1.4}
+
+/* STRATEGY SECTION */
+.strategy-card{background:var(--bg3);border-radius:var(--card-radius);padding:14px;margin-bottom:10px;border-left:3px solid var(--gold)}
+.strategy-card h3{font-size:0.85rem;color:var(--gold);margin-bottom:6px}
+.strategy-card p,.strategy-card ul{font-size:0.8rem;color:var(--text-muted);line-height:1.5}
+.strategy-card ul{padding-left:16px;margin-top:4px}
+.strategy-card li{margin-bottom:4px}
+
+/* EMPTY STATE */
+.empty-state{text-align:center;padding:40px 20px;color:var(--text-dim)}
+.empty-state p{margin-bottom:8px}
+
+/* TOAST */
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--success);color:#fff;padding:10px 20px;border-radius:8px;font-size:0.8rem;z-index:300;opacity:0;transition:opacity 0.3s;pointer-events:none}
+.toast.show{opacity:1}
+
+/* RESPONSIVE */
+@media(max-width:480px){
+  .card-grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+  .hand-grid{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}
+  .commander-feature{flex-direction:column;align-items:center;text-align:center}
+  .commander-feature img{width:160px}
+  .modal-card-img{max-width:200px}
+}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <h1>MTG Commander KB <span>Wretched Ranks</span></h1>
+  <div class="nav-tabs">
+    <button class="nav-tab active" data-tab="deck">My Deck</button>
+    <button class="nav-tab" data-tab="inventory" id="invTab">Inventory <span class="inv-badge" id="invCount">0</span></button>
+    <button class="nav-tab" data-tab="search">Card Search</button>
+    <button class="nav-tab" data-tab="draw">Test Draw</button>
+    <button class="nav-tab" data-tab="keywords">Keywords</button>
+    <button class="nav-tab" data-tab="rules">Rules</button>
+    <button class="nav-tab" data-tab="strategy">Strategy</button>
+  </div>
+</header>
+
+<main>
+  <!-- MY DECK TAB -->
+  <div id="tab-deck" class="tab-content active">
+    <div class="deck-stats" id="deckStats"></div>
+    <div class="commander-feature" id="commanderFeature"></div>
+    <div id="deckContent"></div>
+  </div>
+
+  <!-- INVENTORY TAB -->
+  <div id="tab-inventory" class="tab-content">
+    <h2 class="section-title">Card Inventory</h2>
+    <p class="section-subtitle">Cards you own but aren't in your active deck. Tap a card to swap it in.</p>
+    <div class="search-bar">
+      <input type="text" id="invSearchInput" placeholder="Filter inventory..." autocomplete="off">
+      <button class="clear-btn" onclick="clearInvSearch()">&times;</button>
+    </div>
+    <div id="invContent"></div>
+  </div>
+
+  <!-- CARD SEARCH TAB -->
+  <div id="tab-search" class="tab-content">
+    <h2 class="section-title">Search Cards (Scryfall)</h2>
+    <p class="section-subtitle">Search for any Magic card. Click a card to see details or add it to your deck.</p>
+    <div class="search-bar">
+      <input type="text" id="cardSearchInput" placeholder="Search by card name..." autocomplete="off">
+      <button class="clear-btn" onclick="clearSearch()">&times;</button>
+    </div>
+    <div class="filter-row">
+      <span class="filter-chip active" data-color="any">Any Color</span>
+      <span class="filter-chip" data-color="B">Black</span>
+      <span class="filter-chip" data-color="W">White</span>
+      <span class="filter-chip" data-color="U">Blue</span>
+      <span class="filter-chip" data-color="R">Red</span>
+      <span class="filter-chip" data-color="G">Green</span>
+      <span class="filter-chip" data-color="C">Colorless</span>
+    </div>
+    <div id="searchResults" class="search-results"></div>
+  </div>
+
+  <!-- TEST DRAW TAB -->
+  <div id="tab-draw" class="tab-content">
+    <h2 class="section-title">Test Draw Simulator</h2>
+    <p class="section-subtitle">Practice opening hands from your deck. Great for checking mana curve and card synergies solo.</p>
+    <div class="draw-controls">
+      <button class="btn-draw" onclick="drawHand()">Draw 7</button>
+      <button class="btn-mulligan" onclick="mulligan()" id="mulliganBtn" disabled>Mulligan</button>
+      <button class="btn-draw" onclick="drawOne()" id="drawOneBtn" disabled>Draw +1</button>
+    </div>
+    <div class="draw-info" id="drawInfo"></div>
+    <div class="hand-grid" id="handGrid"></div>
+    <div class="draw-stats" id="drawStats" style="display:none"></div>
+  </div>
+
+  <!-- KEYWORDS TAB -->
+  <div id="tab-keywords" class="tab-content">
+    <h2 class="section-title">Keyword Encyclopedia</h2>
+    <p class="section-subtitle">Gold border = especially relevant to your zombie deck.</p>
+    <div class="search-bar">
+      <input type="text" id="keywordSearch" placeholder="Filter keywords..." autocomplete="off">
+      <button class="clear-btn" onclick="clearKeywordSearch()">&times;</button>
+    </div>
+    <div class="filter-row">
+      <span class="filter-chip kw-filter active" data-cat="all">All</span>
+      <span class="filter-chip kw-filter" data-cat="combat">Combat</span>
+      <span class="filter-chip kw-filter" data-cat="ability">Ability</span>
+      <span class="filter-chip kw-filter" data-cat="mechanic">Game Mechanic</span>
+      <span class="filter-chip kw-filter" data-cat="zombie">Zombie-Relevant</span>
+    </div>
+    <div id="keywordList"></div>
+  </div>
+
+  <!-- RULES TAB -->
+  <div id="tab-rules" class="tab-content">
+    <h2 class="section-title">Commander Quick Reference</h2>
+    <div id="rulesContent"></div>
+  </div>
+
+  <!-- STRATEGY TAB -->
+  <div id="tab-strategy" class="tab-content">
+    <h2 class="section-title">Wretched Ranks Strategy Guide</h2>
+    <div id="strategyContent"></div>
+  </div>
+</main>
+
+<!-- CARD DETAIL MODAL -->
+<div class="modal-overlay" id="cardModal">
+  <div class="modal-content">
+    <img class="modal-card-img" id="modalImg" src="" alt="">
+    <div class="modal-details">
+      <h2 id="modalName"></h2>
+      <div class="modal-type" id="modalType"></div>
+      <div class="modal-oracle" id="modalOracle"></div>
+      <div class="modal-meta" id="modalMeta"></div>
+    </div>
+    <div class="modal-actions" id="modalActions"></div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== DECK DATA ====================
+const PRECON_DECK = [
+  // Commander
+  {name:"Ghoulcaller Gisa",type:"creature",subtype:"Legendary Creature - Human Wizard",qty:1,isCommander:true},
+  // Creatures
+  {name:"Ayara, First of Locthwain",type:"creature",subtype:"Legendary Creature - Elf Noble",qty:1},
+  {name:"Carrion Feeder",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Cemetery Reaper",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Champion of the Perished",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Cryptbreaker",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Death Baron",type:"creature",subtype:"Creature - Zombie Wizard",qty:1},
+  {name:"Diregraf Colossus",type:"creature",subtype:"Creature - Zombie Giant",qty:1},
+  {name:"Eternal Taskmaster",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Fleshbag Marauder",type:"creature",subtype:"Creature - Zombie Warrior",qty:1},
+  {name:"God-Eternal Bontu",type:"creature",subtype:"Legendary Creature - Zombie God",qty:1},
+  {name:"Grave Titan",type:"creature",subtype:"Creature - Giant",qty:1},
+  {name:"Graveborn Muse",type:"creature",subtype:"Creature - Zombie Spirit",qty:1},
+  {name:"Gravecrawler",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Gray Merchant of Asphodel",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Headless Rider",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Josu Vess, Lich Knight",type:"creature",subtype:"Legendary Creature - Zombie Knight",qty:1},
+  {name:"Kalitas, Traitor of Ghet",type:"creature",subtype:"Legendary Creature - Vampire Warrior",qty:1},
+  {name:"Liliana's Reaver",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Lord of the Accursed",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Lord of the Undead",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Midnight Reaper",type:"creature",subtype:"Creature - Zombie Knight",qty:1},
+  {name:"Mire Triton",type:"creature",subtype:"Creature - Zombie Merfolk",qty:1},
+  {name:"Noxious Ghoul",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Razorlash Transmogrant",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Soulless One",type:"creature",subtype:"Creature - Zombie Avatar",qty:1},
+  {name:"Undead Augur",type:"creature",subtype:"Creature - Zombie Wizard",qty:1},
+  {name:"Undead Butler",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Undead Warchief",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Vengeful Dead",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Wight of Precinct Six",type:"creature",subtype:"Creature - Zombie",qty:1},
+  {name:"Zul Ashur, Lich Lord",type:"creature",subtype:"Legendary Creature - Zombie Wizard",qty:1},
+  // Instants
+  {name:"Consumed by Greed",type:"instant",qty:1},
+  {name:"Consuming Corruption",type:"instant",qty:1},
+  {name:"Go for the Throat",type:"instant",qty:1},
+  {name:"Tendrils of Corruption",type:"instant",qty:1},
+  {name:"Withering Torment",type:"instant",qty:1},
+  // Sorceries
+  {name:"Ambition's Cost",type:"sorcery",qty:1},
+  {name:"Army of the Damned",type:"sorcery",qty:1},
+  {name:"Cemetery Recruitment",type:"sorcery",qty:1},
+  {name:"Moan of the Unhallowed",type:"sorcery",qty:1},
+  {name:"Mutilate",type:"sorcery",qty:1},
+  {name:"Necrotic Hex",type:"sorcery",qty:1},
+  {name:"Night's Whisper",type:"sorcery",qty:1},
+  {name:"Sign in Blood",type:"sorcery",qty:1},
+  {name:"Syphon Flesh",type:"sorcery",qty:1},
+  // Enchantments
+  {name:"Bad Moon",type:"enchantment",qty:1},
+  {name:"Endless Ranks of the Dead",type:"enchantment",qty:1},
+  {name:"Liliana's Mastery",type:"enchantment",qty:1},
+  {name:"Marchesa's Decree",type:"enchantment",qty:1},
+  {name:"Open the Graves",type:"enchantment",qty:1},
+  {name:"Oversold Cemetery",type:"enchantment",qty:1},
+  {name:"Phyrexian Arena",type:"enchantment",qty:1},
+  // Artifacts
+  {name:"Arcane Signet",type:"artifact",qty:1},
+  {name:"Bontu's Monument",type:"artifact",qty:1},
+  {name:"Charcoal Diamond",type:"artifact",qty:1},
+  {name:"Commander's Sphere",type:"artifact",qty:1},
+  {name:"Infernal Idol",type:"artifact",qty:1},
+  {name:"Mind Stone",type:"artifact",qty:1},
+  {name:"Patchwork Banner",type:"artifact",qty:1},
+  {name:"Sol Ring",type:"artifact",qty:1},
+  // Nonbasic Lands
+  {name:"Castle Locthwain",type:"land",qty:1},
+  {name:"Geier Reach Sanitarium",type:"land",qty:1},
+  {name:"Barren Moor",type:"land",qty:1},
+  {name:"Bojuka Bog",type:"land",qty:1},
+  {name:"Memorial to Folly",type:"land",qty:1},
+  {name:"Witch's Cottage",type:"land",qty:1},
+  // Basic Lands
+  {name:"Swamp",type:"land",qty:33,isBasic:true}
+];
+
+// ==================== KEYWORD DATA ====================
+const KEYWORDS = [
+  // COMBAT
+  {name:"Deathtouch",cat:"combat",zombie:true,def:"Any amount of damage this deals to a creature is enough to destroy it. Even 1 damage from a deathtouch creature kills a 10/10.",ex:"Death Baron gives all your Zombies deathtouch."},
+  {name:"First Strike",cat:"combat",zombie:false,def:"This creature deals its combat damage before creatures without first strike. If it kills the blocker, the blocker never hits back.",ex:"Useful on creatures that buff others, keeping lords alive."},
+  {name:"Double Strike",cat:"combat",zombie:false,def:"This creature deals combat damage twice: once during the first strike step and again during the normal step. Effectively doubles its power in combat.",ex:"Devastating with power buffs like Bad Moon."},
+  {name:"Flying",cat:"combat",zombie:false,def:"Can only be blocked by creatures with flying or reach. Great for getting damage through board stalls.",ex:"Your deck has few flyers, so watch out for flying threats."},
+  {name:"Trample",cat:"combat",zombie:false,def:"If blocked, excess damage (beyond what's needed to kill the blocker) goes through to the defending player. Essential for big creatures.",ex:"If your 6/6 is blocked by a 2/2, 4 damage still hits the player."},
+  {name:"Lifelink",cat:"combat",zombie:false,def:"Damage dealt by this creature also causes you to gain that much life. Works on combat damage and damage from abilities.",ex:"Kalitas, Traitor of Ghet has lifelink, helping offset your life-payment cards."},
+  {name:"Menace",cat:"combat",zombie:true,def:"Can only be blocked by two or more creatures. Forces opponents to commit multiple blockers or take the hit.",ex:"Lord of the Accursed can give ALL your Zombies menace. Devastating with a wide board."},
+  {name:"Haste",cat:"combat",zombie:false,def:"Can attack and use tap abilities the turn it enters the battlefield. Normally creatures must wait a turn (summoning sickness).",ex:"Gravecrawler doesn't have haste, but can be recast cheaply from your graveyard."},
+  {name:"Vigilance",cat:"combat",zombie:false,def:"Doesn't tap when attacking. Can attack AND still be available to block on opponents' turns.",ex:"Rare in black, but powerful when it appears."},
+  {name:"Reach",cat:"combat",zombie:false,def:"Can block creatures with flying. The ground-based answer to airborne threats.",ex:"Your mono-black deck lacks reach. Use removal instead."},
+  {name:"Defender",cat:"combat",zombie:false,def:"This creature can't attack. Usually has high toughness or a useful ability to compensate.",ex:"None in your precon, but be aware opponents may have them."},
+  {name:"Indestructible",cat:"combat",zombie:false,def:"Can't be destroyed by damage or \"destroy\" effects. Can still be exiled, sacrificed, or given -X/-X until toughness reaches 0.",ex:"God-Eternal Bontu is nearly indestructible. When it dies, it goes back in your library instead."},
+  {name:"Hexproof",cat:"combat",zombie:false,def:"Can't be targeted by spells or abilities your opponents control. You can still target your own hexproof permanents.",ex:"Hard to remove. Use sacrifice effects (like Fleshbag Marauder) to get around it."},
+  {name:"Ward",cat:"combat",zombie:false,def:"When this becomes the target of an opponent's spell or ability, counter that spell unless they pay the ward cost (usually mana or life).",ex:"A tax on removal. Forces opponents to pay extra to deal with your threats."},
+  {name:"Protection",cat:"combat",zombie:false,def:"Can't be Damaged, Enchanted/Equipped, Blocked, or Targeted (remember: DEBT) by sources of the specified quality.",ex:"'Protection from white' means white spells and creatures can't touch it."},
+  {name:"Fear",cat:"combat",zombie:true,def:"Can only be blocked by artifact creatures or black creatures. An older version of Intimidate. Very strong in your mono-black deck since your creatures all have it naturally.",ex:"Liliana's Reaver has fear, making it very hard to block."},
+  {name:"Intimidate",cat:"combat",zombie:false,def:"Can only be blocked by artifact creatures or creatures that share a color with it. Replaced Fear in newer sets.",ex:"Similar to Fear but color-matched. Your black creatures dodge non-black blockers."},
+  // ABILITIES
+  {name:"Flash",cat:"ability",zombie:false,def:"Can be cast at any time you could cast an instant, including during opponents' turns. Surprise factor is huge.",ex:"Play creatures as surprises during opponents' attacks."},
+  {name:"Cycling",cat:"ability",zombie:false,def:"Pay the cycling cost and discard this card to draw a new card. Lets you trade a bad draw for something better. Some cards trigger when cycled.",ex:"Barren Moor can be cycled if you don't need another land."},
+  {name:"Flashback",cat:"ability",zombie:false,def:"Cast this spell from your graveyard by paying the flashback cost instead of its mana cost. Then exile it. Getting two uses from one card.",ex:"Great value, like casting a spell twice."},
+  {name:"Undying",cat:"ability",zombie:true,def:"When this creature dies, if it had no +1/+1 counters on it, return it to the battlefield with a +1/+1 counter. It comes back bigger once.",ex:"Synergizes with sacrifice effects, die and come back for more value."},
+  {name:"Persist",cat:"ability",zombie:false,def:"When this creature dies, if it had no -1/-1 counters, return it with a -1/-1 counter. Similar to Undying but it comes back smaller.",ex:"Pairs well with sacrifice outlets in your deck."},
+  {name:"Exploit",cat:"ability",zombie:true,def:"When this enters the battlefield, you may sacrifice a creature. If you do, trigger the exploit effect. Fuel for death triggers.",ex:"Sacrifice a Zombie token to get the exploit payoff, then death triggers fire too."},
+  {name:"Extort",cat:"ability",zombie:false,def:"Whenever you cast a spell, you may pay W/B. If you do, each opponent loses 1 life and you gain life equal to the total lost.",ex:"Drains all opponents simultaneously. Powerful in multiplayer."},
+  {name:"Equip",cat:"ability",zombie:false,def:"Pay the equip cost to attach this Equipment to a creature you control. Only at sorcery speed. Moves between your creatures as needed.",ex:"Equipment stays on the battlefield when the creature dies."},
+  // MECHANICS
+  {name:"ETB (Enter the Battlefield)",cat:"mechanic",zombie:true,def:"A trigger that fires when a permanent enters the battlefield. 'When [this] enters the battlefield, [effect].' Incredibly common and powerful.",ex:"Gray Merchant of Asphodel drains opponents for each black mana symbol you control when it enters. Devastating in mono-black."},
+  {name:"Sacrifice",cat:"mechanic",zombie:true,def:"Put a permanent you control into the graveyard. Can't be prevented or regenerated. KEY mechanic in your deck: triggers death effects, feeds Gisa's ability, enables Carrion Feeder.",ex:"Sacrifice a Zombie to Ghoulcaller Gisa to create X 2/2 Zombie tokens where X is the sacrificed creature's power."},
+  {name:"Token",cat:"mechanic",zombie:true,def:"A permanent created by an effect, not a real card. Tokens go to the graveyard but cease to exist immediately after (still trigger death effects!). Your deck makes TONS of Zombie tokens.",ex:"Army of the Damned creates 13 Zombie tokens. Ghoulcaller Gisa converts creatures into Zombie token armies."},
+  {name:"Mill",cat:"mechanic",zombie:false,def:"Put cards from the top of a library into the graveyard. Can fuel graveyard strategies or deplete an opponent's deck.",ex:"Your deck doesn't mill much, but Mire Triton mills yourself to fuel graveyard synergies."},
+  {name:"Reanimate / Recursion",cat:"mechanic",zombie:true,def:"Return a card (usually a creature) from the graveyard to the battlefield or hand. Black's signature strength. Your graveyard IS a resource.",ex:"Oversold Cemetery returns creatures from your graveyard each turn. Eternal Taskmaster retrieves fallen Zombies."},
+  {name:"Tutor",cat:"mechanic",zombie:false,def:"Search your library for a specific card and put it in your hand (or on top). Named after Demonic Tutor. Finds your best card for the situation.",ex:"Your precon doesn't include tutors, but adding one is a great upgrade."},
+  {name:"Scry",cat:"mechanic",zombie:false,def:"Look at the top X cards of your library. Put any number on the bottom in any order and the rest on top in any order. Smooth out your draws.",ex:"Scry 2 means look at the top 2, decide what stays on top."},
+  {name:"Devotion",cat:"mechanic",zombie:true,def:"Count the number of mana symbols of a specific color among permanents you control. Used for scaling effects.",ex:"Gray Merchant of Asphodel counts your black mana symbols (devotion to black) and drains each opponent for that amount."},
+  {name:"Commander Tax",cat:"mechanic",zombie:true,def:"Each time you cast your commander from the command zone after the first, it costs 2 more generic mana. First cast = normal cost. Second = +2. Third = +4. Plan your recasts.",ex:"Ghoulcaller Gisa costs 3BB. Second cast = 5BB. Third = 7BB. Mana rocks help pay the tax."},
+  {name:"Color Identity",cat:"mechanic",zombie:true,def:"All mana symbols on a card (cost + text). Your deck can only include cards matching your commander's color identity. Ghoulcaller Gisa = black only.",ex:"You can't add cards with colored mana symbols other than black. Colorless cards are fine."},
+  {name:"Board Wipe",cat:"mechanic",zombie:true,def:"An effect that destroys all creatures (or all permanents). Your deck has Mutilate and Necrotic Hex. Rebuild faster than opponents with your graveyard recursion.",ex:"Mutilate gives all creatures -1/-1 for each Swamp you control. In mono-black, usually lethal."},
+  {name:"Lord (Tribal Lord)",cat:"mechanic",zombie:true,def:"A creature that gives a stat boost or ability to all creatures of a specific type. Your deck has several Zombie lords that stack their bonuses.",ex:"Death Baron (+1/+1 and deathtouch), Lord of the Undead (+1/+1 and recursion), Undead Warchief (+2/+1 and cost reduction)."},
+  {name:"Mana Rock / Ramp",cat:"mechanic",zombie:true,def:"Artifacts that produce mana, letting you play bigger spells earlier. Essential in Commander to keep up with the table.",ex:"Sol Ring (best card in Commander), Arcane Signet, Mind Stone, Charcoal Diamond all accelerate your game plan."},
+  {name:"Death Trigger",cat:"mechanic",zombie:true,def:"An ability that triggers when a creature dies (goes from battlefield to graveyard). Your deck is built around these.",ex:"Headless Rider creates a Zombie token whenever a nontoken Zombie you control dies. Vengeful Dead drains opponents."},
+  {name:"Aristocrats",cat:"mechanic",zombie:true,def:"A strategy built around sacrificing your own creatures for value. Named after the card Cartel Aristocrat. Your deck IS an aristocrats deck.",ex:"Sacrifice loop: sacrifice Zombies to Carrion Feeder or Gisa, trigger death effects from Vengeful Dead, Headless Rider, etc."},
+  {name:"Going Wide",cat:"mechanic",zombie:true,def:"A strategy that wins by creating many small creatures rather than one big one. Zombie tokens + lords = an overwhelming army.",ex:"Army of the Damned + Liliana's Mastery + Death Baron = 13 tokens that are each 4/4 with deathtouch."},
+];
+
+// ==================== APP STATE ====================
+let currentDeck = [];
+let currentInventory = [];
+let currentHand = [];
+let shuffledDeck = [];
+let mulliganCount = 0;
+const SCRYFALL_API = 'https://api.scryfall.com';
+let searchTimeout = null;
+let activeColorFilter = 'any';
+
+// ==================== INIT ====================
+function init() {
+  loadDeck();
+  loadInventory();
+  renderDeckTab();
+  renderInventoryTab();
+  renderKeywords();
+  renderRules();
+  renderStrategy();
+  setupNavigation();
+  setupSearch();
+  setupKeywordSearch();
+  setupInvSearch();
+  updateInvBadge();
+}
+
+function loadDeck() {
+  const saved = localStorage.getItem('mtg_deck');
+  if (saved) {
+    currentDeck = JSON.parse(saved);
+  } else {
+    currentDeck = JSON.parse(JSON.stringify(PRECON_DECK));
+    saveDeck();
+  }
+}
+
+function loadInventory() {
+  const saved = localStorage.getItem('mtg_inventory');
+  if (saved) {
+    currentInventory = JSON.parse(saved);
+  } else {
+    currentInventory = [];
+    saveInventory();
+  }
+}
+
+function saveDeck() {
+  localStorage.setItem('mtg_deck', JSON.stringify(currentDeck));
+}
+
+function saveInventory() {
+  localStorage.setItem('mtg_inventory', JSON.stringify(currentInventory));
+}
+
+function updateInvBadge() {
+  const count = currentInventory.reduce((s, c) => s + c.qty, 0);
+  document.getElementById('invCount').textContent = count;
+}
+
+// ==================== INVENTORY TAB ====================
+function renderInventoryTab() {
+  const container = document.getElementById('invContent');
+  const search = (document.getElementById('invSearchInput')?.value || '').toLowerCase();
+
+  let cards = currentInventory;
+  if (search) {
+    cards = cards.filter(c => c.name.toLowerCase().includes(search) || c.type.toLowerCase().includes(search));
+  }
+
+  if (!cards.length) {
+    container.innerHTML = `<div class="empty-state"><p>${currentInventory.length === 0 ? 'Your inventory is empty. Remove cards from your deck or add new ones from Search to build your collection.' : 'No cards match your filter.'}</p></div>`;
+    return;
+  }
+
+  const types = [
+    {key:'creature', label:'Creatures'},
+    {key:'instant', label:'Instants'},
+    {key:'sorcery', label:'Sorceries'},
+    {key:'enchantment', label:'Enchantments'},
+    {key:'artifact', label:'Artifacts'},
+    {key:'land', label:'Lands'},
+    {key:'unknown', label:'Other'}
+  ];
+
+  let html = '';
+  for (const t of types) {
+    const group = cards.filter(c => c.type === t.key);
+    if (group.length === 0) continue;
+    const count = group.reduce((s, c) => s + c.qty, 0);
+    html += `<div class="type-group">
+      <div class="type-group-header"><h3>${t.label}</h3><span class="count">${count}</span></div>
+      <div class="card-grid">
+        ${group.map(c => invCardGridItem(c)).join('')}
+      </div>
+    </div>`;
+  }
+
+  container.innerHTML = html;
+}
+
+function invCardGridItem(card) {
+  const qtyBadge = card.qty > 1 ? `<div class="card-qty">${card.qty}</div>` : '';
+  return `<div class="card-item" onclick="showInvCardDetail('${escapeStr(card.name)}')">
+    ${qtyBadge}
+    <button class="swap-btn" onclick="event.stopPropagation();moveToDeck('${escapeStr(card.name)}')" title="Move to Deck">↑</button>
+    <img src="${cardImageUrl(card.name, 'small')}" alt="${card.name}" loading="lazy" onerror="this.style.background='var(--bg4)'">
+    <div class="card-label">
+      <div class="card-name">${card.name}</div>
+      <div class="card-type">${card.type}</div>
+    </div>
+  </div>`;
+}
+
+function setupInvSearch() {
+  const input = document.getElementById('invSearchInput');
+  if (!input) return;
+  input.addEventListener('input', renderInventoryTab);
+}
+
+function clearInvSearch() {
+  document.getElementById('invSearchInput').value = '';
+  renderInventoryTab();
+}
+
+function moveToDeck(name) {
+  const idx = currentInventory.findIndex(c => c.name === name);
+  if (idx === -1) return;
+  const card = currentInventory[idx];
+
+  // Check if already in deck
+  const existing = currentDeck.find(c => c.name === name);
+  if (existing) {
+    showToast(`${name} is already in your deck`);
+    return;
+  }
+
+  // Move card from inventory to deck
+  currentInventory.splice(idx, 1);
+  currentDeck.push({ ...card });
+  saveDeck();
+  saveInventory();
+  renderDeckTab();
+  renderInventoryTab();
+  updateInvBadge();
+  showToast(`Moved ${name} to deck`);
+}
+
+function moveToInventory(name) {
+  const idx = currentDeck.findIndex(c => c.name === name);
+  if (idx === -1) return;
+  const card = currentDeck[idx];
+
+  // Don't move commander or basic lands
+  if (card.isCommander) {
+    showToast("Can't remove your commander!");
+    return;
+  }
+
+  // Check if already in inventory
+  const existing = currentInventory.find(c => c.name === name);
+  if (existing) {
+    existing.qty += card.qty;
+  } else {
+    currentInventory.push({ ...card });
+  }
+
+  currentDeck.splice(idx, 1);
+  saveDeck();
+  saveInventory();
+  renderDeckTab();
+  renderInventoryTab();
+  updateInvBadge();
+  showToast(`Moved ${name} to inventory`);
+}
+
+function addToInventory(name) {
+  const existing = currentInventory.find(c => c.name === name);
+  if (existing) {
+    showToast(`${name} is already in your inventory`);
+    return;
+  }
+  const inDeck = currentDeck.find(c => c.name === name);
+  if (inDeck) {
+    showToast(`${name} is already in your deck`);
+    return;
+  }
+  currentInventory.push({ name, type: 'unknown', qty: 1 });
+  saveInventory();
+  renderInventoryTab();
+  updateInvBadge();
+  showToast(`Added ${name} to inventory`);
+}
+
+async function showInvCardDetail(name) {
+  openModal();
+  document.getElementById('modalImg').src = cardImageUrl(name, 'normal');
+  document.getElementById('modalName').textContent = name;
+  document.getElementById('modalType').textContent = 'Loading...';
+  document.getElementById('modalOracle').textContent = '';
+  document.getElementById('modalMeta').textContent = '';
+
+  document.getElementById('modalActions').innerHTML = `
+    <button class="btn-add" onclick="moveToDeck('${escapeStr(name)}');closeModal()">Move to Deck</button>
+    <button class="btn-remove" onclick="removeFromInventory('${escapeStr(name)}');closeModal()">Delete</button>
+    <button class="btn-secondary" onclick="closeModal()">Close</button>
+  `;
+
+  try {
+    const resp = await fetch(`${SCRYFALL_API}/cards/named?exact=${encodeURIComponent(name)}`);
+    if (!resp.ok) throw new Error('Not found');
+    const card = await resp.json();
+    document.getElementById('modalType').textContent = card.type_line || '';
+    document.getElementById('modalOracle').textContent = card.oracle_text || '';
+    const meta = [];
+    if (card.mana_cost) meta.push(`Mana: ${card.mana_cost}`);
+    if (card.power) meta.push(`${card.power}/${card.toughness}`);
+    if (card.prices && card.prices.usd) meta.push(`$${card.prices.usd}`);
+    document.getElementById('modalMeta').textContent = meta.join(' · ');
+  } catch(e) {
+    document.getElementById('modalType').textContent = 'Could not load details';
+  }
+}
+
+function removeFromInventory(name) {
+  const idx = currentInventory.findIndex(c => c.name === name);
+  if (idx === -1) return;
+  currentInventory.splice(idx, 1);
+  saveInventory();
+  renderInventoryTab();
+  updateInvBadge();
+  showToast(`Deleted ${name} from inventory`);
+}
+
+function resetDeck() {
+  if (confirm('Reset deck to the original Wretched Ranks precon and clear inventory?')) {
+    currentDeck = JSON.parse(JSON.stringify(PRECON_DECK));
+    currentInventory = [];
+    saveDeck();
+    saveInventory();
+    renderDeckTab();
+    renderInventoryTab();
+    updateInvBadge();
+    showToast('Deck reset to Wretched Ranks precon');
+  }
+}
+
+// ==================== NAVIGATION ====================
+function setupNavigation() {
+  document.querySelectorAll('.nav-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+
+  // Modal close
+  document.getElementById('cardModal').addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeModal();
+  });
+}
+
+// ==================== DECK TAB ====================
+function renderDeckTab() {
+  const totalCards = currentDeck.reduce((s, c) => s + c.qty, 0);
+  const creatures = currentDeck.filter(c => c.type === 'creature').reduce((s, c) => s + c.qty, 0);
+  const lands = currentDeck.filter(c => c.type === 'land').reduce((s, c) => s + c.qty, 0);
+  const spells = totalCards - creatures - lands;
+
+  document.getElementById('deckStats').innerHTML = `
+    <div class="stat-box"><div class="stat-num">${totalCards}</div><div class="stat-desc">Total Cards</div></div>
+    <div class="stat-box"><div class="stat-num">${creatures}</div><div class="stat-desc">Creatures</div></div>
+    <div class="stat-box"><div class="stat-num">${spells}</div><div class="stat-desc">Spells</div></div>
+    <div class="stat-box"><div class="stat-num">${lands}</div><div class="stat-desc">Lands</div></div>
+  `;
+
+  // Deck count guidance
+  const deckCountEl = document.createElement('div');
+  if (totalCards === 100) {
+    deckCountEl.className = 'deck-ok';
+    deckCountEl.textContent = '✓ Deck is exactly 100 cards. Ready to play!';
+  } else if (totalCards < 100) {
+    deckCountEl.className = 'deck-warning';
+    deckCountEl.textContent = `⚠ Deck has ${totalCards} cards. Need ${100 - totalCards} more to reach 100. Check your Inventory for cards to swap in.`;
+  } else {
+    deckCountEl.className = 'deck-warning';
+    deckCountEl.textContent = `⚠ Deck has ${totalCards} cards. Remove ${totalCards - 100} to reach 100. Cards you remove go to Inventory.`;
+  }
+  document.getElementById('deckStats').appendChild(deckCountEl);
+
+  const commander = currentDeck.find(c => c.isCommander);
+  if (commander) {
+    document.getElementById('commanderFeature').innerHTML = `
+      <img src="${cardImageUrl(commander.name, 'small')}" alt="${commander.name}" loading="lazy">
+      <div class="cmd-info">
+        <h2>${commander.name}</h2>
+        <p><strong>Commander</strong> ${commander.subtype || ''}</p>
+        <p style="margin-top:6px">Sacrifice a creature: Create X 2/2 black Zombie tokens, where X is the sacrificed creature's power. Build your undead army!</p>
+      </div>
+    `;
+  }
+
+  const types = [
+    {key:'creature', label:'Creatures'},
+    {key:'instant', label:'Instants'},
+    {key:'sorcery', label:'Sorceries'},
+    {key:'enchantment', label:'Enchantments'},
+    {key:'artifact', label:'Artifacts'},
+    {key:'land', label:'Lands'}
+  ];
+
+  let html = '';
+  for (const t of types) {
+    const cards = currentDeck.filter(c => c.type === t.key && !c.isCommander);
+    if (cards.length === 0) continue;
+    const count = cards.reduce((s, c) => s + c.qty, 0);
+    html += `<div class="type-group">
+      <div class="type-group-header"><h3>${t.label}</h3><span class="count">${count}</span></div>
+      <div class="card-grid">
+        ${cards.map(c => cardGridItem(c, true)).join('')}
+      </div>
+    </div>`;
+  }
+
+  html += `<div style="text-align:center;margin-top:20px">
+    <button onclick="resetDeck()" style="background:var(--bg4);color:var(--text-muted);border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.75rem">Reset to Precon</button>
+  </div>`;
+
+  document.getElementById('deckContent').innerHTML = html;
+}
+
+function cardGridItem(card, showRemove) {
+  const qtyBadge = card.qty > 1 ? `<div class="card-qty">${card.qty}</div>` : '';
+  const removeBtn = showRemove && !card.isBasic && !card.isCommander
+    ? `<button class="remove-btn" onclick="event.stopPropagation();removeFromDeck('${escapeStr(card.name)}')" title="Remove">&times;</button>`
+    : '';
+  return `<div class="card-item" onclick="showCardDetail('${escapeStr(card.name)}')">
+    ${qtyBadge}${removeBtn}
+    <img src="${cardImageUrl(card.name, 'small')}" alt="${card.name}" loading="lazy" onerror="this.style.background='var(--bg4)'">
+    <div class="card-label">
+      <div class="card-name">${card.name}</div>
+      <div class="card-type">${card.type}</div>
+    </div>
+  </div>`;
+}
+
+function cardImageUrl(name, version) {
+  return `${SCRYFALL_API}/cards/named?exact=${encodeURIComponent(name)}&format=image&version=${version || 'small'}`;
+}
+
+function escapeStr(s) { return s.replace(/'/g, "\\'").replace(/"/g, '&quot;'); }
+
+// ==================== CARD SEARCH ====================
+function setupSearch() {
+  const input = document.getElementById('cardSearchInput');
+  input.addEventListener('input', () => {
+    clearTimeout(searchTimeout);
+    const q = input.value.trim();
+    if (q.length < 2) {
+      document.getElementById('searchResults').innerHTML = '';
+      return;
+    }
+    searchTimeout = setTimeout(() => searchCards(q), 400);
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      clearTimeout(searchTimeout);
+      const q = input.value.trim();
+      if (q.length >= 2) searchCards(q);
+    }
+  });
+
+  // Color filter
+  document.querySelectorAll('.filter-row .filter-chip[data-color]').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.filter-chip[data-color]').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      activeColorFilter = chip.dataset.color;
+      const q = document.getElementById('cardSearchInput').value.trim();
+      if (q.length >= 2) searchCards(q);
+    });
+  });
+}
+
+async function searchCards(query) {
+  const results = document.getElementById('searchResults');
+  results.innerHTML = '<div class="loading">Searching Scryfall</div>';
+
+  let scryfallQuery = `${query}`;
+  if (activeColorFilter !== 'any') {
+    scryfallQuery += ` c:${activeColorFilter}`;
+  }
+  scryfallQuery += ' f:commander';
+
+  try {
+    const resp = await fetch(`${SCRYFALL_API}/cards/search?q=${encodeURIComponent(scryfallQuery)}&unique=cards&order=name`);
+    if (!resp.ok) {
+      if (resp.status === 404) {
+        results.innerHTML = '<div class="empty-state"><p>No cards found. Try a different search term.</p></div>';
+        return;
+      }
+      throw new Error('Search failed');
+    }
+    const data = await resp.json();
+    renderSearchResults(data.data.slice(0, 20));
+  } catch (err) {
+    results.innerHTML = '<div class="empty-state"><p>Search error. Check your connection.</p></div>';
+  }
+}
+
+function renderSearchResults(cards) {
+  const results = document.getElementById('searchResults');
+  if (!cards.length) {
+    results.innerHTML = '<div class="empty-state"><p>No cards found.</p></div>';
+    return;
+  }
+
+  results.innerHTML = `<div class="search-status">${cards.length} results</div>
+    <div class="card-grid">
+      ${cards.map(c => {
+        const imgUrl = c.image_uris ? c.image_uris.small : (c.card_faces && c.card_faces[0].image_uris ? c.card_faces[0].image_uris.small : '');
+        return `<div class="card-item" onclick="showScryfallCard('${escapeStr(c.name)}')">
+          <img src="${imgUrl}" alt="${c.name}" loading="lazy">
+          <div class="card-label">
+            <div class="card-name">${c.name}</div>
+            <div class="card-type">${c.type_line || ''}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function clearSearch() {
+  document.getElementById('cardSearchInput').value = '';
+  document.getElementById('searchResults').innerHTML = '';
+}
+
+// ==================== CARD DETAIL MODAL ====================
+async function showCardDetail(name) {
+  openModal();
+  document.getElementById('modalImg').src = cardImageUrl(name, 'normal');
+  document.getElementById('modalName').textContent = name;
+  document.getElementById('modalType').textContent = 'Loading...';
+  document.getElementById('modalOracle').textContent = '';
+  document.getElementById('modalMeta').textContent = '';
+
+  const inDeck = currentDeck.find(c => c.name === name);
+  document.getElementById('modalActions').innerHTML = `
+    ${inDeck && !inDeck.isCommander && !inDeck.isBasic ? `<button class="btn-remove" onclick="moveToInventory('${escapeStr(name)}');closeModal()">Move to Inventory</button>` : ''}
+    <button class="btn-secondary" onclick="closeModal()">Close</button>
+  `;
+
+  try {
+    const resp = await fetch(`${SCRYFALL_API}/cards/named?exact=${encodeURIComponent(name)}`);
+    if (!resp.ok) throw new Error('Not found');
+    const card = await resp.json();
+    document.getElementById('modalType').textContent = card.type_line || '';
+    document.getElementById('modalOracle').textContent = card.oracle_text || '';
+    const meta = [];
+    if (card.mana_cost) meta.push(`Mana: ${card.mana_cost}`);
+    if (card.power) meta.push(`${card.power}/${card.toughness}`);
+    if (card.prices && card.prices.usd) meta.push(`$${card.prices.usd}`);
+    document.getElementById('modalMeta').textContent = meta.join(' · ');
+  } catch(e) {
+    document.getElementById('modalType').textContent = 'Could not load details';
+  }
+}
+
+async function showScryfallCard(name) {
+  openModal();
+  document.getElementById('modalImg').src = cardImageUrl(name, 'normal');
+  document.getElementById('modalName').textContent = name;
+  document.getElementById('modalType').textContent = 'Loading...';
+  document.getElementById('modalOracle').textContent = '';
+  document.getElementById('modalMeta').textContent = '';
+
+  const inDeck = currentDeck.find(c => c.name === name);
+  const inInv = currentInventory.find(c => c.name === name);
+  let actions = '';
+  if (inDeck) {
+    actions += `<span style="color:var(--success);font-size:0.8rem;padding:8px">✓ In deck</span>`;
+  } else if (inInv) {
+    actions += `<button class="btn-add" onclick="moveToDeck('${escapeStr(name)}');closeModal()">Move to Deck</button>`;
+    actions += `<span style="color:var(--blue);font-size:0.8rem;padding:4px">In inventory</span>`;
+  } else {
+    actions += `<button class="btn-add" onclick="addToDeck('${escapeStr(name)}');closeModal()">Add to Deck</button>`;
+    actions += `<button class="btn-secondary" onclick="addToInventory('${escapeStr(name)}');closeModal()">Add to Inventory</button>`;
+  }
+  actions += `<button class="btn-secondary" onclick="closeModal()">Close</button>`;
+  document.getElementById('modalActions').innerHTML = actions;
+
+  try {
+    const resp = await fetch(`${SCRYFALL_API}/cards/named?exact=${encodeURIComponent(name)}`);
+    if (!resp.ok) throw new Error('Not found');
+    const card = await resp.json();
+    document.getElementById('modalType').textContent = card.type_line || '';
+    document.getElementById('modalOracle').textContent = card.oracle_text || '';
+    const meta = [];
+    if (card.mana_cost) meta.push(`Mana: ${card.mana_cost}`);
+    if (card.power) meta.push(`${card.power}/${card.toughness}`);
+    if (card.prices && card.prices.usd) meta.push(`$${card.prices.usd}`);
+    document.getElementById('modalMeta').textContent = meta.join(' · ');
+  } catch(e) {
+    document.getElementById('modalType').textContent = 'Could not load details';
+  }
+}
+
+function openModal() {
+  document.getElementById('cardModal').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('cardModal').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+// ==================== DECK MANAGEMENT ====================
+function addToDeck(name) {
+  const existing = currentDeck.find(c => c.name === name);
+  if (existing) {
+    showToast(`${name} is already in your deck`);
+    return;
+  }
+  currentDeck.push({ name, type: 'unknown', qty: 1 });
+  saveDeck();
+  renderDeckTab();
+  showToast(`Added ${name} to deck`);
+}
+
+function removeFromDeck(name) {
+  const idx = currentDeck.findIndex(c => c.name === name);
+  if (idx === -1) return;
+  const card = currentDeck[idx];
+
+  if (card.isCommander) {
+    showToast("Can't remove your commander!");
+    return;
+  }
+
+  // Move to inventory instead of deleting
+  const existing = currentInventory.find(c => c.name === name);
+  if (existing) {
+    existing.qty += card.qty;
+  } else {
+    currentInventory.push({ ...card });
+  }
+
+  currentDeck.splice(idx, 1);
+  saveDeck();
+  saveInventory();
+  renderDeckTab();
+  renderInventoryTab();
+  updateInvBadge();
+  showToast(`Moved ${name} to inventory`);
+}
+
+// ==================== TEST DRAW ====================
+function drawHand() {
+  mulliganCount = 0;
+  shuffledDeck = buildShuffledDeck();
+  currentHand = shuffledDeck.splice(0, 7);
+  renderHand();
+  document.getElementById('mulliganBtn').disabled = false;
+  document.getElementById('drawOneBtn').disabled = false;
+  document.getElementById('drawInfo').textContent = `Opening hand (7 cards). ${shuffledDeck.length} cards remaining in library.`;
+}
+
+function mulligan() {
+  mulliganCount++;
+  shuffledDeck = buildShuffledDeck();
+  const drawCount = Math.max(7 - mulliganCount, 1);
+  currentHand = shuffledDeck.splice(0, drawCount);
+  renderHand();
+  document.getElementById('drawInfo').textContent = `Mulligan #${mulliganCount}: drew ${drawCount} cards. ${shuffledDeck.length} remaining in library.`;
+  if (mulliganCount >= 6) {
+    document.getElementById('mulliganBtn').disabled = true;
+  }
+}
+
+function drawOne() {
+  if (shuffledDeck.length === 0) {
+    showToast('Library is empty!');
+    return;
+  }
+  currentHand.push(shuffledDeck.shift());
+  renderHand();
+  document.getElementById('drawInfo').textContent = `${currentHand.length} cards in hand. ${shuffledDeck.length} remaining in library.`;
+}
+
+function buildShuffledDeck() {
+  const pool = [];
+  for (const card of currentDeck) {
+    if (card.isCommander) continue; // Commander starts in command zone
+    for (let i = 0; i < card.qty; i++) {
+      pool.push({ ...card });
+    }
+  }
+  // Fisher-Yates shuffle
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool;
+}
+
+function renderHand() {
+  const grid = document.getElementById('handGrid');
+  grid.innerHTML = currentHand.map(c =>
+    `<div class="hand-card" onclick="showCardDetail('${escapeStr(c.name)}')">
+      <img src="${cardImageUrl(c.name, 'small')}" alt="${c.name}" loading="lazy">
+    </div>`
+  ).join('');
+
+  // Stats
+  const lands = currentHand.filter(c => c.type === 'land').length;
+  const creatures = currentHand.filter(c => c.type === 'creature').length;
+  const spells = currentHand.length - lands - creatures;
+
+  const stats = document.getElementById('drawStats');
+  stats.style.display = 'block';
+  stats.innerHTML = `
+    <div class="stat-row"><span class="stat-label">Lands in hand</span><span class="stat-value">${lands}</span></div>
+    <div class="stat-row"><span class="stat-label">Creatures</span><span class="stat-value">${creatures}</span></div>
+    <div class="stat-row"><span class="stat-label">Spells / Other</span><span class="stat-value">${spells}</span></div>
+    <div class="stat-row"><span class="stat-label">Keep?</span><span class="stat-value">${lands >= 2 && lands <= 5 ? '✓ Looks playable' : '⚠ Risky mana'}</span></div>
+  `;
+}
+
+// ==================== KEYWORDS ====================
+let activeKwCategory = 'all';
+
+function setupKeywordSearch() {
+  document.getElementById('keywordSearch').addEventListener('input', renderKeywords);
+  document.querySelectorAll('.kw-filter').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.kw-filter').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      activeKwCategory = chip.dataset.cat;
+      renderKeywords();
+    });
+  });
+}
+
+function renderKeywords() {
+  const search = (document.getElementById('keywordSearch')?.value || '').toLowerCase();
+  const list = document.getElementById('keywordList');
+
+  let filtered = KEYWORDS;
+  if (activeKwCategory === 'zombie') {
+    filtered = filtered.filter(k => k.zombie);
+  } else if (activeKwCategory !== 'all') {
+    filtered = filtered.filter(k => k.cat === activeKwCategory);
+  }
+  if (search) {
+    filtered = filtered.filter(k =>
+      k.name.toLowerCase().includes(search) || k.def.toLowerCase().includes(search)
+    );
+  }
+
+  if (!filtered.length) {
+    list.innerHTML = '<div class="empty-state"><p>No keywords match your filter.</p></div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(k => `
+    <div class="keyword-card${k.zombie ? ' zombie-relevant' : ''}">
+      <h3>${k.name}
+        <span class="kw-badge">${k.cat}</span>
+        ${k.zombie ? '<span class="kw-badge zombie-badge">Zombie</span>' : ''}
+      </h3>
+      <p>${k.def}</p>
+      ${k.ex ? `<div class="kw-example">${k.ex}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+function clearKeywordSearch() {
+  document.getElementById('keywordSearch').value = '';
+  renderKeywords();
+}
+
+// ==================== RULES ====================
+function renderRules() {
+  document.getElementById('rulesContent').innerHTML = `
+    <div class="rule-card">
+      <h3>The Basics</h3>
+      <p><span class="rule-highlight">100 cards</span> exactly, including your commander. <span class="rule-highlight">Singleton format</span>: only one copy of each card (except basic lands). Your commander is a legendary creature that defines your deck's color identity.</p>
+    </div>
+    <div class="rule-card">
+      <h3>Life Total</h3>
+      <p>Each player starts at <span class="rule-highlight">40 life</span> (not 20 like Standard). Games last longer, so build for the long game. A player also loses if they take <span class="rule-highlight">21 combat damage from a single commander</span> across the entire game.</p>
+    </div>
+    <div class="rule-card">
+      <h3>Color Identity</h3>
+      <p>Every card in your deck must match your commander's <span class="rule-highlight">color identity</span>: all mana symbols on the card (mana cost + rules text). Ghoulcaller Gisa = mono-black, so only black and colorless cards allowed.</p>
+    </div>
+    <div class="rule-card">
+      <h3>The Command Zone</h3>
+      <p>Your commander starts in the <span class="rule-highlight">command zone</span>, not your deck. You can cast it from there anytime you could normally. If it would die or be exiled, you may send it back to the command zone instead.</p>
+    </div>
+    <div class="rule-card">
+      <h3>Commander Tax</h3>
+      <p>Each recast from the command zone costs <span class="rule-highlight">2 more generic mana</span>. First cast: 3BB. Second: 5BB. Third: 7BB. This is why mana rocks (Sol Ring, Arcane Signet) are essential: they help you pay the tax.</p>
+    </div>
+    <div class="rule-card">
+      <h3>Multiplayer Politics</h3>
+      <p>Commander is typically <span class="rule-highlight">4 players free-for-all</span>. Politics matter: don't become the biggest threat too early or everyone targets you. Spread your attacks, make deals, and time your power plays.</p>
+    </div>
+    <div class="rule-card">
+      <h3>Mana Base</h3>
+      <p>Run <span class="rule-highlight">36-40 lands</span> plus <span class="rule-highlight">8-12 mana rocks</span>. Your precon has 39 lands + 8 artifacts that produce mana. That's solid. You want to consistently hit land drops for the first 5-6 turns.</p>
+    </div>
+    <div class="rule-card">
+      <h3>Mulligan Rule (Free Mulligan)</h3>
+      <p>In Commander, you get <span class="rule-highlight">one free mulligan</span> (draw 7 again). After that, each mulligan draws one fewer card. Keep hands with 3-5 lands and at least one early play.</p>
+    </div>
+    <div class="rule-card">
+      <h3>Win Conditions</h3>
+      <p>Reduce all opponents to 0 life, deal 21 commander damage with one commander, force opponents to draw from an empty library, or trigger an alternate win condition. Your deck wins through <span class="rule-highlight">combat with zombie hordes</span> and <span class="rule-highlight">drain effects</span> (Gray Merchant, Vengeful Dead).</p>
+    </div>
+  `;
+}
+
+// ==================== STRATEGY ====================
+function renderStrategy() {
+  document.getElementById('strategyContent').innerHTML = `
+    <div class="strategy-card">
+      <h3>Your Game Plan</h3>
+      <p>Wretched Ranks is a <strong>Zombie tribal aristocrats</strong> deck. You build a board of Zombies, buff them with lords, and sacrifice them for massive value. Your graveyard is a resource, not a dump.</p>
+      <ul>
+        <li><strong>Early game (turns 1-4):</strong> Play mana rocks, cheap zombies (Gravecrawler, Cryptbreaker, Carrion Feeder), and set up card draw</li>
+        <li><strong>Mid game (turns 5-7):</strong> Deploy Ghoulcaller Gisa, zombie lords, and token generators. Start building your army</li>
+        <li><strong>Late game (turn 8+):</strong> Overwhelm with zombie hordes, drain with Gray Merchant, or alpha strike with menace from Lord of the Accursed</li>
+      </ul>
+    </div>
+    <div class="strategy-card">
+      <h3>Key Combos & Synergies</h3>
+      <ul>
+        <li><strong>Ghoulcaller Gisa + any big creature:</strong> Sacrifice it to create X 2/2 zombies. Those zombies can then be sacrificed for even more</li>
+        <li><strong>Gravecrawler + Carrion Feeder + Vengeful Dead:</strong> Cast Gravecrawler from graveyard, sacrifice to Carrion Feeder, Vengeful Dead drains each opponent. Repeat for each B mana you have</li>
+        <li><strong>Gray Merchant of Asphodel:</strong> In mono-black, this drains for 10+ easily. If you can recur it (Oversold Cemetery, Lord of the Undead), you can drain the whole table</li>
+        <li><strong>Noxious Ghoul + token generation:</strong> Each zombie entering gives all non-zombies -1/-1. Flood the board with tokens to wipe opponents' creatures</li>
+        <li><strong>Headless Rider + sacrifice outlet:</strong> Every nontoken zombie that dies makes another token, keeping your board full</li>
+      </ul>
+    </div>
+    <div class="strategy-card">
+      <h3>Mulligan Guide</h3>
+      <ul>
+        <li><strong>Keep:</strong> 3-5 lands, a mana rock or early creature, some form of card draw</li>
+        <li><strong>Mulligan:</strong> 0-2 lands, all expensive cards, no interaction at all</li>
+        <li><strong>Dream hand:</strong> Swamp, Swamp, Sol Ring, Cryptbreaker, Death Baron, Phyrexian Arena, any other card</li>
+        <li>Use Test Draw to practice evaluating opening hands!</li>
+      </ul>
+    </div>
+    <div class="strategy-card">
+      <h3>Threat Assessment (Who to Attack)</h3>
+      <ul>
+        <li><strong>Biggest threat:</strong> Player who's ramping fastest or assembling a combo. Pressure them early</li>
+        <li><strong>Leave alone:</strong> Players who aren't threatening you. Making enemies wastes resources</li>
+        <li><strong>Your weakness:</strong> Mass exile effects (Farewell, Merciless Eviction) destroy your graveyard plan. If someone plays a lot of exile, focus them</li>
+        <li><strong>Flying:</strong> Your deck can't block flyers well. Keep removal ready for flying threats</li>
+      </ul>
+    </div>
+    <div class="strategy-card">
+      <h3>Top Upgrade Priorities</h3>
+      <ul>
+        <li><strong>Tutors:</strong> Add Diabolic Tutor or Scheming Symmetry to find key pieces</li>
+        <li><strong>Better removal:</strong> Toxic Deluge, Feed the Swarm (hits enchantments!), Deadly Rollick</li>
+        <li><strong>Recursion:</strong> Phyrexian Altar (infinite combo potential), Reanimate, Animate Dead</li>
+        <li><strong>Card draw:</strong> Dark Prophecy, Bolas's Citadel</li>
+        <li><strong>Zombie bombs:</strong> Mikaeus the Unhallowed, Liliana Dreadhorde General, Tombstone Stairwell</li>
+      </ul>
+    </div>
+    <div class="strategy-card">
+      <h3>When to Cast Ghoulcaller Gisa</h3>
+      <ul>
+        <li><strong>DO cast her</strong> when you have a creature with 3+ power to sacrifice immediately. She's a huge target</li>
+        <li><strong>DON'T cast her</strong> into open mana if an opponent might remove her before your next turn. Wait until you can use her ability right away</li>
+        <li><strong>Timing:</strong> Cast before combat so you can sacrifice an attacker that would die in combat anyway</li>
+        <li><strong>Commander tax plan:</strong> Budget 2 extra mana for each recast. After 2 removals, she costs 7BB. Consider if it's still worth it</li>
+      </ul>
+    </div>
+  `;
+}
+
+// ==================== TOAST ====================
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// ==================== START ====================
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

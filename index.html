@@ -497,9 +497,14 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 }
 
 /* PWA INSTALL BANNER */
-.pwa-install-banner{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:200;background:linear-gradient(135deg,var(--purple-deep),var(--purple));color:#fff;padding:12px 20px;border-radius:var(--pill);display:flex;align-items:center;gap:10px;box-shadow:var(--shadow-2);cursor:pointer;animation:slideUp .4s var(--ease);font-size:.85rem;font-weight:600;white-space:nowrap}
-.pwa-install-banner .pwa-icon{font-size:1.3rem}
-.pwa-install-banner .pwa-close{background:none;border:none;color:rgba(255,255,255,.7);font-size:1.1rem;padding:0 0 0 8px;cursor:pointer}
+.pwa-install-banner{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:200;background:linear-gradient(135deg,var(--purple-deep),var(--purple));color:#fff;padding:14px 18px;border-radius:var(--card-radius);display:flex;align-items:center;gap:10px;box-shadow:var(--shadow-2);animation:slideUp .4s var(--ease);font-size:.85rem;font-weight:600;width:calc(100% - 32px);max-width:360px}
+.pwa-banner-content{flex:1;display:flex;align-items:center;gap:10px;cursor:pointer}
+.pwa-banner-content .pwa-icon{font-size:1.3rem;flex-shrink:0}
+.pwa-banner-content .pwa-label{font-weight:600}
+.pwa-banner-content .pwa-steps{font-size:.75rem;font-weight:400;color:rgba(255,255,255,.8);margin-top:3px;line-height:1.35}
+.pwa-banner-content .pwa-steps .share-icon{display:inline-block;width:1em;height:1em;vertical-align:-0.15em}
+.pwa-banner-content .pwa-btn{background:rgba(255,255,255,.2);border:none;color:#fff;padding:8px 16px;border-radius:var(--pill);font-size:.8rem;font-weight:600;cursor:pointer;white-space:nowrap;flex-shrink:0}
+.pwa-install-banner .pwa-close{background:none;border:none;color:rgba(255,255,255,.6);font-size:1.1rem;padding:0;cursor:pointer;flex-shrink:0;align-self:flex-start;margin-top:-2px}
 .pwa-install-banner.hidden{display:none}
 @keyframes slideUp{from{opacity:0;transform:translateX(-50%) translateY(20px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
 
@@ -556,11 +561,10 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
   </div>
 </div>
 
-<!-- PWA Install Banner -->
-<div class="pwa-install-banner hidden" id="pwaInstallBanner" onclick="installPwa()">
-  <span class="pwa-icon">📲</span>
-  <span>Install as App</span>
-  <button class="pwa-close" onclick="event.stopPropagation();dismissInstallBanner()">&times;</button>
+<!-- PWA Install Banner (OS-aware) -->
+<div class="pwa-install-banner hidden" id="pwaInstallBanner">
+  <div class="pwa-banner-content" id="pwaBannerContent"></div>
+  <button class="pwa-close" id="pwaBannerClose">&times;</button>
 </div>
 
 <header class="app-header">
@@ -4090,8 +4094,55 @@ function showToast(msg) {
   setTimeout(() => toast.classList.remove('show'), 2000);
 }
 
-// ==================== PWA INSTALL ====================
+// ==================== PWA INSTALL (OS-AWARE) ====================
 let deferredPrompt = null;
+
+const pwaUtil = {
+  isIOS: /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream,
+  isAndroid: /Android/.test(navigator.userAgent),
+  isStandalone: window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+  dismissed: () => localStorage.getItem('mtg_pwa_dismissed'),
+
+  showBanner() {
+    if (this.dismissed() || this.isStandalone) return;
+    const banner = document.getElementById('pwaInstallBanner');
+    const content = document.getElementById('pwaBannerContent');
+
+    if (this.isIOS) {
+      content.innerHTML =
+        '<span class="pwa-icon">📲</span>' +
+        '<div>' +
+          '<div class="pwa-label">Install MTG KB</div>' +
+          '<div class="pwa-steps">Tap <svg class="share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg> then "Add to Home Screen"</div>' +
+        '</div>';
+    } else if (deferredPrompt) {
+      content.innerHTML =
+        '<span class="pwa-icon">📲</span>' +
+        '<div class="pwa-label">Install as App</div>' +
+        '<button class="pwa-btn" id="pwaInstallBtn">Install</button>';
+      document.getElementById('pwaInstallBtn').addEventListener('click', () => this.installAndroid());
+    } else {
+      return; // no prompt available on this browser
+    }
+
+    banner.classList.remove('hidden');
+  },
+
+  installAndroid() {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then((result) => {
+      deferredPrompt = null;
+      document.getElementById('pwaInstallBanner').classList.add('hidden');
+      if (result.outcome === 'accepted') showToast('App installed!');
+    });
+  },
+
+  dismiss() {
+    document.getElementById('pwaInstallBanner').classList.add('hidden');
+    localStorage.setItem('mtg_pwa_dismissed', '1');
+  }
+};
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -4100,33 +4151,23 @@ if ('serviceWorker' in navigator) {
 window.addEventListener('beforeinstallprompt', (e) => {
   e.preventDefault();
   deferredPrompt = e;
-  const dismissed = localStorage.getItem('mtg_pwa_dismissed');
-  if (!dismissed) {
-    document.getElementById('pwaInstallBanner').classList.remove('hidden');
-  }
+  pwaUtil.showBanner();
 });
-
-function installPwa() {
-  if (!deferredPrompt) return;
-  deferredPrompt.prompt();
-  deferredPrompt.userChoice.then((result) => {
-    deferredPrompt = null;
-    document.getElementById('pwaInstallBanner').classList.add('hidden');
-    if (result.outcome === 'accepted') {
-      showToast('App installed!');
-    }
-  });
-}
-
-function dismissInstallBanner() {
-  document.getElementById('pwaInstallBanner').classList.add('hidden');
-  localStorage.setItem('mtg_pwa_dismissed', '1');
-}
 
 window.addEventListener('appinstalled', () => {
   document.getElementById('pwaInstallBanner').classList.add('hidden');
   deferredPrompt = null;
 });
+
+document.getElementById('pwaBannerClose').addEventListener('click', (e) => {
+  e.stopPropagation();
+  pwaUtil.dismiss();
+});
+
+// Show iOS banner after a short delay (no beforeinstallprompt on iOS)
+if (pwaUtil.isIOS && !pwaUtil.isStandalone) {
+  setTimeout(() => pwaUtil.showBanner(), 2000);
+}
 
 // ==================== FIRST TIME USER (FTU) ====================
 function checkFtu() {

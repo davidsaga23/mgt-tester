@@ -1119,6 +1119,7 @@ function renderAll() {
 // ==================== INIT ====================
 function init() {
   checkFtu();
+  showInstallBannerWhenReady();
   loadCardCache();
   loadAuth();
   loadState();
@@ -4131,7 +4132,7 @@ const pwaUtil = {
     // Download a .mobileconfig profile that creates a Web Clip on the home screen
     window.location.href = (typeof API_BASE !== 'undefined' ? API_BASE : 'api/') + 'install-ios.php';
     document.getElementById('pwaInstallBanner').classList.add('hidden');
-    localStorage.setItem('mtg_pwa_dismissed', '1');
+    // Don't set dismissed — let it show again next visit until user closes with ×
     showToast('Open the downloaded profile in Settings to finish');
   },
 
@@ -4171,9 +4172,15 @@ document.getElementById('pwaBannerClose').addEventListener('click', (e) => {
   pwaUtil.dismiss();
 });
 
-// Show iOS banner after a short delay (no beforeinstallprompt on iOS)
-if (pwaUtil.isIOS && !pwaUtil.isStandalone) {
-  setTimeout(() => pwaUtil.showBanner(), 2000);
+// Show install banner: after FTU if first visit, or after 1s delay if returning user
+function showInstallBannerWhenReady() {
+  if (pwaUtil.isStandalone) return;
+  const ftuDone = localStorage.getItem('mtg_ftu_done');
+  if (ftuDone) {
+    // Returning user, show after short delay
+    setTimeout(() => pwaUtil.showBanner(), 1000);
+  }
+  // For new users, closeFtu() triggers the banner
 }
 
 // ==================== FIRST TIME USER (FTU) ====================
@@ -4186,6 +4193,8 @@ function checkFtu() {
 function closeFtu() {
   document.getElementById('ftuOverlay').classList.add('hidden');
   localStorage.setItem('mtg_ftu_done', '1');
+  // Show install banner right after onboarding
+  setTimeout(() => pwaUtil.showBanner(), 500);
 }
 
 // ==================== START ====================

@@ -4111,10 +4111,9 @@ const pwaUtil = {
     if (this.isIOS) {
       content.innerHTML =
         '<span class="pwa-icon">📲</span>' +
-        '<div>' +
-          '<div class="pwa-label">Install MTG KB</div>' +
-          '<div class="pwa-steps">Tap <svg class="share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg> then "Add to Home Screen"</div>' +
-        '</div>';
+        '<div class="pwa-label">Install MTG KB</div>' +
+        '<button class="pwa-btn" id="pwaInstallBtn">Install</button>';
+      document.getElementById('pwaInstallBtn').addEventListener('click', () => this.installIOS());
     } else if (deferredPrompt) {
       content.innerHTML =
         '<span class="pwa-icon">📲</span>' +
@@ -4126,6 +4125,14 @@ const pwaUtil = {
     }
 
     banner.classList.remove('hidden');
+  },
+
+  installIOS() {
+    // Download a .mobileconfig profile that creates a Web Clip on the home screen
+    window.location.href = (typeof API_BASE !== 'undefined' ? API_BASE : 'api/') + 'install-ios.php';
+    document.getElementById('pwaInstallBanner').classList.add('hidden');
+    localStorage.setItem('mtg_pwa_dismissed', '1');
+    showToast('Open the downloaded profile in Settings to finish');
   },
 
   installAndroid() {

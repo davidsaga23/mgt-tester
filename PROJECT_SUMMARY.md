@@ -4,12 +4,16 @@
 A single-file web app (HTML/CSS/JS) for learning Magic: The Gathering Commander/EDH format. Built around the **Wretched Ranks** precon deck (mono-black zombies, Ghoulcaller Gisa commander).
 
 ## Live URL
-- **Live over HTTP**: http://mtg.davidsaga.com — resolves publicly and serves the current
-  `main` build. Verified 2026-12-06: the served bytes are SHA-256 identical to `index.html`
-  on `main`, which confirms the subdomain's document root is the directory the FTP workflow
-  deploys to.
-- **HTTPS**: not yet working. AutoSSL has not been run for this subdomain, so the server still
-  presents only the shared `*.webhostbox.net` certificate, which does not cover this name.
+**https://mtg.davidsaga.com is live.** DNS, HTTP and HTTPS all verified working 2026-12-06.
+
+- **Content**: the served bytes are SHA-256 identical to `index.html` on `main`, confirming the
+  subdomain's document root is the directory the FTP workflow deploys to. `api/health.php`
+  answers over HTTPS too.
+- **Certificate**: Let's Encrypt, `CN=mtg.davidsaga.com`, SAN covers `mtg.davidsaga.com`.
+  Valid 2026-12-06 to 2027-03-06, chain verifies cleanly. Issued by cPanel AutoSSL, which
+  renews it automatically.
+- **Known gap**: plain HTTP still serves the site instead of redirecting to HTTPS. To close it,
+  cPanel → *Domains* → the row for `mtg.davidsaga.com` → switch on **Force HTTPS Redirect**.
 
 ### DNS — fixed 2026-12-06
 The subdomain was never a propagation delay. `davidsaga.com` is registered at **Squarespace
@@ -77,12 +81,12 @@ Deployed API tested against the server by IP (`curl --resolve mtg.davidsaga.com:
 - [x] ~~DNS for `mtg.davidsaga.com`~~ — fixed 2026-12-06. The A record had to be added at
       **Squarespace**, not cPanel. See "DNS — fixed 2026-12-06" above. The name now resolves
       publicly and HTTP serves the app.
-- [ ] **SSL certificate** — run cPanel AutoSSL: *Security* → *SSL/TLS Status* → tick
-      `mtg.davidsaga.com` → **Run AutoSSL**. DNS no longer blocks it. Prerequisites verified:
-      no CAA record on `davidsaga.com` restricts Let's Encrypt, and `/.well-known/acme-challenge/`
-      returns a clean 404 with no redirect. Confirm afterwards with
-      `curl -I https://mtg.davidsaga.com`, then consider forcing HTTPS and checking that
-      `api/` calls from the page use the same scheme.
+- [x] ~~SSL certificate~~ — done 2026-12-06. cPanel AutoSSL issued a Let's Encrypt certificate
+      for `mtg.davidsaga.com`; `https://mtg.davidsaga.com` returns 200 and the chain verifies.
+      AutoSSL handles renewal.
+- [ ] **Force HTTPS redirect** — plain HTTP currently serves the site rather than redirecting.
+      cPanel → *Domains* → `mtg.davidsaga.com` → **Force HTTPS Redirect**. Low risk, do it once
+      you are happy HTTPS is stable.
 - [ ] MySQL database + `api/config.php` on the server (see "Server Setup Still Needed")
 - [ ] Photo lookup not yet exercised end-to-end with a real Anthropic key (endpoint deployed and returns the configured 503 until a key is set)
 - [ ] Repo name typo — `mgt-tester` instead of `mtg-tester` (cosmetic, user accepted)

@@ -209,6 +209,42 @@ main{padding:12px;max-width:960px;margin:0 auto}
 .api-chip{font-size:0.7rem;color:var(--text-dim)}
 .api-chip.on{color:var(--success)}
 
+/* COMPARE DECKS */
+.compare-pickers{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end;margin-bottom:12px}
+.compare-picker{min-width:0}
+.compare-picker label{display:block;font-size:0.65rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-dim);margin-bottom:3px}
+.compare-picker select{width:100%;padding:8px 10px;background:var(--bg3);border:1px solid var(--bg4);border-radius:6px;color:var(--text);font-size:0.85rem;outline:none}
+.compare-picker select:focus{border-color:var(--purple)}
+.compare-vs{padding-bottom:9px;font-size:0.75rem;color:var(--text-dim)}
+.compare-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.cmp-summary{background:var(--bg3);border:1px solid var(--purple);border-radius:var(--card-radius);padding:12px;margin-bottom:16px;font-size:0.85rem;line-height:1.5}
+.cmp-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.cmp-col{background:var(--bg3);border:1px solid var(--bg4);border-radius:var(--card-radius);padding:12px;min-width:0}
+.cmp-col h3{font-size:0.9rem;color:var(--gold);margin-bottom:2px;overflow-wrap:break-word}
+.cmp-col .cmp-identity{font-size:0.75rem;color:var(--text-muted);line-height:1.4;margin-bottom:10px}
+.cmp-col h4{font-size:0.7rem;text-transform:uppercase;letter-spacing:0.04em;margin:10px 0 4px}
+.cmp-col h4.good{color:var(--success)}
+.cmp-col h4.bad{color:var(--danger)}
+.cmp-col h4.key{color:var(--purple-light)}
+.cmp-col ul{list-style:none;font-size:0.8rem;line-height:1.45}
+.cmp-col li{position:relative;padding-left:14px;margin-bottom:5px;color:var(--text)}
+.cmp-col li::before{content:'·';position:absolute;left:4px;color:var(--text-dim)}
+.cmp-diff{background:var(--bg3);border-radius:var(--card-radius);padding:10px 12px;margin-bottom:8px}
+.cmp-diff .cmp-aspect{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.8rem;font-weight:600;color:var(--purple-light);margin-bottom:6px}
+.cmp-edge{font-size:0.65rem;font-weight:600;padding:2px 8px;border-radius:10px;background:var(--bg4);color:var(--text-muted);white-space:nowrap}
+.cmp-edge.a{background:var(--purple);color:#fff}
+.cmp-edge.b{background:var(--gold);color:#000}
+.cmp-diff .cmp-side{font-size:0.78rem;line-height:1.45;color:var(--text-muted);margin-bottom:3px}
+.cmp-diff .cmp-side strong{color:var(--text)}
+.cmp-suggest{background:var(--bg3);border-left:3px solid var(--gold);border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:0.8rem;line-height:1.45}
+.cmp-suggest .cmp-why{color:var(--text-muted);font-size:0.75rem}
+.cmp-meta{font-size:0.7rem;color:var(--text-dim);margin-top:12px;text-align:center}
+@media(max-width:600px){
+  .compare-pickers{grid-template-columns:1fr;gap:6px}
+  .compare-vs{display:none}
+  .cmp-cols{grid-template-columns:1fr}
+}
+
 /* CARD FILTERS */
 .filter-panel{background:var(--bg3);border:1px solid var(--bg4);border-radius:var(--card-radius);padding:10px 12px;margin-bottom:12px}
 .filter-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -306,6 +342,7 @@ main{padding:12px;max-width:960px;margin:0 auto}
     <button class="nav-tab active" data-tab="deck"><span class="tab-ico">🃏</span><span class="tab-lbl">My Deck</span></button>
     <button class="nav-tab" data-tab="inventory" id="invTab"><span class="tab-ico">📦</span><span class="tab-lbl">Inventory</span><span class="inv-badge" id="invCount">0</span></button>
     <button class="nav-tab" data-tab="wishlist" id="wishTab"><span class="tab-ico">⭐</span><span class="tab-lbl">Wishlist</span><span class="inv-badge wish-badge" id="wishCount">0</span></button>
+    <button class="nav-tab" data-tab="compare"><span class="tab-ico">⚖️</span><span class="tab-lbl">Compare</span></button>
     <button class="nav-tab" data-tab="search"><span class="tab-ico">🔍</span><span class="tab-lbl">Search</span></button>
     <button class="nav-tab nav-cam" data-tab="scan" id="scanTab" title="Scan cards with the camera"><span class="tab-ico">📷</span><span class="tab-lbl">Scan</span><span class="inv-badge scan-badge" id="scanCount">0</span></button>
     <button class="nav-tab" data-tab="draw"><span class="tab-ico">🎲</span><span class="tab-lbl">Test Draw</span></button>
@@ -382,6 +419,28 @@ main{padding:12px;max-width:960px;margin:0 auto}
     </div>
     <div class="scan-actions" id="scanActions"></div>
     <div id="scanList"></div>
+  </div>
+
+  <!-- COMPARE DECKS TAB -->
+  <div id="tab-compare" class="tab-content">
+    <h2 class="section-title">Compare Decks</h2>
+    <p class="section-subtitle">Pick two decks and Claude reads both lists, then explains how they differ and what each one gives up. Each comparison costs a little API credit, so it only runs when you press the button.</p>
+    <div class="compare-pickers">
+      <div class="compare-picker">
+        <label for="compareA">Deck A</label>
+        <select id="compareA" aria-label="First deck"></select>
+      </div>
+      <div class="compare-vs">vs</div>
+      <div class="compare-picker">
+        <label for="compareB">Deck B</label>
+        <select id="compareB" aria-label="Second deck"></select>
+      </div>
+    </div>
+    <div class="compare-actions">
+      <button class="btn-sm btn-primary" id="compareBtn" onclick="runCompare()">Compare decks</button>
+      <span class="api-chip" id="compareChip"></span>
+    </div>
+    <div id="compareResult"></div>
   </div>
 
   <!-- CARD SEARCH TAB -->
@@ -662,7 +721,7 @@ let shuffledDeck = [];
 let mulliganCount = 0;
 let searchTimeout = null;
 let activeColorFilter = 'any';
-let apiStatus = { available: false, db: false, identify: false };
+let apiStatus = { available: false, db: false, identify: false, compare: false };
 const cardCache = new Map(); // lowercase name -> normalized card record
 
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -735,6 +794,7 @@ function renderAll() {
   renderDeckTab();
   renderInventoryTab();
   renderWishlistTab();
+  renderCompareTab();
   updateBadges();
 }
 
@@ -777,9 +837,9 @@ async function checkApi() {
     const timer = setTimeout(() => ctrl.abort(), 5000);
     const j = await fetchJson(`${API_BASE}/health.php`, { signal: ctrl.signal, cache: 'no-store' });
     clearTimeout(timer);
-    if (j && j.ok) apiStatus = { available: true, db: !!j.db, identify: !!j.identify };
+    if (j && j.ok) apiStatus = { available: true, db: !!j.db, identify: !!j.identify, compare: !!(j.compare ?? j.identify) };
   } catch (e) {
-    apiStatus = { available: false, db: false, identify: false };
+    apiStatus = { available: false, db: false, identify: false, compare: false };
   }
   renderApiStatus();
   renderScanTab();
@@ -804,6 +864,7 @@ function renderApiStatus() {
     photoBtn.classList.toggle('disabled', !apiStatus.identify);
     photoBtn.title = apiStatus.identify ? 'Take or choose a photo of a card' : 'Photo lookup needs the server API with an Anthropic key (see README)';
   }
+  renderCompareTab();
 }
 
 // Normalize a raw Scryfall card object into the compact record the app uses everywhere.
@@ -1217,6 +1278,164 @@ async function runImport() {
   } finally {
     btn.disabled = false; btn.textContent = 'Import as new deck';
   }
+}
+
+// ==================== COMPARE DECKS ====================
+// Sends two decklists to the server, which asks Claude to compare them.
+// Every run costs API credit, so it only happens when the button is pressed,
+// and the last result stays on screen until the decks change.
+let lastComparison = null; // { key, data }
+let comparing = false;
+
+function comparePick(id, fallbackIndex) {
+  const sel = document.getElementById(id);
+  if (!sel) return null;
+  if (sel.value && state.decks.find(d => d.id === sel.value)) return sel.value;
+  const d = state.decks[fallbackIndex] || state.decks[0];
+  return d ? d.id : null;
+}
+
+function renderCompareTab() {
+  const selA = document.getElementById('compareA');
+  const selB = document.getElementById('compareB');
+  const btn = document.getElementById('compareBtn');
+  const chip = document.getElementById('compareChip');
+  const result = document.getElementById('compareResult');
+  if (!selA || !selB || !btn) return;
+
+  const enough = state.decks.length >= 2;
+  const activeIdx = Math.max(0, state.decks.findIndex(d => d.id === state.activeDeckId));
+  const wantA = comparePick('compareA', activeIdx);
+  const wantB = comparePick('compareB', activeIdx === 0 ? 1 : 0);
+  const options = (selected) => state.decks.map(d =>
+    `<option value="${d.id}"${d.id === selected ? ' selected' : ''}>${escapeHtml(d.name)} (${cardCount(d.cards)})</option>`
+  ).join('');
+  selA.innerHTML = options(wantA);
+  selB.innerHTML = options(wantB === wantA && state.decks.length > 1
+    ? (state.decks.find(d => d.id !== wantA) || {}).id
+    : wantB);
+
+  const ready = enough && apiStatus.compare && !comparing;
+  btn.disabled = !ready;
+  btn.textContent = comparing ? 'Comparing…' : 'Compare decks';
+  if (chip) {
+    if (!enough) {
+      chip.textContent = 'Make a second deck first';
+      chip.className = 'api-chip';
+    } else if (!apiStatus.compare) {
+      chip.textContent = '● needs the server API with an Anthropic key';
+      chip.className = 'api-chip';
+    } else {
+      chip.textContent = '● ready';
+      chip.className = 'api-chip on';
+    }
+  }
+
+  if (result && !result.innerHTML && !enough) {
+    result.innerHTML = '<div class="empty-state"><p>You only have one deck.</p><p>Duplicate it or import another list on the <strong>My Deck</strong> tab, then come back.</p></div>';
+  }
+}
+
+function comparePayload(deck) {
+  return {
+    name: deck.name,
+    cards: deck.cards.map(c => ({ name: c.name, qty: c.qty || 1, commander: !!c.isCommander }))
+  };
+}
+
+async function runCompare() {
+  const a = state.decks.find(d => d.id === document.getElementById('compareA').value);
+  const b = state.decks.find(d => d.id === document.getElementById('compareB').value);
+  const result = document.getElementById('compareResult');
+  if (!a || !b) { showToast('Pick two decks'); return; }
+  if (a.id === b.id) { showToast('Pick two different decks'); return; }
+  if (!a.cards.length || !b.cards.length) { showToast('Both decks need cards'); return; }
+
+  comparing = true;
+  renderCompareTab();
+  result.innerHTML = '<div class="loading">Reading both decklists</div>';
+
+  try {
+    let resp = await postCompare(a, b);
+    if (resp.status === 401) {
+      const key = prompt('This server asks for a passcode before using Claude:');
+      if (!key) { result.innerHTML = ''; return; }
+      localStorage.setItem('mtg_app_key', key.trim());
+      resp = await postCompare(a, b);
+    }
+    const j = await resp.json().catch(() => ({}));
+    if (!resp.ok || !j.ok) throw new Error(j.error || `Server error ${resp.status}`);
+    lastComparison = { key: `${a.id}|${b.id}|${cardCount(a.cards)}|${cardCount(b.cards)}`, data: j };
+    renderComparison(j);
+  } catch (e) {
+    result.innerHTML = `<div class="empty-state"><p>Comparison failed: ${escapeHtml(e.message)}</p><p>If this keeps happening, check <code>api/health.php</code>.</p></div>`;
+  } finally {
+    comparing = false;
+    renderCompareTab();
+  }
+}
+
+function postCompare(a, b) {
+  const headers = { 'Content-Type': 'application/json' };
+  const key = localStorage.getItem('mtg_app_key');
+  if (key) headers['X-App-Key'] = key;
+  return fetch(`${API_BASE}/compare.php`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ decks: [comparePayload(a), comparePayload(b)] })
+  });
+}
+
+function bulletList(items) {
+  const list = (items || []).filter(x => typeof x === 'string' && x.trim());
+  if (!list.length) return '<ul><li>Nothing stood out.</li></ul>';
+  return `<ul>${list.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>`;
+}
+
+function compareColumn(deck, fallbackName) {
+  const d = deck || {};
+  return `<div class="cmp-col">
+    <h3>${escapeHtml(d.name || fallbackName)}</h3>
+    <div class="cmp-identity">${escapeHtml(d.identity || '')}</div>
+    <h4 class="good">Advantages</h4>
+    ${bulletList(d.strengths)}
+    <h4 class="bad">Disadvantages</h4>
+    ${bulletList(d.weaknesses)}
+    ${(d.standout_cards || []).length ? `<h4 class="key">Cards only this deck has</h4>${bulletList(d.standout_cards)}` : ''}
+  </div>`;
+}
+
+function renderComparison(j) {
+  const c = j.comparison || {};
+  const nameA = (j.decks && j.decks[0]) || 'Deck A';
+  const nameB = (j.decks && j.decks[1]) || 'Deck B';
+  const edgeLabel = { a: nameA, b: nameB, even: 'Even' };
+
+  const diffs = (c.key_differences || []).map(d => `<div class="cmp-diff">
+      <div class="cmp-aspect"><span>${escapeHtml(d.aspect || '')}</span><span class="cmp-edge ${d.edge === 'a' || d.edge === 'b' ? d.edge : ''}">${escapeHtml(edgeLabel[d.edge] || 'Even')}</span></div>
+      <div class="cmp-side"><strong>${escapeHtml(nameA)}:</strong> ${escapeHtml(d.deck_a || '')}</div>
+      <div class="cmp-side"><strong>${escapeHtml(nameB)}:</strong> ${escapeHtml(d.deck_b || '')}</div>
+    </div>`).join('');
+
+  const suggestions = (c.suggestions || []).map(sg => `<div class="cmp-suggest">
+      <div><strong>${escapeHtml(sg.deck === 'b' ? nameB : nameA)}:</strong> ${escapeHtml(sg.change || '')}</div>
+      <div class="cmp-why">${escapeHtml(sg.why || '')}</div>
+    </div>`).join('');
+
+  const usage = j.usage && j.usage.input_tokens
+    ? `${j.usage.input_tokens.toLocaleString()} in / ${(j.usage.output_tokens || 0).toLocaleString()} out tokens`
+    : '';
+
+  document.getElementById('compareResult').innerHTML = `
+    <div class="cmp-summary">${escapeHtml(c.summary || '')}</div>
+    <div class="cmp-cols">
+      ${compareColumn(c.deck_a, nameA)}
+      ${compareColumn(c.deck_b, nameB)}
+    </div>
+    ${diffs ? `<div class="type-group"><div class="type-group-header"><h3>Main differences</h3></div>${diffs}</div>` : ''}
+    ${c.verdict ? `<div class="type-group"><div class="type-group-header"><h3>Verdict</h3></div><div class="cmp-summary">${escapeHtml(c.verdict)}</div></div>` : ''}
+    ${suggestions ? `<div class="type-group"><div class="type-group-header"><h3>What to change</h3></div>${suggestions}</div>` : ''}
+    <div class="cmp-meta">${escapeHtml(j.model || '')}${usage ? ' · ' + usage : ''}</div>`;
 }
 
 // ==================== CARD FILTERS ====================
@@ -1654,6 +1873,7 @@ function activateTab(name) {
   if (tab && tab.scrollIntoView) tab.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   if (name === 'wishlist') renderWishlistTab();
   if (name === 'scan') renderScanTab();
+  if (name === 'compare') renderCompareTab();
 }
 
 function setupNavigation() {

@@ -15,6 +15,8 @@ Live: https://mtg.davidsaga.com
 - **Inventory** – cards you own that aren't in the active deck. Swap cards in and out.
 - **Wishlist** – cards you want to buy, with Scryfall prices and a running total.
   "Got it" moves a card into your inventory or straight into the deck.
+- **Compare** – pick two of your decks and Claude reads both lists, then reports how they
+  differ, what each is good and bad at, and a few changes worth making.
 - **Card Search** – Scryfall search with color filters, plus **Identify from photo**:
   snap a card with your phone and the server names it with Claude vision.
 - **Scan** – batch intake: photograph cards one after another (the camera button in the
@@ -22,6 +24,9 @@ Live: https://mtg.davidsaga.com
   inventory or the deck at once. Photos wait in the browser (IndexedDB) until added or removed.
 - **Test Draw** – shuffle the active deck and practice opening hands and mulligans.
 - **Keywords / Rules / Strategy** – reference material.
+
+My Deck and Inventory filter by type, mana value, color identity and rarity, and the card
+preview has prev/next buttons that walk the list you opened it from.
 
 Decks, inventory and wishlist are stored in the browser (`localStorage`). Card data comes
 from Scryfall, cached in MySQL by the PHP API when the server is configured.
@@ -34,6 +39,7 @@ api/
   health.php            GET  – what the server can do; the app calls this on load
   cards.php             GET ?name= / ?q=,  POST {names:[…]} – card lookups with caching
   identify.php          POST image – photo → card names (Anthropic API) → Scryfall
+  compare.php           POST {decks:[…,…]} – two decklists → Claude → structured comparison
   bootstrap.php         shared config, MySQL cache, Scryfall client
   config.example.php    reference for config.php (generated from secrets on deploy)
   .htaccess             blocks direct access to config/bootstrap
@@ -46,7 +52,7 @@ The frontend works in three modes and picks one automatically on load:
 |---|---|---|
 | Direct Scryfall | no `api/` reachable (local file, API broken) | everything but photo lookup works |
 | Server, no DB | `api/` deployed, no `config.php` or DB unreachable | same, requests proxied through PHP |
-| Server cache | `config.php` with a working MySQL DB | repeat lookups served from MySQL; photo lookup if an Anthropic key is set |
+| Server cache | `config.php` with a working MySQL DB | repeat lookups served from MySQL; photo lookup and deck comparison if an Anthropic key is set |
 
 ## Deploying
 
@@ -68,7 +74,7 @@ generated from secrets during the run (see below).
    gh secret set DB_PASS --repo davidsaga23/mgt-tester        # prompts for the password
    ```
 
-   Optional, for photo lookup:
+   Optional, for photo lookup and deck comparison:
 
    ```bash
    gh secret set ANTHROPIC_API_KEY --repo davidsaga23/mgt-tester   # prompts; key from platform.claude.com
@@ -76,12 +82,13 @@ generated from secrets during the run (see below).
    ```
 
    Optional repository *variables* (`gh variable set NAME --body VALUE`): `ANTHROPIC_MODEL`
-   (default `claude-opus-5`), `IDENTIFY_LIMIT_PER_HOUR` (60), `CARD_TTL_HOURS` and
-   `SEARCH_TTL_HOURS` (24). `DB_HOST` secret defaults to `localhost`.
+   (default `claude-opus-5`), `IDENTIFY_LIMIT_PER_HOUR` (60), `COMPARE_LIMIT_PER_HOUR` (10),
+   `CARD_TTL_HOURS` and `SEARCH_TTL_HOURS` (24). `DB_HOST` secret defaults to `localhost`.
 3. **Deploy** – push to `main` or run `gh workflow run deploy.yml`. The "Write api/config.php"
    step logs which values were set (never the values themselves). Tables are created on first use.
 4. **Check** – open `https://mtg.davidsaga.com/api/health.php`. You want `"db": true` and,
-   for photos, `"identify": true`. `db_error` says what's wrong otherwise.
+   for the Claude features, `"identify": true` and `"compare": true`. `db_error` says what's
+   wrong otherwise.
 5. **PHP** – needs 7.4+ with `curl` and `pdo_mysql` (the server runs 8.3 with both plus `gd`).
 
 If you'd rather manage the file by hand, copy `api/config.example.php` to `api/config.php` on
@@ -97,6 +104,11 @@ PHP server the app runs in direct-Scryfall mode. To exercise the API locally you
 
 ## Costs
 
-Scryfall is free. Photo lookup sends one image per call to the Anthropic API
-(model set in `config.php`, default `claude-opus-5`); a phone photo downsized to 1200px is
-roughly 1,500 input tokens, i.e. about a cent per lookup at Opus 5 prices.
+Scryfall is free. The two Claude features cost API credit (model set in `config.php`,
+default `claude-opus-5`):
+
+- **Photo lookup** sends one image per call. A phone photo downsized to 1200px is roughly
+  1,500 input tokens, about a cent per lookup at Opus 5 prices.
+- **Deck comparison** sends both decklists with each card's mana cost, type, rarity and
+  price, but no rules text. Two 100-card decks are roughly 5,000 input tokens, a few cents
+  per comparison. It only runs when you press the button.

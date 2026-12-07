@@ -20,19 +20,22 @@ return [
         'pass' => 'CHANGE_ME',
     ],
 
-    // Anthropic API key for "Identify from photo". Leave empty to disable.
-    // Create one at https://platform.claude.com/ -> API Keys.
+    // Anthropic API key for "Identify from photo" and "Compare decks".
+    // Leave empty to disable both. Create one at https://platform.claude.com/ -> API Keys.
     'anthropic' => [
         'api_key' => '',
         'model'   => 'claude-opus-5',
     ],
 
-    // Optional passcode for photo lookup, so strangers can't run up your API bill.
-    // If set, the app asks for it once and sends it as the X-App-Key header.
+    // Optional passcode for the features that cost API credit, so strangers can't run up
+    // your bill. If set, the app asks for it once and sends it as the X-App-Key header.
     'app_passcode' => '',
 
     // Photo lookups allowed per IP address per hour.
     'identify_limit_per_hour' => 60,
+
+    // Deck comparisons allowed per IP address per hour (each one reads two full decklists).
+    'compare_limit_per_hour' => 10,
 
     // How long cached card data / search results stay fresh (prices refresh after this).
     'card_ttl_hours'   => 24,

@@ -16,6 +16,7 @@ if ($pdo) {
             'searches_cached' => (int) $pdo->query('SELECT COUNT(*) FROM search_cache')->fetchColumn(),
             'lookups_24h' => (int) $pdo->query('SELECT COUNT(*) FROM lookups WHERE created_at > NOW() - INTERVAL 1 DAY')->fetchColumn(),
             'photo_lookups_24h' => (int) $pdo->query("SELECT COUNT(*) FROM lookups WHERE kind = 'photo' AND created_at > NOW() - INTERVAL 1 DAY")->fetchColumn(),
+            'comparisons_24h' => (int) $pdo->query("SELECT COUNT(*) FROM lookups WHERE kind = 'compare' AND created_at > NOW() - INTERVAL 1 DAY")->fetchColumn(),
         ];
     } catch (PDOException $e) {
         $stats = ['error' => $e->getMessage()];
@@ -28,6 +29,7 @@ json_out([
     'db' => $pdo !== null,
     'db_error' => $pdo ? null : db_error(),
     'identify' => !empty($cfg['anthropic']['api_key']) && function_exists('curl_init'),
+    'compare' => !empty($cfg['anthropic']['api_key']) && function_exists('curl_init'),
     'passcode' => $cfg['app_passcode'] !== '',
     'model' => $cfg['anthropic']['model'],
     'php' => PHP_VERSION,

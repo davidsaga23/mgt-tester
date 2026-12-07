@@ -37,6 +37,7 @@ return [
     ],
     'app_passcode' => {php_str(os.environ.get("APP_PASSCODE", "").strip())},
     'identify_limit_per_hour' => {php_int(os.environ.get("IDENTIFY_LIMIT_PER_HOUR"), 60)},
+    'compare_limit_per_hour'  => {php_int(os.environ.get("COMPARE_LIMIT_PER_HOUR"), 10)},
     'card_ttl_hours'   => {php_int(os.environ.get("CARD_TTL_HOURS"), 24)},
     'search_ttl_hours' => {php_int(os.environ.get("SEARCH_TTL_HOURS"), 24)},
 ];

@@ -32,7 +32,7 @@ return [
     'app_passcode' => '',
 
     // Photo lookups allowed per IP address per hour.
-    'identify_limit_per_hour' => 20,
+    'identify_limit_per_hour' => 60,
 
     // How long cached card data / search results stay fresh (prices refresh after this).
     'card_ttl_hours'   => 24,

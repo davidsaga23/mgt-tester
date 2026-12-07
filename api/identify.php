@@ -34,7 +34,7 @@ if ($passcode !== '') {
 }
 
 // ---- rate limit
-$limit = (int) ($cfg['identify_limit_per_hour'] ?? 20);
+$limit = (int) ($cfg['identify_limit_per_hour'] ?? 60);
 if (!rate_limit_allow('identify:' . sha1(client_ip()), $limit, 3600)) {
     fail("Rate limit reached ($limit photo lookups per hour). Try again later.", 429);
 }

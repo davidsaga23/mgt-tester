@@ -7,14 +7,19 @@ Live: https://mtg.davidsaga.com
 
 ## What it does
 
-- **My Deck** – multiple named decks with a switcher. Create, rename, duplicate, delete,
-  export (plain decklist text) and import (paste a list from Moxfield, Archidekt, etc.).
-  Set any legendary creature as commander. 100-card check and type breakdown.
+- **My Deck** – multiple named decks with a switcher and a free-text description. Create,
+  rename, duplicate, delete, export (plain decklist text) and import (paste a list from
+  Moxfield, Archidekt, etc.). Find cards by typing, filter by type/mana/color/rarity, swap a
+  card for one from the inventory in one step, set any legendary creature as commander.
+  100-card check and type breakdown.
 - **Inventory** – cards you own that aren't in the active deck. Swap cards in and out.
 - **Wishlist** – cards you want to buy, with Scryfall prices and a running total.
   "Got it" moves a card into your inventory or straight into the deck.
 - **Card Search** – Scryfall search with color filters, plus **Identify from photo**:
   snap a card with your phone and the server names it with Claude vision.
+- **Scan** – batch intake: photograph cards one after another (the camera button in the
+  middle of the phone tab bar), each is identified automatically, then add them all to the
+  inventory or the deck at once. Photos wait in the browser (IndexedDB) until added or removed.
 - **Test Draw** – shuffle the active deck and practice opening hands and mulligans.
 - **Keywords / Rules / Strategy** – reference material.
 
@@ -71,7 +76,7 @@ generated from secrets during the run (see below).
    ```
 
    Optional repository *variables* (`gh variable set NAME --body VALUE`): `ANTHROPIC_MODEL`
-   (default `claude-opus-5`), `IDENTIFY_LIMIT_PER_HOUR` (20), `CARD_TTL_HOURS` and
+   (default `claude-opus-5`), `IDENTIFY_LIMIT_PER_HOUR` (60), `CARD_TTL_HOURS` and
    `SEARCH_TTL_HOURS` (24). `DB_HOST` secret defaults to `localhost`.
 3. **Deploy** – push to `main` or run `gh workflow run deploy.yml`. The "Write api/config.php"
    step logs which values were set (never the values themselves). Tables are created on first use.

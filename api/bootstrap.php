@@ -56,7 +56,7 @@ function config(): array
             'db' => [],
             'anthropic' => [],
             'app_passcode' => '',
-            'identify_limit_per_hour' => 20,
+            'identify_limit_per_hour' => 60,
             'card_ttl_hours' => 24,
             'search_ttl_hours' => 24,
         ];

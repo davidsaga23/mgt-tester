@@ -2952,6 +2952,8 @@ async function pushState() {
     } else {
       sync.error = e.message;
       renderProfileBtn('error');
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(pushState, 15000); // retry later
     }
   } finally {
     syncInFlight = false;
@@ -3050,11 +3052,11 @@ async function afterSignIn() {
     sync.version = 0; sync.lastJson = '';
   }
   syncReady = true;
-  scheduleSync();
-  renderProfile();
-  renderProfileBtn('ok');
   renderDeckSelect();
-  showToast(`Signed in as ${auth.user.display_name}`);
+  closeProfile();
+  showToast(`Signed in as ${auth.user.display_name}. Saving your decks…`);
+  scheduleSync();
+  pushState().then(() => { if (sync.status !== 'error') showToast('Your decks are saved to your profile'); });
 }
 
 function renderProfileBtn(status) {
@@ -3070,6 +3072,16 @@ function renderProfileBtn(status) {
   const dot = sync.status === 'pending' ? 'pending' : sync.status === 'error' ? 'error' : 'ok';
   btn.className = 'profile-btn';
   btn.innerHTML = `<span class="avatar">${escapeHtml(initial)}</span><span class="pname">${escapeHtml(auth.user.display_name || auth.user.username)}</span><span class="sync-dot ${dot}" title="${dot === 'ok' ? 'Synced' : dot === 'pending' ? 'Saving…' : 'Not synced: ' + escapeHtml(sync.error)}"></span>`;
+  // Keep the open profile sheet's status line in step with the header dot.
+  const line = document.querySelector('#profileModal.active .profile-sync');
+  if (line) line.innerHTML = `<span class="sync-dot ${dot}"></span><span>${escapeHtml(syncStatusText())}</span>`;
+}
+
+function syncStatusText() {
+  const dot = sync.status === 'pending' ? 'pending' : sync.status === 'error' ? 'error' : 'ok';
+  if (dot === 'pending') return 'Saving to your profile…';
+  if (dot === 'error') return `Not saved: ${sync.error}. Changes are kept on this device and retried.`;
+  return `Synced · saved ${timeAgo(sync.savedAt)}`;
 }
 
 function openProfile() { renderProfile(); document.getElementById('profileModal').classList.add('active'); document.body.style.overflow = 'hidden'; }
@@ -3108,7 +3120,7 @@ async function renderProfile() {
   }
   const u = auth.user;
   const dot = sync.status === 'pending' ? 'pending' : sync.status === 'error' ? 'error' : 'ok';
-  const syncText = dot === 'pending' ? 'Saving…' : dot === 'error' ? `Not synced: ${sync.error}` : `Synced · saved ${timeAgo(sync.savedAt)}`;
+  const syncText = syncStatusText();
   panel.innerHTML = `<div class="modal-details">
     <div class="profile-head"><div class="avatar">${escapeHtml((u.display_name || u.username).charAt(0).toUpperCase())}</div><div><h2>${escapeHtml(u.display_name)}</h2><div class="modal-type" style="margin:0">@${escapeHtml(u.username)}</div></div></div>
     <div class="profile-sync"><span class="sync-dot ${dot}"></span><span>${escapeHtml(syncText)}</span></div>

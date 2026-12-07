@@ -3,9 +3,30 @@
 ## What It Is
 A single-file web app (HTML/CSS/JS) for learning Magic: The Gathering Commander/EDH format. Built around the **Wretched Ranks** precon deck (mono-black zombies, Ghoulcaller Gisa commander).
 
-## Live URL (pending)
-- **Target**: `https://mtg.davidsaga.com`
-- **Status**: DNS record was corrected (`mgt` → `mtg` typo fix), waiting for propagation. SSL not yet configured.
+## Live URL
+- **Live over HTTP**: http://mtg.davidsaga.com — resolves publicly and serves the current
+  `main` build. Verified 2026-12-06: the served bytes are SHA-256 identical to `index.html`
+  on `main`, which confirms the subdomain's document root is the directory the FTP workflow
+  deploys to.
+- **HTTPS**: not yet working. AutoSSL has not been run for this subdomain, so the server still
+  presents only the shared `*.webhostbox.net` certificate, which does not cover this name.
+
+### DNS — fixed 2026-12-06
+The subdomain was never a propagation delay. `davidsaga.com` is registered at **Squarespace
+Domains** and delegated to **Google Cloud DNS** (`ns-cloud-e1..e4.googledomains.com`), but the
+`mtg` A record had been created in **cPanel's Zone Editor**, whose nameservers
+(`ns1/ns2.md-13.webhostbox.net`) are not the delegated ones. cPanel's zone is never served to the
+public internet, so all four authoritative nameservers returned NXDOMAIN.
+
+Resolved by adding the record in the Squarespace DNS panel:
+
+| Host | Type | TTL | Data |
+|------|------|------|-------------|
+| `mtg` | `A` | 30 min | `208.91.198.80` |
+
+Confirmed answering from all four authoritative nameservers and from Cloudflare and Google
+public resolvers. The typo'd `mgt` name never existed at the authoritative source and needed no
+cleanup. **If the subdomain ever stops resolving, edit DNS at Squarespace, not in cPanel.**
 
 ## Repo
 - **GitHub**: `davidsaga23/mgt-tester` (public)
@@ -53,8 +74,15 @@ Until then the live app runs in "server on, no database" mode: everything works 
 Deployed API tested against the server by IP (`curl --resolve mtg.davidsaga.com:80:208.91.198.80 ...`): health, exact/fuzzy/search/batch lookups, 404 handling, htaccess blocks on config/bootstrap all work.
 
 ## Pending Issues
-- [ ] DNS for `mtg.davidsaga.com` still does not resolve as of 2026-12-06 evening (server answers by IP 208.91.198.80 with the Host header) — being handled in a separate session
-- [ ] SSL certificate — cPanel AutoSSL once DNS resolves
+- [x] ~~DNS for `mtg.davidsaga.com`~~ — fixed 2026-12-06. The A record had to be added at
+      **Squarespace**, not cPanel. See "DNS — fixed 2026-12-06" above. The name now resolves
+      publicly and HTTP serves the app.
+- [ ] **SSL certificate** — run cPanel AutoSSL: *Security* → *SSL/TLS Status* → tick
+      `mtg.davidsaga.com` → **Run AutoSSL**. DNS no longer blocks it. Prerequisites verified:
+      no CAA record on `davidsaga.com` restricts Let's Encrypt, and `/.well-known/acme-challenge/`
+      returns a clean 404 with no redirect. Confirm afterwards with
+      `curl -I https://mtg.davidsaga.com`, then consider forcing HTTPS and checking that
+      `api/` calls from the page use the same scheme.
 - [ ] MySQL database + `api/config.php` on the server (see "Server Setup Still Needed")
 - [ ] Photo lookup not yet exercised end-to-end with a real Anthropic key (endpoint deployed and returns the configured 503 until a key is set)
 - [ ] Repo name typo — `mgt-tester` instead of `mtg-tester` (cosmetic, user accepted)

@@ -36,6 +36,8 @@ return [
         'model'   => {php_str(os.environ.get("ANTHROPIC_MODEL", "").strip() or "claude-sonnet-5")},
     ],
     'app_passcode' => {php_str(os.environ.get("APP_PASSCODE", "").strip())},
+    'site_url' => {php_str(os.environ.get("SITE_URL", "").strip() or "https://mtg.davidsaga.com")},
+    'invite_valid_days' => {php_int(os.environ.get("INVITE_VALID_DAYS"), 30)},
     'identify_limit_per_hour' => {php_int(os.environ.get("IDENTIFY_LIMIT_PER_HOUR"), 60)},
     'compare_limit_per_hour'  => {php_int(os.environ.get("COMPARE_LIMIT_PER_HOUR"), 10)},
     'card_ttl_hours'   => {php_int(os.environ.get("CARD_TTL_HOURS"), 24)},

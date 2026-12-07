@@ -37,6 +37,7 @@ json_out([
     'compare' => !empty($cfg['anthropic']['api_key']) && function_exists('curl_init'),
     'accounts' => $pdo !== null,
     'passcode' => $cfg['app_passcode'] !== '',
+    'invites_required' => $pdo ? invites_required() : false,
     'model' => $cfg['anthropic']['model'],
     'php' => PHP_VERSION,
     'curl' => function_exists('curl_init'),

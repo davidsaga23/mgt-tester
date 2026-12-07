@@ -313,6 +313,9 @@ select option{background:var(--bg2);color:var(--text)}
 .api-chip{font-size:.7rem;font-weight:500;color:var(--text-dim)}
 .api-chip.on{color:var(--success)}
 
+.invite-note{background:rgba(57,217,138,.12);border:1px solid rgba(57,217,138,.35);color:#9af0c4;border-radius:12px;padding:9px 12px;font-size:.78rem;line-height:1.45;margin-bottom:10px}
+.invite-note.bad{background:rgba(255,92,122,.12);border-color:rgba(255,92,122,.4);color:#ffadbe}
+
 /* COST TRACKING */
 .cost-rows{max-height:46vh;overflow-y:auto;margin:10px 0}
 .cost-row{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
@@ -2942,6 +2945,9 @@ let sync = { version: 0, lastJson: '', savedAt: null, status: 'off', error: '' }
 let syncReady = false;           // false until the first pull after load/sign-in
 let syncTimer = null, syncInFlight = false, syncQueued = false;
 let authMode = 'login';
+let pendingInvite = null;      // token from an ?invite= link, used once at sign-up
+let inviteInfo = null;         // { name_hint } once the server has checked it
+let inviteError = '';
 let sharedDeck = null;           // another player's deck loaded by ID for Compare
 
 function loadAuth() {
@@ -3086,8 +3092,12 @@ async function submitAuth(e) {
   if (!apiStatus.available) { err.textContent = 'The server API is not reachable right now.'; return false; }
   btn.disabled = true;
   try {
-    const j = await apiCall(`auth.php?action=${authMode}`, { json: { username, password, display_name: nameEl ? nameEl.value.trim() : '' } });
+    const payload = { username, password, display_name: nameEl ? nameEl.value.trim() : '' };
+    if (authMode === 'register' && pendingInvite) payload.invite = pendingInvite;
+    const j = await apiCall(`auth.php?action=${authMode}`, { json: payload });
     auth = { token: j.token, user: j.user };
+    pendingInvite = null;
+    inviteInfo = null;
     saveAuth();
     await afterSignIn();
   } catch (ex) {
@@ -3096,6 +3106,20 @@ async function submitAuth(e) {
     btn.disabled = false;
   }
   return false;
+}
+
+// Ask the server whether an invite link is still good, so the form can say so up front.
+async function loadInvite(token) {
+  inviteInfo = null;
+  inviteError = '';
+  try {
+    const j = await apiCall(`auth.php?action=invite&t=${encodeURIComponent(token)}`);
+    inviteInfo = j.invite || {};
+  } catch (e) {
+    inviteError = e.message;
+    pendingInvite = null;
+  }
+  renderProfile();
 }
 
 async function afterSignIn() {
@@ -3169,9 +3193,12 @@ async function renderProfile() {
       <h2>Your profile</h2>
       <p class="section-subtitle" style="margin-bottom:0">Keep your decks, inventory and wishlist on the server and use them from any device. Share a deck ID so friends can compare against it.</p>
       <div class="seg"><button class="seg-btn${reg ? '' : ' active'}" onclick="setAuthMode('login')">Sign in</button><button class="seg-btn${reg ? ' active' : ''}" onclick="setAuthMode('register')">Create profile</button></div>
+      ${reg && pendingInvite ? '<div class="invite-note">✓ You have an invitation. Pick a username and password to use it.</div>' : ''}
+      ${reg && inviteError ? `<div class="invite-note bad">${escapeHtml(inviteError)}</div>` : ''}
+      ${reg && !pendingInvite && !inviteError ? '<div class="invite-note">New profiles need an invitation link from the owner of this app.</div>' : ''}
       <form class="auth-form" onsubmit="return submitAuth(event)">
         <input id="authUser" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
-        ${reg ? '<input id="authName" placeholder="Display name (optional)" autocomplete="nickname">' : ''}
+        ${reg ? `<input id="authName" placeholder="Display name (optional)" autocomplete="nickname" value="${escapeHtml((inviteInfo && inviteInfo.name_hint) || '')}">` : ''}
         <input id="authPass" type="password" placeholder="${reg ? 'Password (8+ characters)' : 'Password'}" autocomplete="${reg ? 'new-password' : 'current-password'}" required>
         <div class="auth-error" id="authError">${apiStatus.accounts === false ? 'Profiles are not available on this server yet.' : ''}</div>
         <button type="submit" id="authSubmit">${reg ? 'Create profile' : 'Sign in'}</button>
@@ -3190,6 +3217,7 @@ async function renderProfile() {
     <div id="shareList"><div class="section-subtitle">Loading…</div></div>
     <div class="modal-actions" style="padding:16px 0 0">
       <button class="btn-secondary" onclick="pushState().then(()=>renderProfile())">Sync now</button>
+      ${u.is_admin ? '<button class="btn-secondary" onclick="location.href=\'admin/\'">Admin &amp; invites</button>' : ''}
       <button class="btn-remove" onclick="logout()">Sign out</button>
       <button class="btn-secondary" onclick="closeProfile()" style="flex:1 1 100%">Close</button>
     </div>
@@ -3345,7 +3373,17 @@ function importSharedDeck() {
 }
 
 function handleDeepLink() {
-  const id = new URLSearchParams(location.search).get('deck');
+  const params = new URLSearchParams(location.search);
+  const invite = params.get('invite');
+  if (invite && !auth) {
+    pendingInvite = invite;
+    authMode = 'register';
+    history.replaceState(null, '', location.pathname);
+    openProfile();
+    loadInvite(invite);
+    return;
+  }
+  const id = params.get('deck');
   if (!id) return;
   activateTab('compare');
   loadSharedDeck(id);

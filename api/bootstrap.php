@@ -181,6 +181,41 @@ function ensure_schema(PDO $pdo): void
         views      INT UNSIGNED NOT NULL DEFAULT 0,
         UNIQUE KEY user_deck (user_id, deck_id)
     )' . $suffix);
+
+    // One link, one profile. The token is stored as-is so the admin panel can show it
+    // again later; an unused invite grants nothing but the right to make an account.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS invites (
+        id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        token      CHAR(32)     NOT NULL,
+        label      VARCHAR(120) DEFAULT NULL,
+        name_hint  VARCHAR(64)  DEFAULT NULL,
+        created_by INT UNSIGNED DEFAULT NULL,
+        created_at DATETIME     NOT NULL,
+        expires_at DATETIME     NOT NULL,
+        used_at    DATETIME     DEFAULT NULL,
+        used_by    INT UNSIGNED DEFAULT NULL,
+        revoked_at DATETIME     DEFAULT NULL,
+        UNIQUE KEY uq_invite_token (token)
+    )' . $suffix);
+
+    // Who may open the admin panel. Added after the fact, so it is a guarded ALTER, and
+    // the profile that was here first becomes the admin the one time it is added.
+    if (ensure_column($pdo, 'users', 'is_admin', 'TINYINT(1) NOT NULL DEFAULT 0')) {
+        $pdo->exec('UPDATE users SET is_admin = 1 WHERE id = (SELECT id FROM (SELECT MIN(id) AS id FROM users) AS t)');
+    }
+}
+
+/** Add a column to an existing table when it isn't there yet. True when it was added now. */
+function ensure_column(PDO $pdo, string $table, string $column, string $definition): bool
+{
+    $st = $pdo->prepare('SELECT COUNT(*) FROM information_schema.columns
+        WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?');
+    $st->execute([$table, $column]);
+    if ((int) $st->fetchColumn()) {
+        return false;
+    }
+    $pdo->exec("ALTER TABLE `$table` ADD COLUMN `$column` $definition");
+    return true;
 }
 
 // ---------------------------------------------------------------- accounts
@@ -209,7 +244,7 @@ function current_user(): ?array
     if (!$token || !$pdo) {
         return null;
     }
-    $st = $pdo->prepare('SELECT u.id, u.username, u.display_name, u.created_at, s.expires_at
+    $st = $pdo->prepare('SELECT u.id, u.username, u.display_name, u.created_at, u.is_admin, s.expires_at
         FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > NOW()');
     $st->execute([$token]);
     $row = $st->fetch();
@@ -220,7 +255,8 @@ function current_user(): ?array
     if (strtotime($row['expires_at']) < time() + SESSION_DAYS * 43200) {
         $pdo->prepare('UPDATE sessions SET expires_at = DATE_ADD(NOW(), INTERVAL ? DAY) WHERE token = ?')->execute([SESSION_DAYS, $token]);
     }
-    $user = ['id' => (int) $row['id'], 'username' => $row['username'], 'display_name' => $row['display_name'], 'created_at' => $row['created_at']];
+    $user = ['id' => (int) $row['id'], 'username' => $row['username'], 'display_name' => $row['display_name'],
+        'created_at' => $row['created_at'], 'is_admin' => (bool) (int) $row['is_admin']];
     return $user;
 }
 
@@ -238,7 +274,88 @@ function require_user(): array
 
 function public_user(array $u): array
 {
-    return ['id' => $u['id'], 'username' => $u['username'], 'display_name' => $u['display_name']];
+    return ['id' => $u['id'], 'username' => $u['username'], 'display_name' => $u['display_name'],
+        'is_admin' => !empty($u['is_admin'])];
+}
+
+/** The signed-in user, but only if they run this server. */
+function require_admin(): array
+{
+    $u = require_user();
+    // Re-read the flag rather than trust the session.
+    if (!is_admin((int) $u['id'])) {
+        fail('Admins only.', 403);
+    }
+    return $u;
+}
+
+function is_admin(int $userId): bool
+{
+    $pdo = db();
+    if (!$pdo) {
+        return false;
+    }
+    $st = $pdo->prepare('SELECT is_admin FROM users WHERE id = ?');
+    $st->execute([$userId]);
+    return (bool) (int) $st->fetchColumn();
+}
+
+/** How many days a new invite link stays usable. */
+function invite_valid_days(): int
+{
+    return max(1, min(365, (int) (config()['invite_valid_days'] ?? 30)));
+}
+
+/**
+ * Look up an invite by token for redemption. Fails the request when it cannot be used:
+ * a revoked link is deliberately indistinguishable from one that never existed.
+ */
+function find_invite(string $token): array
+{
+    $pdo = db();
+    if (!$pdo || !preg_match('/^[a-f0-9]{32}$/', $token)) {
+        fail('This invitation link is not valid.', 404, ['code' => 'bad_invite']);
+    }
+    $st = $pdo->prepare('SELECT * FROM invites WHERE token = ?');
+    $st->execute([$token]);
+    $inv = $st->fetch();
+    if (!$inv || $inv['revoked_at'] !== null) {
+        fail('This invitation link is not valid.', 404, ['code' => 'bad_invite']);
+    }
+    if ($inv['used_at'] !== null) {
+        fail('This invitation has already been used. Sign in instead.', 410, ['code' => 'invite_used']);
+    }
+    if (strtotime($inv['expires_at']) < time()) {
+        fail('This invitation has expired. Ask for a new one.', 410, ['code' => 'invite_expired']);
+    }
+    return $inv;
+}
+
+/** True once anybody has an account: from then on a new profile needs an invite. */
+function invites_required(): bool
+{
+    $pdo = db();
+    if (!$pdo) {
+        return false;
+    }
+    try {
+        return (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0;
+    } catch (PDOException $e) {
+        return false;
+    }
+}
+
+/** The site the invite links point at, taken from config, never from the request. */
+function site_url(): string
+{
+    $url = trim((string) (config()['site_url'] ?? ''));
+    if ($url !== '') {
+        return rtrim($url, '/');
+    }
+    $https = (($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off')
+        || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? 'mtg.davidsaga.com');
+    return ($https ? 'https://' : 'http://') . $host;
 }
 
 function new_session(int $userId): string

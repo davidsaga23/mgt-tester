@@ -1,7 +1,8 @@
 <?php
 /**
  * Profiles.
- *   POST api/auth.php?action=register  {username, password, display_name}  -> {ok, token, user}
+ *   GET  api/auth.php?action=invite&t=…                                    -> {ok, invite}
+ *   POST api/auth.php?action=register  {username, password, display_name, invite} -> {ok, token, user}
  *   POST api/auth.php?action=login     {username, password}                -> {ok, token, user}
  *   POST api/auth.php?action=logout                                        -> {ok}
  *   GET  api/auth.php?action=me                                            -> {ok, user}
@@ -15,6 +16,14 @@ if (!db()) {
 $pdo = db();
 $action = (string) ($_GET['action'] ?? '');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+if ($action === 'invite') {
+    $inv = find_invite((string) ($_GET['t'] ?? ''));
+    json_out(['ok' => true, 'invite' => [
+        'name_hint' => $inv['name_hint'],
+        'expires_at' => $inv['expires_at'],
+    ]]);
+}
 
 if ($action === 'me') {
     $u = current_user();
@@ -60,18 +69,56 @@ if ($action === 'register') {
     if ($st->fetch()) {
         fail('That username is taken.', 409);
     }
-    $pdo->prepare('INSERT INTO users (username, display_name, pass_hash, created_at, last_login) VALUES (?, ?, ?, NOW(), NOW())')
-        ->execute([$username, $display, password_hash($password, PASSWORD_DEFAULT)]);
-    $id = (int) $pdo->lastInsertId();
+
+    // An invitation is required once anyone has an account; the first profile on a
+    // fresh server creates itself and becomes the admin.
+    $needsInvite = invites_required();
+    $inv = null;
+    if ($needsInvite) {
+        $given = trim((string) ($body['invite'] ?? ''));
+        if ($given === '') {
+            fail('You need an invitation link to create a profile here.', 403, ['code' => 'invite_required']);
+        }
+        $inv = find_invite($given);
+    }
+
+    $pdo->beginTransaction();
+    try {
+        if ($inv) {
+            // Claim the invite first and conditionally: two people opening the same link
+            // at the same time cannot both get a profile out of it.
+            $claim = $pdo->prepare('UPDATE invites SET used_at = NOW() WHERE id = ? AND used_at IS NULL');
+            $claim->execute([$inv['id']]);
+            if ($claim->rowCount() !== 1) {
+                throw new DomainException('invite_used');
+            }
+        }
+        $pdo->prepare('INSERT INTO users (username, display_name, pass_hash, created_at, last_login, is_admin) VALUES (?, ?, ?, NOW(), NOW(), ?)')
+            ->execute([$username, $display, password_hash($password, PASSWORD_DEFAULT), $needsInvite ? 0 : 1]);
+        $id = (int) $pdo->lastInsertId();
+        if ($inv) {
+            $pdo->prepare('UPDATE invites SET used_by = ? WHERE id = ?')->execute([$id, $inv['id']]);
+        }
+        $pdo->commit();
+    } catch (DomainException $e) {
+        $pdo->rollBack();
+        fail('This invitation has already been used. Sign in instead.', 410, ['code' => 'invite_used']);
+    } catch (Throwable $e) {
+        $pdo->rollBack();
+        error_log('mtg-api register: ' . $e->getMessage());
+        fail('Could not create the profile; try again.', 500);
+    }
+
     $token = new_session($id);
-    json_out(['ok' => true, 'token' => $token, 'user' => ['id' => $id, 'username' => $username, 'display_name' => $display]]);
+    json_out(['ok' => true, 'token' => $token,
+        'user' => ['id' => $id, 'username' => $username, 'display_name' => $display, 'is_admin' => !$needsInvite]]);
 }
 
 if ($action === 'login') {
     if (!rate_limit_allow('login:' . sha1(client_ip()), 30, 900)) {
         fail('Too many sign-in attempts; wait a few minutes.', 429);
     }
-    $st = $pdo->prepare('SELECT id, username, display_name, pass_hash FROM users WHERE username = ?');
+    $st = $pdo->prepare('SELECT id, username, display_name, pass_hash, is_admin FROM users WHERE username = ?');
     $st->execute([$username]);
     $row = $st->fetch();
     if (!$row || !password_verify($password, $row['pass_hash'])) {
@@ -82,7 +129,8 @@ if ($action === 'login') {
     }
     $pdo->prepare('UPDATE users SET last_login = NOW() WHERE id = ?')->execute([$row['id']]);
     $token = new_session((int) $row['id']);
-    json_out(['ok' => true, 'token' => $token, 'user' => ['id' => (int) $row['id'], 'username' => $row['username'], 'display_name' => $row['display_name']]]);
+    json_out(['ok' => true, 'token' => $token, 'user' => ['id' => (int) $row['id'], 'username' => $row['username'],
+        'display_name' => $row['display_name'], 'is_admin' => (bool) (int) $row['is_admin']]]);
 }
 
-fail('Unknown action; use register, login, logout or me');
+fail('Unknown action; use register, login, logout, me or invite');

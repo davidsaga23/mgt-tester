@@ -28,6 +28,8 @@ Live: https://mtg.davidsaga.com
   inventory or the deck at once. Photos wait in the browser (IndexedDB) until added or removed.
 - **Test Draw** – shuffle the active deck and practice opening hands and mulligans.
 - **Keywords / Rules / Strategy** – reference material.
+- **Invites** – new profiles need an invitation link. Admins make and share them at
+  `/admin/`.
 
 My Deck and Inventory filter by type, mana value, color identity and rarity, and the card
 preview has prev/next buttons that walk the list you opened it from.
@@ -52,6 +54,7 @@ api/
   health.php            GET  – what the server can do; the app calls this on load
   cards.php             GET ?name= / ?q=,  POST {names:[…]} – card lookups with caching
   identify.php          POST image – photo → card names (Anthropic API) → Scryfall
+  admin.php             GET/POST – invite links and players, for admins only
   compare.php           POST two decks – Claude explains how they differ
   auth.php              register / login / logout / me (token in X-Auth-Token)
   state.php             GET/POST the signed-in user's whole state (versioned)
@@ -70,6 +73,24 @@ The frontend works in three modes and picks one automatically on load:
 | Direct Scryfall | no `api/` reachable (local file, API broken) | everything but photo lookup works |
 | Server, no DB | `api/` deployed, no `config.php` or DB unreachable | same, requests proxied through PHP |
 | Server cache | `config.php` with a working MySQL DB | repeat lookups served from MySQL; photo lookup and deck comparison if an Anthropic key is set |
+
+## Invites and the admin panel
+
+Anyone can use the app without signing in; a profile is only needed to sync across devices
+and to share decks. Creating one needs an invitation, so the server stays yours.
+
+- `/admin/` is the panel. It is a plain page that calls `api/admin.php`; all the enforcement
+  is server side, and it shows nothing until an admin's token is accepted.
+- An admin is a profile with `users.is_admin = 1`. The first profile on the server becomes
+  one automatically, and an admin can promote or demote anyone else from the Players tab.
+- An invite is one link for one profile: `https://mtg.davidsaga.com/?invite=<32 hex>`. It is
+  claimed the moment somebody signs up with it, and the claim is a conditional update inside
+  a transaction, so two people opening the same link cannot both get a profile. Links expire
+  after `invite_valid_days` (30 by default) and can be cancelled while unused.
+- The panel copies a link, opens WhatsApp with it, or hands it to the phone's share sheet.
+  Nothing is emailed.
+- Opening an invite link in the app opens the sign-up form with the invitation already
+  attached. A used, expired or cancelled link says so instead.
 
 ## Deploying
 

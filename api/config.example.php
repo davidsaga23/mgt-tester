@@ -31,6 +31,12 @@ return [
     // your bill. If set, the app asks for it once and sends it as the X-App-Key header.
     'app_passcode' => '',
 
+    // Where invite links point. Leave empty to use the host the request came in on.
+    'site_url' => 'https://mtg.davidsaga.com',
+
+    // How long a new invite link stays usable.
+    'invite_valid_days' => 30,
+
     // Photo lookups allowed per IP address per hour.
     'identify_limit_per_hour' => 60,
 

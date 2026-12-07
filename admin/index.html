@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<title>Admin · MTG Commander KB</title>
+<style>
+:root{
+  --bg:#07070c;--surface:rgba(255,255,255,.045);--surface-2:rgba(255,255,255,.08);
+  --line:rgba(255,255,255,.1);--line-2:rgba(255,255,255,.18);
+  --text:#f2f2f7;--text-muted:#a8a8b8;--text-dim:#6f6f82;
+  --purple:#7c5cff;--purple-light:#a899ff;--gold:#e8c06a;--success:#39d98a;--danger:#ff5c7a;
+  --radius:16px;--pill:999px;--ease:cubic-bezier(.22,1,.36,1);--transition:all .18s cubic-bezier(.22,1,.36,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased;padding:20px 16px 60px}
+.wrap{max-width:860px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between;margin-bottom:20px}
+h1{font-size:1.5rem;letter-spacing:-.02em}
+h1 small{font-size:.75rem;color:var(--text-dim);font-weight:500;letter-spacing:0}
+a{color:var(--purple-light)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
+.card h2{font-size:1rem;margin-bottom:4px;letter-spacing:-.01em}
+.card p.sub{font-size:.8rem;color:var(--text-muted);margin-bottom:12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 10px;text-align:center}
+.stat b{display:block;font-size:1.5rem;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stat span{font-size:.6rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim)}
+form.new-invite{display:grid;grid-template-columns:1fr 1fr 110px auto;gap:8px;align-items:end}
+label{display:block;font-size:.62rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim);margin-bottom:4px}
+input{width:100%;padding:9px 12px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:.88rem;font-family:inherit;outline:none;transition:var(--transition)}
+input:focus{border-color:var(--purple)}
+button{font-family:inherit;cursor:pointer;transition:var(--transition);border:none}
+.btn{background:var(--surface-2);border:1px solid var(--line);color:var(--text);padding:9px 14px;border-radius:10px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.btn:hover{background:var(--line)}
+.btn.primary{background:var(--purple);border-color:var(--purple);color:#fff}
+.btn.primary:hover{background:var(--purple-light);color:#15102e}
+.btn.danger:hover{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn:disabled{opacity:.5;cursor:wait}
+.link-box{margin-top:14px;background:rgba(124,92,255,.1);border:1px solid var(--purple);border-radius:12px;padding:12px}
+.link-box code{display:block;font-size:.76rem;word-break:break-all;color:var(--purple-light);margin-bottom:10px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tab{flex:1;background:var(--surface);border:1px solid var(--line);color:var(--text-muted);padding:9px;border-radius:12px;font-size:.82rem;font-weight:600}
+.tab.active{background:var(--purple);border-color:var(--purple);color:#fff}
+.item{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.item-head{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.item-title{font-size:.92rem;font-weight:650;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:3px 9px;border-radius:var(--pill);background:var(--surface-2);color:var(--text-muted);white-space:nowrap}
+.pill.waiting{background:rgba(232,192,106,.18);color:var(--gold)}
+.pill.used{background:rgba(57,217,138,.16);color:var(--success)}
+.pill.expired{background:rgba(255,255,255,.08);color:var(--text-dim)}
+.pill.revoked{background:rgba(255,92,122,.16);color:var(--danger)}
+.pill.admin{background:rgba(124,92,255,.22);color:var(--purple-light)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;font-size:.78rem;margin-bottom:8px}
+dt{color:var(--text-dim)}
+dd{color:var(--text-muted);overflow-wrap:anywhere}
+.empty{color:var(--text-dim);font-size:.85rem;text-align:center;padding:26px 10px}
+.msg{font-size:.82rem;padding:10px 14px;border-radius:12px;margin-bottom:12px}
+.msg.err{background:rgba(255,92,122,.14);color:#ffadbe;border:1px solid rgba(255,92,122,.4)}
+.msg.ok{background:rgba(57,217,138,.14);color:#9af0c4;border:1px solid rgba(57,217,138,.35)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--success);color:#04240f;padding:10px 18px;border-radius:var(--pill);font-size:.82rem;font-weight:650;opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.show{opacity:1}
+@media(max-width:640px){
+  form.new-invite{grid-template-columns:1fr 1fr}
+  form.new-invite .wide{grid-column:1/-1}
+  dl{grid-template-columns:1fr;gap:0 0}
+  dt{margin-top:6px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Admin <small id="whoami"></small></h1>
+    <a href="../">← Back to the app</a>
+  </header>
+
+  <div id="gate"></div>
+
+  <main id="panel" hidden>
+    <div class="stats" id="stats"></div>
+
+    <div class="card">
+      <h2>New invite link</h2>
+      <p class="sub">One link, one profile. It stops working once somebody signs up with it, or when it expires.</p>
+      <form class="new-invite" onsubmit="return createInvite(event)">
+        <div><label for="fLabel">Who is it for</label><input id="fLabel" placeholder="Only you see this" autocomplete="off"></div>
+        <div><label for="fHint">Suggested display name</label><input id="fHint" placeholder="Optional" autocomplete="off"></div>
+        <div><label for="fDays">Valid days</label><input id="fDays" type="number" min="1" max="365" value="30"></div>
+        <div class="wide"><button class="btn primary" id="fSubmit" type="submit">Create link</button></div>
+      </form>
+      <div id="newLink"></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-view="invites" onclick="setView('invites')">Invites</button>
+      <button class="tab" data-view="people" onclick="setView('people')">Players</button>
+    </div>
+    <div id="list"></div>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '../api';
+let data = null, view = 'invites';
+
+function authToken() {
+  try { return (JSON.parse(localStorage.getItem('mtg_auth')) || {}).token || null; } catch (e) { return null; }
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function toast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function when(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts.replace(' ', 'T'));
+  return isNaN(d) ? ts : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function day(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts.replace(' ', 'T'));
+  return isNaN(d) ? ts : d.toLocaleDateString(undefined, { dateStyle: 'medium' });
+}
+
+async function api(opts) {
+  const token = authToken();
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['X-Auth-Token'] = token;
+  const resp = await fetch(`${API}/admin.php`, {
+    method: opts ? 'POST' : 'GET',
+    headers,
+    body: opts ? JSON.stringify(opts) : undefined
+  });
+  const j = await resp.json().catch(() => ({}));
+  if (!resp.ok || !j.ok) {
+    const err = new Error(j.error || `Server error ${resp.status}`);
+    err.status = resp.status;
+    throw err;
+  }
+  return j;
+}
+
+async function load() {
+  const gate = document.getElementById('gate');
+  if (!authToken()) {
+    gate.innerHTML = '<div class="msg err">Sign in to the app first, then come back to this page.</div>';
+    return;
+  }
+  try {
+    data = await api();
+  } catch (e) {
+    gate.innerHTML = `<div class="msg err">${e.status === 403
+      ? 'This profile is not an admin.'
+      : e.status === 401 ? 'Your session has expired. Sign in to the app again.' : esc(e.message)}</div>`;
+    return;
+  }
+  gate.innerHTML = '';
+  document.getElementById('panel').hidden = false;
+  document.getElementById('whoami').textContent = '@' + data.me.username;
+  document.getElementById('fDays').value = data.invite_valid_days;
+  renderStats();
+  renderList();
+}
+
+function renderStats() {
+  const s = data.stats;
+  const cells = [
+    [s.users, 'Players'],
+    [s.waiting, 'Links waiting'],
+    [s.used, 'Signed up'],
+    [s.shared_decks, 'Shared decks'],
+    [s.photo_lookups_24h, 'Photos 24h'],
+    [s.comparisons_24h, 'Compares 24h'],
+  ];
+  document.getElementById('stats').innerHTML = cells
+    .map(([n, label]) => `<div class="stat"><b>${n}</b><span>${label}</span></div>`).join('');
+}
+
+function setView(v) {
+  view = v;
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === v));
+  renderList();
+}
+
+const STATE_LABEL = { waiting: 'Waiting for sign-up', used: 'Profile created', expired: 'Expired, unused', revoked: 'Cancelled' };
+
+function shareButtons(url, id) {
+  const msg = `Come build Commander decks with me on MTG Commander KB. Your invite: ${url}`;
+  let html = `<button class="btn" onclick="copyLink('${esc(url)}')">Copy link</button>`;
+  html += `<a class="btn" style="display:inline-block;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">WhatsApp</a>`;
+  if (navigator.share) html += `<button class="btn" onclick="shareLink('${esc(url)}')">Share…</button>`;
+  if (id) html += `<button class="btn danger" onclick="revoke(${id})">Cancel link</button>`;
+  return `<div class="row-actions">${html}</div>`;
+}
+
+function renderList() {
+  const el = document.getElementById('list');
+  if (view === 'people') {
+    el.innerHTML = data.users.map(u => `<div class="item">
+      <div class="item-head">
+        <span class="item-title">${esc(u.display_name)} <span style="color:var(--text-dim);font-weight:400">@${esc(u.username)}</span></span>
+        ${u.is_admin ? '<span class="pill admin">Admin</span>' : ''}
+      </div>
+      <dl>
+        <dt>Joined</dt><dd>${day(u.created_at)}</dd>
+        <dt>Last sign-in</dt><dd>${when(u.last_login)}</dd>
+        <dt>Shared decks</dt><dd>${u.shares}</dd>
+        ${u.invite_label ? `<dt>Invited as</dt><dd>${esc(u.invite_label)}</dd>` : ''}
+      </dl>
+      <div class="row-actions">
+        <button class="btn${u.is_admin ? ' danger' : ''}" onclick="setAdmin(${u.id}, ${u.is_admin ? 'false' : 'true'})">
+          ${u.is_admin ? 'Remove admin' : 'Make admin'}</button>
+      </div>
+    </div>`).join('') || '<div class="empty">No players yet.</div>';
+    return;
+  }
+
+  el.innerHTML = data.invites.map(i => `<div class="item">
+    <div class="item-head">
+      <span class="item-title">${esc(i.label || 'Invite #' + i.id)}</span>
+      <span class="pill ${i.state}">${STATE_LABEL[i.state]}</span>
+    </div>
+    <dl>
+      <dt>Created</dt><dd>${when(i.created_at)}</dd>
+      <dt>Valid until</dt><dd>${day(i.expires_at)}</dd>
+      ${i.name_hint ? `<dt>Suggested name</dt><dd>${esc(i.name_hint)}</dd>` : ''}
+      ${i.used_at ? `<dt>Signed up</dt><dd>${esc(i.used_display || '')} @${esc(i.used_username || '')} · ${when(i.used_at)}</dd>` : ''}
+      ${i.revoked_at ? `<dt>Cancelled</dt><dd>${when(i.revoked_at)}</dd>` : ''}
+    </dl>
+    ${i.state === 'waiting' ? `<div class="link-box"><code>${esc(i.url)}</code>${shareButtons(i.url, i.id)}</div>` : ''}
+  </div>`).join('') || '<div class="empty">No invites yet. Create one above.</div>';
+}
+
+async function createInvite(e) {
+  e.preventDefault();
+  const btn = document.getElementById('fSubmit');
+  btn.disabled = true;
+  try {
+    const j = await api({
+      action: 'create_invite',
+      label: document.getElementById('fLabel').value.trim(),
+      name_hint: document.getElementById('fHint').value.trim(),
+      days: parseInt(document.getElementById('fDays').value, 10) || undefined
+    });
+    document.getElementById('newLink').innerHTML =
+      `<div class="link-box"><code>${esc(j.url)}</code>${shareButtons(j.url, null)}</div>`;
+    document.getElementById('fLabel').value = '';
+    document.getElementById('fHint').value = '';
+    toast('Invite link ready');
+    data = await api();
+    renderStats();
+    renderList();
+  } catch (ex) {
+    document.getElementById('newLink').innerHTML = `<div class="msg err">${esc(ex.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+  return false;
+}
+
+async function revoke(id) {
+  if (!confirm('Cancel this invite link? Anyone holding it will not be able to sign up.')) return;
+  try {
+    await api({ action: 'revoke_invite', id });
+    data = await api();
+    renderStats();
+    renderList();
+    toast('Link cancelled');
+  } catch (e) { alert(e.message); }
+}
+
+async function setAdmin(userId, on) {
+  if (!confirm(on ? 'Give this player admin access?' : 'Remove admin access from this player?')) return;
+  try {
+    await api({ action: 'set_admin', user_id: userId, on });
+    data = await api();
+    renderList();
+    toast(on ? 'Admin added' : 'Admin removed');
+  } catch (e) { alert(e.message); }
+}
+
+async function copyLink(url) {
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Link copied');
+  } catch (e) {
+    prompt('Copy this link:', url);
+  }
+}
+
+async function shareLink(url) {
+  try {
+    await navigator.share({ title: 'MTG Commander KB', text: 'Come build Commander decks with me.', url });
+  } catch (e) {}
+}
+
+load();
+</script>
+</body>
+</html>

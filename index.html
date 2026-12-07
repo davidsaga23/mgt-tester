@@ -672,6 +672,7 @@ function renderAll() {
 
 // ==================== INIT ====================
 function init() {
+  loadCardCache();
   loadState();
   renderAll();
   renderKeywords();
@@ -757,18 +758,54 @@ function normalizeScryfall(c) {
   };
 }
 
+const CARD_CACHE_KEY = 'mtg_card_cache_v1';
+const CARD_CACHE_MAX = 800;
+const CARD_STALE_MS = 24 * 3600 * 1000;
+let cardCacheSaveTimer = null;
+
 function cacheCard(card) {
   if (!card || !card.name) return;
+  if (!card._t) card._t = Date.now();
   cardCache.set(card.name.toLowerCase(), card);
   const front = card.name.split(' // ')[0];
   if (front !== card.name) cardCache.set(front.toLowerCase(), card);
+  if (!cardCacheSaveTimer) cardCacheSaveTimer = setTimeout(saveCardCache, 1500);
+}
+
+function isStale(card) { return !card._t || (Date.now() - card._t) > CARD_STALE_MS; }
+
+function loadCardCache() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(CARD_CACHE_KEY));
+    if (Array.isArray(arr)) arr.forEach(c => { if (c && c.name) {
+      cardCache.set(c.name.toLowerCase(), c);
+      const front = c.name.split(' // ')[0];
+      if (front !== c.name) cardCache.set(front.toLowerCase(), c);
+    } });
+  } catch (e) {}
+  if (cardCacheSaveTimer) { clearTimeout(cardCacheSaveTimer); cardCacheSaveTimer = null; }
+}
+
+function saveCardCache() {
+  cardCacheSaveTimer = null;
+  try {
+    const seen = new Set();
+    const records = [];
+    for (const c of [...cardCache.values()].reverse()) {
+      if (seen.has(c.name)) continue;
+      seen.add(c.name);
+      records.push(c);
+      if (records.length >= CARD_CACHE_MAX) break;
+    }
+    localStorage.setItem(CARD_CACHE_KEY, JSON.stringify(records.reverse()));
+  } catch (e) {}
 }
 
 function cachedCard(name) { return cardCache.get(String(name).toLowerCase()) || null; }
 
 async function getCard(name) {
   const hit = cachedCard(name);
-  if (hit) return hit;
+  if (hit && !isStale(hit)) return hit;
   let card = null;
   if (apiStatus.available) {
     try {
@@ -779,15 +816,20 @@ async function getCard(name) {
     }
   }
   if (!card) {
-    const raw = await fetchJson(`${SCRYFALL_API}/cards/named?exact=${encodeURIComponent(name)}`);
-    card = normalizeScryfall(raw);
+    try {
+      const raw = await fetchJson(`${SCRYFALL_API}/cards/named?exact=${encodeURIComponent(name)}`);
+      card = normalizeScryfall(raw);
+    } catch (e) {
+      if (hit) return hit; // offline or throttled: stale is better than nothing
+      throw e;
+    }
   }
   cacheCard(card);
   return card;
 }
 
 async function getCards(names) {
-  const wanted = [...new Set(names.map(n => n.toLowerCase()))].filter(k => !cardCache.has(k));
+  const wanted = [...new Set(names.map(n => n.toLowerCase()))].filter(k => !cardCache.has(k) || isStale(cardCache.get(k)));
   for (let i = 0; i < wanted.length; i += 75) {
     const chunk = wanted.slice(i, i + 75);
     let cards = null;
@@ -834,13 +876,53 @@ async function searchCardData(query) {
   }
 }
 
+function scryfallImageRedirect(name, version) {
+  return `${SCRYFALL_API}/cards/named?exact=${encodeURIComponent(name)}&format=image&version=${version || 'small'}`;
+}
+
+// Thumbnails come from Scryfall's image CDN (no rate limit) once the card record is known.
+// Unknown cards get a placeholder and are resolved together in one batch request by hydrateImages(),
+// instead of 100 separate redirect requests that Scryfall's API throttles.
+const IMG_PLACEHOLDER = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22146%22 height=%22204%22%3E%3C/svg%3E';
+const pendingImages = new Set();
+let hydrateTimer = null;
+
 function cardImageUrl(name, version) {
   const c = cachedCard(name);
   if (c) {
     if (version === 'normal' && c.image_normal) return c.image_normal;
     if (version !== 'normal' && c.image_small) return c.image_small;
   }
-  return `${SCRYFALL_API}/cards/named?exact=${encodeURIComponent(name)}&format=image&version=${version || 'small'}`;
+  if (version === 'normal') return scryfallImageRedirect(name, 'normal');
+  pendingImages.add(name);
+  if (!hydrateTimer) hydrateTimer = setTimeout(hydrateImages, 30);
+  return IMG_PLACEHOLDER;
+}
+
+async function hydrateImages() {
+  hydrateTimer = null;
+  const names = [...pendingImages];
+  pendingImages.clear();
+  if (names.length) {
+    try { await getCards(names); } catch (e) {}
+  }
+  document.querySelectorAll('img[data-img]').forEach(img => {
+    if (!(img.getAttribute('src') || '').startsWith('data:')) return;
+    const name = img.dataset.img;
+    const c = cachedCard(name);
+    img.src = c && c.image_small ? c.image_small : scryfallImageRedirect(name, 'small');
+  });
+}
+
+// Retry a failed thumbnail a few times (CDN hiccups, throttling) before giving up.
+function imgRetry(img) {
+  const url = img.getAttribute('src') || '';
+  if (!url || url.startsWith('data:')) return;
+  const n = (parseInt(img.dataset.retry || '0', 10) || 0) + 1;
+  if (n > 3) { img.removeAttribute('src'); img.alt = img.dataset.img || img.alt || ''; img.style.background = 'var(--bg4)'; return; }
+  img.dataset.retry = String(n);
+  const base = url.replace(/[?&]r=\d+$/, '');
+  setTimeout(() => { img.src = base + (base.includes('?') ? '&' : '?') + 'r=' + n; }, 700 * n);
 }
 
 // If a card was added without a known type (older data), fill it in from the card record.
@@ -1173,7 +1255,7 @@ function renderDeckTab() {
   const cmdEl = document.getElementById('commanderFeature');
   if (commander) {
     cmdEl.innerHTML = `
-      <img src="${cardImageUrl(commander.name, 'small')}" alt="${escapeHtml(commander.name)}" loading="lazy" data-nav="deck" data-card="${escapeHtml(commander.name)}" onclick="showCard('${escapeStr(commander.name)}','deck')" style="cursor:pointer">
+      <img src="${cardImageUrl(commander.name, 'small')}" data-img="${escapeHtml(commander.name)}" onerror="imgRetry(this)" alt="${escapeHtml(commander.name)}" loading="lazy" data-nav="deck" data-card="${escapeHtml(commander.name)}" onclick="showCard('${escapeStr(commander.name)}','deck')" style="cursor:pointer">
       <div class="cmd-info">
         <h2>${escapeHtml(commander.name)}</h2>
         <p><strong>Commander</strong> ${escapeHtml(commander.subtype || '')}</p>
@@ -1232,7 +1314,7 @@ function cardGridItem(card, showRemove) {
     : '';
   return `<div class="card-item" data-nav="deck" data-card="${escapeHtml(card.name)}" onclick="showCard('${escapeStr(card.name)}','deck')">
     ${qtyBadge}${removeBtn}
-    <img src="${cardImageUrl(card.name, 'small')}" alt="${escapeHtml(card.name)}" loading="lazy" onerror="this.style.background='var(--bg4)'">
+    <img src="${cardImageUrl(card.name, 'small')}" data-img="${escapeHtml(card.name)}" onerror="imgRetry(this)" alt="${escapeHtml(card.name)}" loading="lazy">
     <div class="card-label">
       <div class="card-name">${escapeHtml(card.name)}</div>
       <div class="card-type">${escapeHtml(card.type)}</div>
@@ -1312,7 +1394,7 @@ function invCardGridItem(card) {
   return `<div class="card-item" data-nav="inventory" data-card="${escapeHtml(card.name)}" onclick="showCard('${escapeStr(card.name)}','inventory')">
     ${qtyBadge}
     <button class="swap-btn" onclick="event.stopPropagation();moveToDeck('${escapeStr(card.name)}')" title="Move to ${escapeHtml(activeDeck().name)}">↑</button>
-    <img src="${cardImageUrl(card.name, 'small')}" alt="${escapeHtml(card.name)}" loading="lazy" onerror="this.style.background='var(--bg4)'">
+    <img src="${cardImageUrl(card.name, 'small')}" data-img="${escapeHtml(card.name)}" onerror="imgRetry(this)" alt="${escapeHtml(card.name)}" loading="lazy">
     <div class="card-label">
       <div class="card-name">${escapeHtml(card.name)}</div>
       <div class="card-type">${escapeHtml(card.type || 'unknown')}</div>
@@ -1428,7 +1510,7 @@ function renderWishlistTab() {
       const p = priceOf(c);
       if (p !== null) { total += p * (c.qty || 1); priced++; }
       return `<div class="wish-item">
-        <img src="${cardImageUrl(c.name, 'small')}" alt="" loading="lazy" data-nav="wishlist" data-card="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','wishlist')">
+        <img src="${cardImageUrl(c.name, 'small')}" data-img="${escapeHtml(c.name)}" onerror="imgRetry(this)" alt="" loading="lazy" data-nav="wishlist" data-card="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','wishlist')">
         <div class="wish-info" onclick="showCard('${escapeStr(c.name)}','wishlist')">
           <div class="wish-name">${escapeHtml(c.name)}${c.qty > 1 ? ` ×${c.qty}` : ''}</div>
           <div class="wish-type">${escapeHtml(rec ? rec.type_line : (c.subtype || c.type || ''))}</div>
@@ -1781,7 +1863,7 @@ function renderSwapList() {
     return;
   }
   list.innerHTML = cards.map(c => `<div class="swap-row" onclick="swapCards(swapOut, '${escapeStr(c.name)}')">
-      <img src="${cardImageUrl(c.name, 'small')}" alt="" loading="lazy">
+      <img src="${cardImageUrl(c.name, 'small')}" data-img="${escapeHtml(c.name)}" onerror="imgRetry(this)" alt="" loading="lazy">
       <div class="swap-info">
         <div class="swap-name">${escapeHtml(c.name)}${c.qty > 1 ? ` ×${c.qty}` : ''}</div>
         <div class="swap-type">${escapeHtml(c.subtype || c.type || '')}</div>
@@ -1872,7 +1954,7 @@ function renderHand() {
   const grid = document.getElementById('handGrid');
   grid.innerHTML = currentHand.map(c =>
     `<div class="hand-card" data-nav="hand" data-card="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','hand')">
-      <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy">
+      <img src="${cardImageUrl(c.name, 'small')}" data-img="${escapeHtml(c.name)}" onerror="imgRetry(this)" alt="${escapeHtml(c.name)}" loading="lazy">
     </div>`
   ).join('');
 

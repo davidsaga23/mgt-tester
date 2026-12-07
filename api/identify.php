@@ -112,7 +112,7 @@ $prompt = "This photo shows one or more Magic: The Gathering cards. Identify eac
     . "Rules:\n"
     . "- Use the exact official English card name as printed. For double-faced or split cards give the front face name only.\n"
     . "- If a card is printed in another language, give its English name.\n"
-    . "- List each distinct card once, most prominent first. Skip tokens, sleeves and playmats.\n"
+    . "- List each distinct card once, most prominent first; a photo may show a grid of up to 9 or more cards. Skip tokens, sleeves and playmats.\n"
     . "- If you can't read a card clearly, still give your best guess with confidence \"low\".\n"
     . "- If there is no Magic card in the photo, return an empty list.";
 
@@ -171,7 +171,7 @@ if (($resp['stop_reason'] ?? '') === 'max_tokens' && !$candidates) {
 $cards = [];
 $seen = [];
 $out = [];
-foreach (array_slice($candidates, 0, 8) as $cand) {
+foreach (array_slice($candidates, 0, 12) as $cand) {
     $name = trim((string) ($cand['name'] ?? ''));
     if ($name === '') {
         continue;

@@ -406,7 +406,27 @@ select option{background:var(--bg2);color:var(--text)}
 .scan-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
 .scan-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:14px;font-size:.76rem;color:var(--text-muted)}
 .scan-actions:empty{display:none}
-.scan-item{border-left:3px solid var(--line-2)}
+.scan-guide{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:var(--card-radius);padding:14px 16px;margin-bottom:14px}
+.scan-guide h3{font-size:.95rem;font-weight:700;letter-spacing:-.01em;margin-bottom:8px}
+.scan-guide ol{padding-left:20px;font-size:.84rem;color:var(--text-muted);line-height:1.5}
+.scan-guide li{margin-bottom:6px}
+.scan-guide li strong{color:var(--text)}
+.scan-basics{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:.82rem;color:var(--text-muted)}
+.scan-basics select,.scan-basics input{padding:7px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:.85rem;outline:none}
+.scan-basics input{width:72px;text-align:center}
+.scan-target{display:inline-flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:var(--pill);padding:3px}
+.scan-target button{background:transparent;border:none;color:var(--text-muted);padding:5px 11px;border-radius:var(--pill);font-size:.74rem;font-weight:600;cursor:pointer}
+.scan-target button.active{background:var(--surface-3);color:var(--text)}
+.scan-item{border-left:3px solid var(--line-2);align-items:flex-start}
+.scan-found-list{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.scan-found{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:8px;cursor:pointer}
+.scan-found:hover{background:var(--surface-2)}
+.scan-found.off{opacity:.45}
+.scan-found img{width:30px;aspect-ratio:488/680;object-fit:cover;border-radius:3px;background:var(--bg3);flex-shrink:0}
+.scan-found .scan-found-name{flex:1;min-width:0;font-size:.84rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.scan-found .scan-found-type{font-size:.68rem;color:var(--text-dim);font-weight:400}
+.scan-found .drop{background:transparent;border:none;color:var(--text-dim);cursor:pointer;font-size:.9rem;padding:2px 6px}
+.scan-found .drop:hover{color:#ff6b61}
 .scan-item.done{border-left-color:var(--success)}
 .scan-item.failed{border-left-color:var(--danger)}
 .scan-item.identifying{border-left-color:var(--gold)}
@@ -505,6 +525,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
         <button class="btn-sm" onclick="setDeckCost()">Cost</button>
         <button class="btn-sm" onclick="exportDeck()">Export</button>
         <button class="btn-sm" onclick="toggleImport()">Import</button>
+        <button class="btn-sm" onclick="startDeckScan()">📷 Scan deck</button>
         <button class="btn-sm" id="strategyBtn" onclick="toggleStrategy()">Strategy</button>
         <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share deck</button>
         <button class="btn-sm" id="copyLinkBtn" onclick="copyDeckLink()">Copy Deck URL</button>
@@ -560,13 +581,29 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
   <!-- SCAN TAB -->
   <div id="tab-scan" class="tab-content">
     <h2 class="section-title">Scan Cards</h2>
-    <p class="section-subtitle">Photograph your cards one at a time. Each photo is identified automatically, then add them all to your inventory in one go. Photos stay here until you add or remove them.</p>
+    <p class="section-subtitle">Photograph cards, singly or several at a time. Every card found is listed; untick anything wrong, then add them all at once. Photos stay here until you add or remove them.</p>
     <div class="scan-controls">
       <button class="btn-photo" onclick="openScanCamera()">📷 Take photo</button>
       <label class="btn-photo" for="scanGallery">🖼 Choose photos</label>
+      <button class="btn-sm" id="scanGuideBtn" onclick="toggleScanGuide()">How to scan a whole deck</button>
       <input type="file" id="scanCamera" accept="image/*" capture="environment" hidden>
       <input type="file" id="scanGallery" accept="image/*" multiple hidden>
       <span class="api-chip" id="scanChip"></span>
+    </div>
+    <div class="scan-guide" id="scanGuide" style="display:none">
+      <h3>Scanning a whole deck</h3>
+      <ol>
+        <li><strong>Lay out 6 to 9 cards</strong> face up in a 3 × 3 grid on a plain, flat surface. No overlapping, names fully visible, all the right way up.</li>
+        <li><strong>Good light, no glare.</strong> Daylight or a lamp from the side; tilt foils if they shine.</li>
+        <li><strong>Hold the phone flat above the grid</strong> so the cards fill the frame, then take one photo. A 100-card deck is about 12 photos.</li>
+        <li><strong>Skip basic lands</strong> and add them with the box below. Every other card appears as a row to tick or untick before adding.</li>
+      </ol>
+      <div class="scan-basics">
+        <span>Basic lands:</span>
+        <select id="basicLandType"><option>Swamp</option><option>Plains</option><option>Island</option><option>Mountain</option><option>Forest</option></select>
+        <input type="number" id="basicLandQty" min="1" max="99" value="33" inputmode="numeric">
+        <button class="btn-sm btn-primary" onclick="addBasicLands()">Add to deck</button>
+      </div>
     </div>
     <div class="scan-actions" id="scanActions"></div>
     <div id="scanList"></div>
@@ -1327,15 +1364,121 @@ function switchDeck(id) {
   renderAll();
 }
 
+let preconList = null;      // [{code, fileName, name, releaseDate}]
+let newDeckMode = 'precon';  // 'empty' | 'builtin' | 'precon'
+
 function newDeck() {
-  const name = prompt('Name for the new deck:', `Deck ${state.decks.length + 1}`);
-  if (name === null) return;
-  const fromPrecon = confirm('Start from the Wretched Ranks precon?\n\nOK = copy the precon list\nCancel = start with an empty deck');
-  const deck = makeDeck(name.trim() || `Deck ${state.decks.length + 1}`, fromPrecon ? clone(PRECON_DECK) : []);
-  if (fromPrecon) deck.precon = true;
+  newDeckMode = 'precon';
+  renderNewDeckSheet();
+  document.getElementById('profileModal').classList.add('active');
+  document.body.style.overflow = 'hidden';
+  loadPreconList().then(() => renderPreconList()).catch(e => {
+    const el = document.getElementById('preconList');
+    if (el) el.innerHTML = `<div class="swap-empty">Could not load the precon list: ${escapeHtml(e.message)}</div>`;
+  });
+}
+
+function setNewDeckMode(m) { newDeckMode = m; renderNewDeckSheet(); if (m === 'precon') renderPreconList(); }
+
+function renderNewDeckSheet() {
+  const panel = document.getElementById('profilePanel');
+  const nameVal = (document.getElementById('newDeckName') || {}).value || '';
+  const filterVal = (document.getElementById('preconFilter') || {}).value || '';
+  panel.innerHTML = `<div class="modal-details">
+    <h2>New deck</h2>
+    <div class="seg">
+      <button class="seg-btn${newDeckMode === 'precon' ? ' active' : ''}" onclick="setNewDeckMode('precon')">Precon</button>
+      <button class="seg-btn${newDeckMode === 'builtin' ? ' active' : ''}" onclick="setNewDeckMode('builtin')">Wretched Ranks</button>
+      <button class="seg-btn${newDeckMode === 'empty' ? ' active' : ''}" onclick="setNewDeckMode('empty')">Empty</button>
+    </div>
+    <div class="auth-form">
+      <input id="newDeckName" placeholder="${newDeckMode === 'precon' ? 'Deck name (optional, defaults to the precon name)' : 'Deck name'}" value="${escapeHtml(nameVal)}" autocomplete="off">
+    </div>
+    ${newDeckMode === 'precon' ? `
+      <p class="section-subtitle" style="margin-bottom:8px">Pick an official Commander precon and all 100 cards are filled in. Then scan or search to swap cards.</p>
+      <div class="search-bar"><input type="text" id="preconFilter" placeholder="Search precons, e.g. Wretched, dragons, 2024…" value="${escapeHtml(filterVal)}" autocomplete="off" oninput="renderPreconList()"><button class="clear-btn" onclick="document.getElementById('preconFilter').value='';renderPreconList()">&times;</button></div>
+      <div class="swap-list" id="preconList"><div class="swap-empty">Loading precons…</div></div>` : ''}
+    ${newDeckMode === 'builtin' ? `<p class="section-subtitle">Starts with the built-in Wretched Ranks list (Ghoulcaller Gisa, 100 cards).</p>` : ''}
+    ${newDeckMode === 'empty' ? `<p class="section-subtitle">Starts empty. Use <strong>Scan deck</strong>, Search or Import to fill it.</p>` : ''}
+    <div class="modal-actions" style="padding:14px 0 0;border:none">
+      ${newDeckMode !== 'precon' ? `<button class="btn-add" onclick="createDeckFromSheet()">Create deck</button>` : ''}
+      <button class="btn-secondary" onclick="closeProfile()">Cancel</button>
+    </div>
+  </div>`;
+}
+
+async function loadPreconList() {
+  if (preconList) return preconList;
+  let decks = null;
+  if (apiStatus.available) {
+    try { const j = await fetchJson(`${API_BASE}/precons.php?list=1`); decks = j.decks; } catch (e) {}
+  }
+  if (!decks) {
+    const j = await fetchJson('https://mtgjson.com/api/v5/DeckList.json');
+    decks = (j.data || []).filter(d => d.type === 'Commander Deck').map(d => ({ code: d.code, fileName: d.fileName, name: d.name, releaseDate: d.releaseDate }))
+      .sort((a, b) => b.releaseDate.localeCompare(a.releaseDate) || a.name.localeCompare(b.name));
+  }
+  preconList = decks;
+  return decks;
+}
+
+function renderPreconList() {
+  const el = document.getElementById('preconList');
+  if (!el || !preconList) return;
+  const q = ((document.getElementById('preconFilter') || {}).value || '').trim().toLowerCase();
+  const rows = preconList.filter(d => !q || d.name.toLowerCase().includes(q) || d.code.toLowerCase().includes(q) || d.releaseDate.includes(q)).slice(0, 80);
+  if (!rows.length) { el.innerHTML = '<div class="swap-empty">No precon matches.</div>'; return; }
+  el.innerHTML = rows.map(d => `<div class="swap-row" onclick="createDeckFromPrecon('${escapeStr(d.fileName)}')">
+      <div class="swap-info"><div class="swap-name">${escapeHtml(d.name)}</div><div class="swap-type">${escapeHtml(d.code)} · ${escapeHtml(d.releaseDate.slice(0, 4))}</div></div>
+      <button class="btn-sm btn-primary">Use</button>
+    </div>`).join('');
+}
+
+function createDeckFromSheet() {
+  const name = (document.getElementById('newDeckName').value || '').trim() || `Deck ${state.decks.length + 1}`;
+  const deck = makeDeck(name, newDeckMode === 'builtin' ? clone(PRECON_DECK) : []);
+  if (newDeckMode === 'builtin') deck.precon = true;
   state.decks.push(deck);
+  closeProfile();
   switchDeck(deck.id);
   showToast(`Created "${deck.name}"`);
+}
+
+async function createDeckFromPrecon(fileName) {
+  const el = document.getElementById('preconList');
+  if (el) el.innerHTML = '<div class="loading">Loading the decklist</div>';
+  try {
+    let d = null;
+    if (apiStatus.available) {
+      try { const j = await fetchJson(`${API_BASE}/precons.php?deck=${encodeURIComponent(fileName)}`); d = j.deck; } catch (e) {}
+    }
+    if (!d) {
+      const j = await fetchJson(`https://mtgjson.com/api/v5/decks/${encodeURIComponent(fileName)}.json`);
+      const data = j.data;
+      d = { name: data.name, cards: [
+        ...(data.commander || []).map(c => ({ name: c.name, qty: c.count || 1, type: c.type || '', isCommander: true })),
+        ...(data.mainBoard || []).map(c => ({ name: c.name, qty: c.count || 1, type: c.type || '' }))
+      ] };
+    }
+    const cards = [];
+    d.cards.forEach(c => {
+      const existing = cards.find(x => x.name === c.name);
+      if (existing) { existing.qty += c.qty || 1; return; }
+      const entry = { name: c.name, type: typeFromTypeLine(c.type), subtype: c.type || '', qty: c.qty || 1 };
+      if (/^basic land/i.test(c.type || '')) entry.isBasic = true;
+      if (c.isCommander) entry.isCommander = true;
+      cards.push(entry);
+    });
+    const typed = (document.getElementById('newDeckName') || {}).value || '';
+    const deck = makeDeck(typed.trim() || d.name, cards);
+    deck.precon = true;
+    state.decks.push(deck);
+    closeProfile();
+    switchDeck(deck.id);
+    showToast(`Created "${deck.name}" (${cardCount(cards)} cards)`);
+  } catch (e) {
+    if (el) el.innerHTML = `<div class="swap-empty">Could not load that precon: ${escapeHtml(e.message)}</div>`;
+  }
 }
 
 function renameDeck() {
@@ -2684,7 +2827,12 @@ async function loadScanItems() {
     const all = await scanStore('readonly', st => st.getAll());
     scanItems = (all || [])
       .sort((a, b) => a.createdAt - b.createdAt)
-      .map(i => ({ ...i, selected: i.selected !== false, status: i.status === 'identifying' ? 'pending' : i.status }));
+      .map(i => {
+        const item = { ...i, status: i.status === 'identifying' ? 'pending' : i.status };
+        if (!Array.isArray(item.found)) item.found = item.chosen ? [{ name: item.chosen, on: item.selected !== false }] : [];
+        delete item.chosen; delete item.cards; delete item.selected;
+        return item;
+      });
   } catch (e) {
     scanItems = [];
   }
@@ -2709,8 +2857,8 @@ async function addScanPhotos(files) {
   activateTab('scan');
   for (const file of files) {
     try {
-      const blob = await resizeImage(file, 1200, 0.85);
-      const item = { id: uid(), blob, createdAt: Date.now(), status: 'pending', candidates: [], cards: [], chosen: null, error: '', selected: true };
+      const blob = await resizeImage(file, 1600, 0.85);
+      const item = { id: uid(), blob, createdAt: Date.now(), status: 'pending', candidates: [], found: [], error: '' };
       scanItems.push(item);
       await scanPersist(item);
     } catch (e) {
@@ -2735,11 +2883,10 @@ async function runScanQueue() {
       try {
         const j = await identifyBlob(item.blob);
         (j.cards || []).forEach(cacheCard);
-        item.cards = (j.cards || []).map(c => c.name);
+        item.found = (j.cards || []).map(c => ({ name: c.name, on: true }));
         item.candidates = j.candidates || [];
-        item.chosen = item.cards[0] || null;
-        item.status = item.chosen ? 'done' : 'failed';
-        item.error = item.chosen ? '' : (item.candidates.length ? `Best guess "${item.candidates[0].name}" is not a known card` : 'No card recognized in this photo');
+        item.status = item.found.length ? 'done' : 'failed';
+        item.error = item.found.length ? '' : (item.candidates.length ? `Couldn't match "${item.candidates[0].name}" to a known card` : 'No card recognized in this photo');
       } catch (e) {
         item.status = 'failed';
         item.error = e.message;
@@ -2776,17 +2923,21 @@ function renderScanTab() {
     return;
   }
 
-  const done = scanItems.filter(i => i.status === 'done' && i.chosen);
-  const selected = done.filter(i => i.selected);
+  const selected = scanSelectedRows();
+  const foundTotal = scanItems.reduce((n, i) => n + (i.status === 'done' ? i.found.length : 0), 0);
   const pending = scanItems.filter(i => i.status === 'pending').length;
   const working = scanItems.filter(i => i.status === 'identifying').length;
   const failed = scanItems.filter(i => i.status === 'failed').length;
 
   let a = '';
-  if (selected.length) {
-    a += `<button class="btn-sm btn-primary" onclick="scanAddSelected('inventory')">Add ${selected.length} to Inventory</button>`;
-    a += `<button class="btn-sm" onclick="scanAddSelected('wishlist')">Add ${selected.length} to Wishlist</button>`;
-    a += `<button class="btn-sm" onclick="scanAddSelected('deck')">Add ${selected.length} to ${escapeHtml(activeDeck().name)}</button>`;
+  if (foundTotal) {
+    const targetLabel = scanTarget === 'deck' ? activeDeck().name : scanTarget === 'wishlist' ? 'Wishlist' : 'Inventory';
+    a += `<span class="scan-target">
+      <button class="${scanTarget === 'deck' ? 'active' : ''}" onclick="setScanTarget('deck')">${escapeHtml(activeDeck().name)}</button>
+      <button class="${scanTarget === 'inventory' ? 'active' : ''}" onclick="setScanTarget('inventory')">Inventory</button>
+      <button class="${scanTarget === 'wishlist' ? 'active' : ''}" onclick="setScanTarget('wishlist')">Wishlist</button>
+    </span>`;
+    a += `<button class="btn-sm btn-primary" onclick="scanAddSelected(scanTarget)"${selected.length ? '' : ' disabled'}>Add ${selected.length} to ${escapeHtml(targetLabel)}</button>`;
   }
   if (failed || (pending && !scanQueueRunning)) a += `<button class="btn-sm" onclick="scanRetry()">Identify ${failed ? 'failed' : 'pending'} (${failed || pending})</button>`;
   a += `<button class="btn-sm btn-sm-danger" onclick="scanClear()">Clear all</button>`;
@@ -2802,27 +2953,32 @@ function renderScanTab() {
 }
 
 function scanItemHtml(i) {
-  let statusText = { pending: 'Waiting to identify', identifying: 'Identifying…', done: '', failed: i.error || 'Failed' }[i.status] || '';
-  let name = '', chooser = '', cardImg = '';
-  if (i.status === 'done' && i.chosen) {
-    name = i.chosen;
-    const rec = cachedCard(i.chosen);
-    cardImg = `<img class="scan-card" src="${cardImageUrl(i.chosen, 'small')}" data-img="${escapeHtml(i.chosen)}" onerror="imgRetry(this)" alt="" onclick="showCard('${escapeStr(i.chosen)}','search')">`;
-    if (i.cards.length > 1) {
-      chooser = `<select onchange="scanChoose('${i.id}', this.value)">${i.cards.map(n => `<option value="${escapeHtml(n)}"${n === i.chosen ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('')}</select>`;
-    }
-    const cand = (i.candidates || []).find(c => c.resolved === i.chosen) || {};
-    statusText = rec ? `${rec.type_line || ''}${cand.confidence && cand.confidence !== 'high' ? ` · ${cand.confidence} confidence` : ''}` : '';
-  }
-  return `<div class="scan-item ${i.status}${i.selected ? '' : ' unselected'}">
-    ${i.status === 'done' ? `<input type="checkbox" class="scan-check"${i.selected ? ' checked' : ''} onchange="scanToggle('${i.id}', this.checked)" title="Include when adding">` : ''}
-    <img class="scan-photo" src="${scanPhotoUrl(i)}" alt="">
-    ${cardImg}
-    <div class="scan-info">
-      <div class="scan-name">${name ? escapeHtml(name) : (i.status === 'failed' ? 'Not identified' : 'Photo')}</div>
+  const statusText = { pending: 'Waiting to identify', identifying: 'Identifying…', done: '', failed: i.error || 'Failed' }[i.status] || '';
+  let body;
+  if (i.status === 'done') {
+    const n = i.found.length;
+    body = `<div class="scan-found-list">
+      <div class="scan-status">${n} card${n === 1 ? '' : 's'} found${(i.candidates || []).length > n ? ` · ${(i.candidates || []).length - n} unmatched` : ''}</div>
+      ${i.found.map((f, idx) => {
+        const rec = cachedCard(f.name);
+        const cand = (i.candidates || []).find(c => c.resolved === f.name) || {};
+        return `<label class="scan-found${f.on ? '' : ' off'}">
+          <input type="checkbox" class="scan-check"${f.on ? ' checked' : ''} onchange="scanToggleCard('${i.id}', ${idx}, this.checked)">
+          <img src="${cardImageUrl(f.name, 'small')}" data-img="${escapeHtml(f.name)}" onerror="imgRetry(this)" alt="" onclick="event.preventDefault();showCard('${escapeStr(f.name)}','search')">
+          <span class="scan-found-name">${escapeHtml(f.name)} <span class="scan-found-type">${escapeHtml(rec ? rec.type_line : '')}${cand.confidence && cand.confidence !== 'high' ? ` · ${cand.confidence} confidence` : ''}</span></span>
+          <button type="button" class="drop" onclick="event.preventDefault();scanDropCard('${i.id}', ${idx})" title="Not this card">✕</button>
+        </label>`;
+      }).join('')}
+    </div>`;
+  } else {
+    body = `<div class="scan-info">
+      <div class="scan-name">${i.status === 'failed' ? 'Not identified' : 'Photo'}</div>
       <div class="scan-status">${escapeHtml(statusText)}</div>
-      ${chooser}
-    </div>
+    </div>`;
+  }
+  return `<div class="scan-item ${i.status}">
+    <img class="scan-photo" src="${scanPhotoUrl(i)}" alt="">
+    ${body}
     <div class="wish-actions">
       ${i.status === 'failed' ? `<button class="btn-sm" onclick="scanRetryOne('${i.id}')">Retry</button>` : ''}
       <button class="btn-sm btn-sm-danger" onclick="scanRemove('${i.id}')" title="Remove photo">✕</button>
@@ -2830,20 +2986,57 @@ function scanItemHtml(i) {
   </div>`;
 }
 
-function scanToggle(id, on) {
+let scanTarget = 'inventory';
+function setScanTarget(t) { scanTarget = t; renderScanTab(); }
+
+function scanSelectedRows() {
+  const rows = [];
+  scanItems.forEach(i => { if (i.status === 'done') i.found.forEach((f, idx) => { if (f.on) rows.push({ id: `${i.id}|${idx}`, itemId: i.id, idx, name: f.name }); }); });
+  return rows;
+}
+
+function scanToggleCard(id, idx, on) {
   const i = scanItems.find(x => x.id === id);
-  if (!i) return;
-  i.selected = !!on;
+  if (!i || !i.found[idx]) return;
+  i.found[idx].on = !!on;
   scanPersist(i);
   renderScanTab();
 }
 
-function scanChoose(id, name) {
+async function scanDropCard(id, idx) {
   const i = scanItems.find(x => x.id === id);
-  if (!i || !i.cards.includes(name)) return;
-  i.chosen = name;
-  scanPersist(i);
+  if (!i) return;
+  i.found.splice(idx, 1);
+  if (!i.found.length) { await scanRemoveItem(id); } else { await scanPersist(i); }
+  updateBadges();
   renderScanTab();
+}
+
+function toggleScanGuide(force) {
+  const g = document.getElementById('scanGuide');
+  const show = force !== undefined ? force : g.style.display === 'none';
+  g.style.display = show ? 'block' : 'none';
+  document.getElementById('scanGuideBtn').classList.toggle('btn-primary', show);
+}
+
+// "Scan deck" from the My Deck toolbar: open Scan aimed at the active deck with the guide shown.
+function startDeckScan() {
+  scanTarget = 'deck';
+  activateTab('scan');
+  toggleScanGuide(true);
+  renderScanTab();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function addBasicLands() {
+  const name = document.getElementById('basicLandType').value;
+  const qty = Math.max(1, Math.min(99, parseInt(document.getElementById('basicLandQty').value, 10) || 0));
+  const existing = currentDeck.find(c => c.name === name);
+  if (existing) existing.qty += qty;
+  else currentDeck.push({ name, type: 'land', subtype: `Basic Land — ${name}`, qty, isBasic: true });
+  saveDeck();
+  renderAll();
+  showToast(`Added ${qty} ${name} to ${activeDeck().name}`);
 }
 
 async function scanRemoveItem(id) {
@@ -2888,25 +3081,26 @@ async function scanClear() {
 // Add every selected, identified photo to the inventory (or the active deck) in one go,
 // after asking what each card cost.
 function scanAddSelected(dest) {
-  const items = scanItems.filter(i => i.status === 'done' && i.chosen && i.selected);
-  if (!items.length) return;
+  const rows = scanSelectedRows();
+  if (!rows.length) return;
   // A wishlist card isn't bought yet, so there is nothing to record.
-  if (dest === 'wishlist') { scanCommitAdd(dest, items, {}); return; }
+  if (dest === 'wishlist') { scanCommitAdd(dest, rows, {}); return; }
   const where = dest === 'deck' ? activeDeck().name : 'your inventory';
   openCostSheet({
     title: `What did you pay?`,
-    hint: `${items.length} card${items.length === 1 ? '' : 's'} going into ${where}. Leave a row empty to add that card without a cost.`,
+    hint: `${rows.length} card${rows.length === 1 ? '' : 's'} going into ${where}. Leave a row empty to add that card without a cost.`,
     confirmLabel: dest === 'deck' ? `Add to ${activeDeck().name}` : 'Add to Inventory',
-    rows: items.map(i => ({ id: i.id, name: i.chosen })),
-    onConfirm: paid => scanCommitAdd(dest, items, paid)
+    rows: rows.map(r => ({ id: r.id, name: r.name })),
+    onConfirm: paid => scanCommitAdd(dest, rows, paid)
   });
 }
 
-async function scanCommitAdd(dest, items, paid) {
+async function scanCommitAdd(dest, rows, paid) {
   let added = 0;
   const skipped = [];
-  for (const i of items) {
-    const name = i.chosen;
+  const consumed = new Map(); // itemId -> Set of indexes added
+  for (const i of rows) {
+    const name = i.name;
     const rec = cachedCard(name);
     const entry = rec ? deckEntryFromCard(rec, 1) : { name, type: 'unknown', qty: 1 };
     const cost = paid[i.id];
@@ -2933,8 +3127,16 @@ async function scanCommitAdd(dest, items, paid) {
       }
     }
     added++;
-    await scanRemoveItem(i.id);
+    if (!consumed.has(i.itemId)) consumed.set(i.itemId, new Set());
+    consumed.get(i.itemId).add(i.idx);
   }
+  for (const [itemId, idxs] of consumed) {
+    const item = scanItems.find(x => x.id === itemId);
+    if (!item) continue;
+    item.found = item.found.filter((f, idx) => !idxs.has(idx));
+    if (!item.found.length) await scanRemoveItem(itemId); else await scanPersist(item);
+  }
+  updateBadges();
   if (dest === 'deck') saveDeck(); else if (dest === 'wishlist') saveWishlist(); else saveInventory();
   renderAll();
   renderScanTab();

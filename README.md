@@ -23,9 +23,13 @@ Live: https://mtg.davidsaga.com
   differ, what each is good and bad at, and a few changes worth making.
 - **Card Search** – Scryfall search with color filters, plus **Identify from photo**:
   snap a card with your phone and the server names it with Claude vision.
-- **Scan** – batch intake: photograph cards one after another (the camera button in the
-  middle of the phone tab bar), each is identified automatically, then add them all to the
-  inventory or the deck at once. Photos wait in the browser (IndexedDB) until added or removed.
+- **Scan** – batch intake: photograph cards singly or as a 3 × 3 spread (the camera button in
+  the middle of the phone tab bar, or **Scan deck** on My Deck with step-by-step instructions).
+  Every card found in a photo is listed to tick or untick, then added to the deck, inventory or
+  wishlist at once. Basic lands have a quick-add box. Photos wait in the browser (IndexedDB)
+  until added or removed.
+- **New deck from a precon** – pick any official Commander precon (lists from MTGJSON via
+  `api/precons.php`, cached in MySQL) and all 100 cards are filled in.
 - **Test Draw** – shuffle the active deck and practice opening hands and mulligans.
 - **Keywords / Rules / Strategy** – reference material.
 - **Invites** – new profiles need an invitation link. Admins make and share them at
@@ -59,6 +63,7 @@ api/
   auth.php              register / login / logout / me (token in X-Auth-Token)
   state.php             GET/POST the signed-in user's whole state (versioned)
   decks.php             share / unshare / list my shares / GET ?id= public deck
+  precons.php           Commander precon index and decklists (MTGJSON, cached)
   compare.php           POST {decks:[…,…]} – two decklists → Claude → structured comparison
   bootstrap.php         shared config, MySQL cache, Scryfall client
   config.example.php    reference for config.php (generated from secrets on deploy)

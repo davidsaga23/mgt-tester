@@ -201,6 +201,20 @@ main{padding:12px;max-width:960px;margin:0 auto}
 .api-chip{font-size:0.7rem;color:var(--text-dim)}
 .api-chip.on{color:var(--success)}
 
+/* CARD FILTERS */
+.filter-panel{background:var(--bg3);border:1px solid var(--bg4);border-radius:var(--card-radius);padding:10px 12px;margin-bottom:12px}
+.filter-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.filter-field{display:flex;flex-direction:column;gap:3px;min-width:0}
+.filter-field label{font-size:0.65rem;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-dim)}
+.filter-field select{width:100%;padding:7px 8px;background:var(--bg2);border:1px solid var(--bg4);border-radius:6px;color:var(--text);font-size:0.8rem;outline:none;transition:var(--transition)}
+.filter-field select:focus{border-color:var(--purple)}
+.filter-field select.set{border-color:var(--purple);color:var(--text)}
+.filter-summary{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:0.75rem;color:var(--text-muted)}
+.filter-summary:empty{display:none}
+.filter-summary button{background:var(--bg4);color:var(--text-muted);border:none;padding:4px 10px;border-radius:6px;font-size:0.7rem;cursor:pointer;transition:var(--transition)}
+.filter-summary button:hover{background:var(--purple);color:#fff}
+@media(max-width:600px){.filter-grid{grid-template-columns:repeat(2,1fr)}}
+
 /* MODAL TWEAKS */
 .modal-nav{position:fixed;top:50%;transform:translateY(-50%);z-index:210;width:44px;height:64px;border:1px solid var(--bg4);border-radius:10px;background:rgba(20,20,30,0.75);color:var(--text);font-size:2rem;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;transition:var(--transition);-webkit-tap-highlight-color:transparent}
 .modal-nav:hover{background:var(--purple);border-color:var(--purple)}
@@ -266,6 +280,7 @@ main{padding:12px;max-width:960px;margin:0 auto}
     </div>
     <div class="deck-stats" id="deckStats"></div>
     <div class="commander-feature" id="commanderFeature"></div>
+    <div class="filter-panel" id="deckFilters"></div>
     <div id="deckContent"></div>
   </div>
 
@@ -277,6 +292,7 @@ main{padding:12px;max-width:960px;margin:0 auto}
       <input type="text" id="invSearchInput" placeholder="Filter inventory..." autocomplete="off">
       <button class="clear-btn" onclick="clearInvSearch()">&times;</button>
     </div>
+    <div class="filter-panel" id="inventoryFilters"></div>
     <div id="invContent"></div>
   </div>
 
@@ -1002,6 +1018,106 @@ async function runImport() {
   }
 }
 
+// ==================== CARD FILTERS ====================
+// Filter the deck and inventory grids by type, mana value, color and rarity.
+// Type comes from the saved entry; the rest needs the Scryfall record, which is
+// fetched in the background the first time a filter needs it.
+const MANA_OPTIONS = [['all', 'Any mana value'], ['0', '0'], ['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['6', '6'], ['7+', '7 or more']];
+const COLOR_OPTIONS = [['all', 'Any color'], ['W', 'White'], ['U', 'Blue'], ['B', 'Black'], ['R', 'Red'], ['G', 'Green'], ['C', 'Colorless'], ['multi', 'Multicolor']];
+const RARITY_OPTIONS = [['all', 'Any rarity'], ['common', 'Common'], ['uncommon', 'Uncommon'], ['rare', 'Rare'], ['mythic', 'Mythic']];
+
+const cardFilters = {
+  deck: { type: 'all', mana: 'all', color: 'all', rarity: 'all' },
+  inventory: { type: 'all', mana: 'all', color: 'all', rarity: 'all' }
+};
+const detailsRequested = new Set();
+
+function typeOptions() {
+  return [['all', 'Any type'], ...TYPE_GROUPS.map(t => [t.key, t.label])];
+}
+
+function filterIsActive(f) { return f.type !== 'all' || f.mana !== 'all' || f.color !== 'all' || f.rarity !== 'all'; }
+function filterNeedsDetails(f) { return f.mana !== 'all' || f.color !== 'all' || f.rarity !== 'all'; }
+
+function cardMatchesFilters(entry, f) {
+  if (f.type !== 'all' && (entry.type || 'unknown') !== f.type) return false;
+  if (!filterNeedsDetails(f)) return true;
+  const rec = cachedCard(entry.name);
+  if (!rec) return false; // details not loaded yet; the panel says so
+  if (f.mana !== 'all') {
+    const mv = typeof rec.cmc === 'number' ? rec.cmc : null;
+    if (mv === null) return false;
+    if (f.mana === '7+') { if (mv < 7) return false; }
+    else if (Math.round(mv) !== Number(f.mana)) return false;
+  }
+  if (f.color !== 'all') {
+    // Color identity, the way Commander deckbuilding thinks about colors:
+    // a Swamp counts as black, Sol Ring as colorless.
+    const ci = (rec.color_identity && rec.color_identity.length ? rec.color_identity : rec.colors) || [];
+    if (f.color === 'C') { if (ci.length) return false; }
+    else if (f.color === 'multi') { if (ci.length < 2) return false; }
+    else if (!ci.includes(f.color)) return false;
+  }
+  if (f.rarity !== 'all' && (rec.rarity || '') !== f.rarity) return false;
+  return true;
+}
+
+function applyFilters(entries, f) {
+  if (!filterIsActive(f)) return entries;
+  return entries.filter(c => cardMatchesFilters(c, f));
+}
+
+// Load the Scryfall records a detail filter needs, then redraw once they land.
+function ensureCardDetails(entries) {
+  const missing = entries
+    .map(c => c.name)
+    .filter(n => !cachedCard(n) && !detailsRequested.has(String(n).toLowerCase()));
+  if (!missing.length) return false;
+  missing.forEach(n => detailsRequested.add(String(n).toLowerCase()));
+  getCards(missing).then(() => { renderDeckTab(); renderInventoryTab(); }).catch(() => {});
+  return true;
+}
+
+function selectHtml(scope, key, options, value) {
+  const id = `${scope}Filter-${key}`;
+  const opts = options.map(([v, label]) =>
+    `<option value="${escapeHtml(v)}"${v === value ? ' selected' : ''}>${escapeHtml(label)}</option>`
+  ).join('');
+  return `<select id="${id}" class="${value !== 'all' ? 'set' : ''}" onchange="setCardFilter('${scope}','${key}',this.value)">${opts}</select>`;
+}
+
+function renderFilterPanel(scope, shown, total, loading) {
+  const el = document.getElementById(scope === 'deck' ? 'deckFilters' : 'inventoryFilters');
+  if (!el) return;
+  const f = cardFilters[scope];
+  const active = filterIsActive(f);
+  let summary = '';
+  if (loading) {
+    summary = '<span>Loading card details…</span>';
+  } else if (active) {
+    summary = `<span>Showing ${shown} of ${total} card${total === 1 ? '' : 's'}</span>`;
+  }
+  if (active) summary += `<button type="button" onclick="clearCardFilters('${scope}')">Clear filters</button>`;
+  el.innerHTML = `
+    <div class="filter-grid">
+      <div class="filter-field"><label for="${scope}Filter-type">Type</label>${selectHtml(scope, 'type', typeOptions(), f.type)}</div>
+      <div class="filter-field"><label for="${scope}Filter-mana">Mana value</label>${selectHtml(scope, 'mana', MANA_OPTIONS, f.mana)}</div>
+      <div class="filter-field"><label for="${scope}Filter-color">Color</label>${selectHtml(scope, 'color', COLOR_OPTIONS, f.color)}</div>
+      <div class="filter-field"><label for="${scope}Filter-rarity">Rarity</label>${selectHtml(scope, 'rarity', RARITY_OPTIONS, f.rarity)}</div>
+    </div>
+    <div class="filter-summary">${summary}</div>`;
+}
+
+function setCardFilter(scope, key, value) {
+  cardFilters[scope][key] = value;
+  if (scope === 'deck') renderDeckTab(); else renderInventoryTab();
+}
+
+function clearCardFilters(scope) {
+  cardFilters[scope] = { type: 'all', mana: 'all', color: 'all', rarity: 'all' };
+  if (scope === 'deck') renderDeckTab(); else renderInventoryTab();
+}
+
 // ==================== DECK TAB ====================
 function renderDeckTab() {
   const totalCards = cardCount(currentDeck);
@@ -1055,9 +1171,16 @@ function renderDeckTab() {
     cmdEl.innerHTML = `<div class="cmd-info"><h2>No commander yet</h2><p>Open a legendary creature in this deck and tap <strong>Set as Commander</strong>. Add cards from the Search tab or your Inventory.</p></div>`;
   }
 
+  const deckFilter = cardFilters.deck;
+  const listed = currentDeck.filter(c => !c.isCommander);
+  let loading = false;
+  if (filterNeedsDetails(deckFilter)) loading = ensureCardDetails(listed);
+  const visible = applyFilters(listed, deckFilter);
+  renderFilterPanel('deck', cardCount(visible), cardCount(listed), loading);
+
   let html = '';
   for (const t of TYPE_GROUPS) {
-    const cards = currentDeck.filter(c => c.type === t.key && !c.isCommander);
+    const cards = visible.filter(c => c.type === t.key);
     if (cards.length === 0) continue;
     html += `<div class="type-group">
       <div class="type-group-header"><h3>${t.label}</h3><span class="count">${cardCount(cards)}</span></div>
@@ -1068,6 +1191,8 @@ function renderDeckTab() {
   }
   if (!currentDeck.length) {
     html += `<div class="empty-state"><p>This deck is empty.</p><p>Add cards from the <strong>Card Search</strong> tab or move them in from your <strong>Inventory</strong>.</p></div>`;
+  } else if (!visible.length) {
+    html += `<div class="empty-state"><p>${loading ? 'Loading card details…' : 'No cards in this deck match these filters.'}</p><p><button class="btn-sm" onclick="clearCardFilters('deck')">Clear filters</button></p></div>`;
   }
 
   html += `<div style="text-align:center;margin-top:20px">
@@ -1128,8 +1253,20 @@ function renderInventoryTab() {
     cards = cards.filter(c => c.name.toLowerCase().includes(search) || (c.type || '').toLowerCase().includes(search) || (c.subtype || '').toLowerCase().includes(search));
   }
 
+  const invFilter = cardFilters.inventory;
+  let loading = false;
+  if (filterNeedsDetails(invFilter)) loading = ensureCardDetails(cards);
+  const searched = cards;
+  cards = applyFilters(cards, invFilter);
+  renderFilterPanel('inventory', cardCount(cards), cardCount(searched), loading);
+
   if (!cards.length) {
-    container.innerHTML = `<div class="empty-state"><p>${currentInventory.length === 0 ? 'Your inventory is empty. Remove cards from a deck or add new ones from Search to build your collection.' : 'No cards match your filter.'}</p></div>`;
+    const msg = currentInventory.length === 0
+      ? 'Your inventory is empty. Remove cards from a deck or add new ones from Search to build your collection.'
+      : (loading ? 'Loading card details…' : 'No cards match your filter.');
+    const clear = currentInventory.length && filterIsActive(invFilter)
+      ? `<p><button class="btn-sm" onclick="clearCardFilters('inventory')">Clear filters</button></p>` : '';
+    container.innerHTML = `<div class="empty-state"><p>${msg}</p>${clear}</div>`;
     return;
   }
 

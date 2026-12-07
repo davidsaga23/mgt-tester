@@ -202,6 +202,14 @@ main{padding:12px;max-width:960px;margin:0 auto}
 .api-chip.on{color:var(--success)}
 
 /* MODAL TWEAKS */
+.modal-nav{position:fixed;top:50%;transform:translateY(-50%);z-index:210;width:44px;height:64px;border:1px solid var(--bg4);border-radius:10px;background:rgba(20,20,30,0.75);color:var(--text);font-size:2rem;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;transition:var(--transition);-webkit-tap-highlight-color:transparent}
+.modal-nav:hover{background:var(--purple);border-color:var(--purple)}
+.modal-nav:disabled{opacity:0.25;cursor:default;background:rgba(20,20,30,0.75);border-color:var(--bg4)}
+.modal-nav-prev{left:max(8px,calc(50% - 310px))}
+.modal-nav-next{right:max(8px,calc(50% - 310px))}
+.modal-overlay.has-nav .modal-nav{display:flex}
+.modal-nav-pos{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:210;font-size:0.7rem;color:var(--text-dim);background:rgba(20,20,30,0.75);padding:2px 10px;border-radius:10px;display:none}
+.modal-overlay.has-nav .modal-nav-pos{display:block}
 .modal-actions{flex-wrap:wrap}
 .modal-actions button{flex:1 1 45%}
 .modal-meta a{font-size:0.75rem}
@@ -352,6 +360,9 @@ main{padding:12px;max-width:960px;margin:0 auto}
 
 <!-- CARD DETAIL MODAL -->
 <div class="modal-overlay" id="cardModal">
+  <button class="modal-nav modal-nav-prev" id="modalPrev" onclick="event.stopPropagation();modalStep(-1)" title="Previous card (←)" aria-label="Previous card">&#8249;</button>
+  <button class="modal-nav modal-nav-next" id="modalNext" onclick="event.stopPropagation();modalStep(1)" title="Next card (→)" aria-label="Next card">&#8250;</button>
+  <div class="modal-nav-pos" id="modalPos"></div>
   <div class="modal-content">
     <img class="modal-card-img" id="modalImg" src="" alt="">
     <div class="modal-details">
@@ -1023,7 +1034,7 @@ function renderDeckTab() {
   const cmdEl = document.getElementById('commanderFeature');
   if (commander) {
     cmdEl.innerHTML = `
-      <img src="${cardImageUrl(commander.name, 'small')}" alt="${escapeHtml(commander.name)}" loading="lazy" onclick="showCard('${escapeStr(commander.name)}','deck')" style="cursor:pointer">
+      <img src="${cardImageUrl(commander.name, 'small')}" alt="${escapeHtml(commander.name)}" loading="lazy" data-nav="deck" data-card="${escapeHtml(commander.name)}" onclick="showCard('${escapeStr(commander.name)}','deck')" style="cursor:pointer">
       <div class="cmd-info">
         <h2>${escapeHtml(commander.name)}</h2>
         <p><strong>Commander</strong> ${escapeHtml(commander.subtype || '')}</p>
@@ -1071,7 +1082,7 @@ function cardGridItem(card, showRemove) {
   const removeBtn = showRemove && !card.isBasic && !card.isCommander
     ? `<button class="remove-btn" onclick="event.stopPropagation();removeFromDeck('${escapeStr(card.name)}')" title="Move to inventory">&times;</button>`
     : '';
-  return `<div class="card-item" onclick="showCard('${escapeStr(card.name)}','deck')">
+  return `<div class="card-item" data-nav="deck" data-card="${escapeHtml(card.name)}" onclick="showCard('${escapeStr(card.name)}','deck')">
     ${qtyBadge}${removeBtn}
     <img src="${cardImageUrl(card.name, 'small')}" alt="${escapeHtml(card.name)}" loading="lazy" onerror="this.style.background='var(--bg4)'">
     <div class="card-label">
@@ -1138,7 +1149,7 @@ function renderInventoryTab() {
 
 function invCardGridItem(card) {
   const qtyBadge = card.qty > 1 ? `<div class="card-qty">${card.qty}</div>` : '';
-  return `<div class="card-item" onclick="showCard('${escapeStr(card.name)}','inventory')">
+  return `<div class="card-item" data-nav="inventory" data-card="${escapeHtml(card.name)}" onclick="showCard('${escapeStr(card.name)}','inventory')">
     ${qtyBadge}
     <button class="swap-btn" onclick="event.stopPropagation();moveToDeck('${escapeStr(card.name)}')" title="Move to ${escapeHtml(activeDeck().name)}">↑</button>
     <img src="${cardImageUrl(card.name, 'small')}" alt="${escapeHtml(card.name)}" loading="lazy" onerror="this.style.background='var(--bg4)'">
@@ -1257,7 +1268,7 @@ function renderWishlistTab() {
       const p = priceOf(c);
       if (p !== null) { total += p * (c.qty || 1); priced++; }
       return `<div class="wish-item">
-        <img src="${cardImageUrl(c.name, 'small')}" alt="" loading="lazy" onclick="showCard('${escapeStr(c.name)}','wishlist')">
+        <img src="${cardImageUrl(c.name, 'small')}" alt="" loading="lazy" data-nav="wishlist" data-card="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','wishlist')">
         <div class="wish-info" onclick="showCard('${escapeStr(c.name)}','wishlist')">
           <div class="wish-name">${escapeHtml(c.name)}${c.qty > 1 ? ` ×${c.qty}` : ''}</div>
           <div class="wish-type">${escapeHtml(rec ? rec.type_line : (c.subtype || c.type || ''))}</div>
@@ -1296,9 +1307,25 @@ function setupNavigation() {
     });
   });
 
-  document.getElementById('cardModal').addEventListener('click', (e) => {
+  const modalEl = document.getElementById('cardModal');
+  modalEl.addEventListener('click', (e) => {
     if (e.target === e.currentTarget) closeModal();
   });
+  document.addEventListener('keydown', (e) => {
+    if (!modalEl.classList.contains('active')) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); modalStep(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); modalStep(1); }
+    else if (e.key === 'Escape') closeModal();
+  });
+  // Swipe left/right on the card to move between cards on touch devices.
+  let swipeX = null, swipeY = null;
+  modalEl.addEventListener('touchstart', (e) => { swipeX = e.touches[0].clientX; swipeY = e.touches[0].clientY; }, { passive: true });
+  modalEl.addEventListener('touchend', (e) => {
+    if (swipeX === null) return;
+    const dx = e.changedTouches[0].clientX - swipeX, dy = e.changedTouches[0].clientY - swipeY;
+    swipeX = swipeY = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) modalStep(dx < 0 ? 1 : -1);
+  }, { passive: true });
 }
 
 // ==================== CARD SEARCH ====================
@@ -1357,7 +1384,7 @@ function renderSearchResults(cards, status) {
   }
   results.innerHTML = `<div class="search-status">${escapeHtml(status || `${cards.length} results`)}</div>
     <div class="card-grid">
-      ${cards.map(c => `<div class="card-item" onclick="showCard('${escapeStr(c.name)}','search')">
+      ${cards.map(c => `<div class="card-item" data-nav="search" data-card="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','search')">
           <img src="${c.image_small || cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy">
           <div class="card-label">
             <div class="card-name">${escapeHtml(c.name)}</div>
@@ -1456,8 +1483,42 @@ function postPhoto(blob) {
 
 // ==================== CARD DETAIL MODAL ====================
 // context: 'deck' | 'inventory' | 'search' | 'wishlist' | 'hand'
-async function showCard(name, context) {
+let modalNav = { names: [], index: -1 };
+
+// Build the prev/next list from whatever is rendered on screen for this context,
+// so the modal walks the cards in the same order the user sees them.
+function buildModalNav(name, context) {
+  const names = [];
+  document.querySelectorAll(`[data-nav="${context}"]`).forEach(el => {
+    const n = el.dataset.card;
+    if (n && !names.includes(n)) names.push(n);
+  });
+  modalNav = { names, index: names.indexOf(name) };
+  updateModalNav();
+}
+
+function updateModalNav() {
+  const overlay = document.getElementById('cardModal');
+  const { names, index } = modalNav;
+  const hasNav = names.length > 1 && index >= 0;
+  overlay.classList.toggle('has-nav', hasNav);
+  document.getElementById('modalPrev').disabled = !hasNav || index <= 0;
+  document.getElementById('modalNext').disabled = !hasNav || index >= names.length - 1;
+  document.getElementById('modalPos').textContent = hasNav ? `${index + 1} / ${names.length}` : '';
+}
+
+function modalStep(dir) {
+  const { names, index } = modalNav;
+  const next = index + dir;
+  if (index < 0 || next < 0 || next >= names.length) return;
+  modalNav.index = next;
+  showCard(names[next], modalNav.context, true);
+}
+
+async function showCard(name, context, keepNav) {
   openModal();
+  if (!keepNav) { modalNav.context = context; buildModalNav(name, context); } else { updateModalNav(); }
+  document.getElementById('cardModal').scrollTop = 0;
   document.getElementById('modalImg').src = cardImageUrl(name, 'normal');
   document.getElementById('modalName').textContent = name;
   document.getElementById('modalType').textContent = 'Loading...';
@@ -1579,7 +1640,7 @@ function buildShuffledDeck() {
 function renderHand() {
   const grid = document.getElementById('handGrid');
   grid.innerHTML = currentHand.map(c =>
-    `<div class="hand-card" onclick="showCard('${escapeStr(c.name)}','hand')">
+    `<div class="hand-card" data-nav="hand" data-card="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','hand')">
       <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy">
     </div>`
   ).join('');

@@ -290,6 +290,8 @@ select option{background:var(--bg2);color:var(--text)}
 .import-panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--card-radius);padding:14px;margin-bottom:14px}
 .import-panel input,.import-panel textarea{width:100%;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:.86rem;margin-bottom:8px;outline:none;transition:var(--transition)}
 .import-panel input:focus,.import-panel textarea:focus{border-color:var(--purple);box-shadow:var(--ring)}
+.strategy-panel .swap-head{margin-bottom:12px}
+.strategy-panel .strategy-card:last-child{margin-bottom:0}
 .import-panel code{background:var(--surface-3);padding:1px 6px;border-radius:5px;font-size:.74rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
 
 /* LIST ROWS (wishlist, scan, swap) */
@@ -488,7 +490,6 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
   <button class="more-item" data-tab="draw"><span class="tab-ico">🎲</span>Test Draw</button>
   <button class="more-item" data-tab="keywords"><span class="tab-ico">📖</span>Keywords</button>
   <button class="more-item" data-tab="rules"><span class="tab-ico">📜</span>Rules</button>
-  <button class="more-item" data-tab="strategy"><span class="tab-ico">🧠</span>Strategy</button>
   <button class="more-item" data-tab="wishlist" id="wishTab"><span class="tab-ico">⭐</span>Wishlist<span class="inv-badge wish-badge" id="wishCount">0</span></button>
 </div>
 
@@ -504,6 +505,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
         <button class="btn-sm" onclick="setDeckCost()">Cost</button>
         <button class="btn-sm" onclick="exportDeck()">Export</button>
         <button class="btn-sm" onclick="toggleImport()">Import</button>
+        <button class="btn-sm" id="strategyBtn" onclick="toggleStrategy()">Strategy</button>
         <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share deck</button>
         <button class="btn-sm" id="copyLinkBtn" onclick="copyDeckLink()">Copy Deck URL</button>
         <button class="btn-sm" id="shareUrlBtn" onclick="shareDeckUrl()" style="display:none">Share URL…</button>
@@ -511,6 +513,10 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
       </div>
     </div>
     <textarea class="deck-desc" id="deckDesc" rows="2" placeholder="Describe this deck: what it specializes in, how it wins, what to mulligan for…" oninput="deckDescChanged()"></textarea>
+    <div id="strategyPanel" class="import-panel strategy-panel" style="display:none">
+      <div class="swap-head"><span><strong style="color:var(--gold)">Strategy guide</strong> · Wretched Ranks</span><button class="btn-sm" onclick="toggleStrategy()">Close</button></div>
+      <div id="strategyContent"></div>
+    </div>
     <div id="importPanel" class="import-panel" style="display:none">
       <p class="section-subtitle">Paste a decklist, one card per line like <code>1 Sol Ring</code>. Mark your commander with <code>*CMDR*</code> or list it under a <code>// Commander</code> line. Set codes like <code>(C24) 123</code> are ignored.</p>
       <input type="text" id="importName" placeholder="Deck name" autocomplete="off">
@@ -662,10 +668,6 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
   </div>
 
   <!-- STRATEGY TAB -->
-  <div id="tab-strategy" class="tab-content">
-    <h2 class="section-title">Wretched Ranks Strategy Guide</h2>
-    <div id="strategyContent"></div>
-  </div>
 </main>
 
 <!-- COST ENTRY MODAL -->
@@ -1421,6 +1423,14 @@ function exportDeck() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
   showToast('Decklist downloaded (and copied)');
+}
+
+function toggleStrategy() {
+  const panel = document.getElementById('strategyPanel');
+  const show = panel.style.display === 'none';
+  panel.style.display = show ? 'block' : 'none';
+  document.getElementById('strategyBtn').classList.toggle('btn-primary', show);
+  if (show) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function toggleImport() {
@@ -2381,7 +2391,7 @@ function renderWishlistTab() {
 // ==================== NAVIGATION ====================
 function isMobileNav() { return window.matchMedia('(max-width:640px)').matches; }
 
-const MORE_TABS = { draw: 'Test Draw', keywords: 'Keywords', rules: 'Rules', strategy: 'Strategy', wishlist: 'Wishlist' };
+const MORE_TABS = { draw: 'Test Draw', keywords: 'Keywords', rules: 'Rules', wishlist: 'Wishlist' };
 
 function activateTab(name) {
   closeMore();

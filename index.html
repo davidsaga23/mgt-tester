@@ -1568,6 +1568,9 @@ function renderDeckTab() {
 
   const commander = currentDeck.find(c => c.isCommander);
   const cmdEl = document.getElementById('commanderFeature');
+  const searching = !!(document.getElementById('deckSearchInput')?.value || '').trim();
+  cmdEl.style.display = searching ? 'none' : '';
+  document.getElementById('deckStats').style.display = searching ? 'none' : '';
   if (commander) {
     cmdEl.innerHTML = `
       <img src="${cardImageUrl(commander.name, 'small')}" data-img="${escapeHtml(commander.name)}" onerror="imgRetry(this)" alt="${escapeHtml(commander.name)}" loading="lazy" data-nav="deck" data-card="${escapeHtml(commander.name)}" onclick="showCard('${escapeStr(commander.name)}','deck')" style="cursor:pointer">

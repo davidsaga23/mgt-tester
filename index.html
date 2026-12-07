@@ -146,8 +146,8 @@ select option{background:var(--bg2);color:var(--text)}
 .card-item .card-label .card-name{color:var(--text);font-weight:600;letter-spacing:-.01em}
 .card-item .card-label .card-type{color:var(--text-dim);font-size:.64rem;text-transform:capitalize;margin-top:1px}
 .card-item .card-qty{position:absolute;top:6px;right:6px;background:rgba(10,10,16,.75);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;border:1px solid var(--line-2);border-radius:var(--pill);min-width:22px;height:22px;padding:0 7px;display:flex;align-items:center;justify-content:center;font-size:.66rem;font-weight:700}
-.card-item .remove-btn{position:absolute;top:6px;left:6px;background:rgba(255,69,58,.92);color:#fff;border:none;border-radius:50%;width:22px;height:22px;font-size:.8rem;cursor:pointer;display:none;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.5);transition:var(--transition)}
-.card-item .remove-btn:hover{transform:scale(1.1)}
+.card-item .remove-btn{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:rgba(255,69,58,.95);color:#fff;border:none;border-radius:var(--pill);padding:5px 12px;font-size:.7rem;font-weight:700;cursor:pointer;display:none;align-items:center;justify-content:center;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.5);transition:var(--transition)}
+.card-item .remove-btn:hover{background:var(--danger);transform:translateX(-50%) scale(1.05)}
 .card-item:hover .remove-btn{display:flex}
 .card-img-wrap{position:relative}
 .card-item .swap-btn{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:rgba(48,209,88,.95);color:#06230f;border:none;border-radius:var(--pill);padding:5px 12px;font-size:.7rem;font-weight:700;cursor:pointer;display:none;align-items:center;justify-content:center;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.5);transition:var(--transition)}
@@ -2119,11 +2119,14 @@ function renderDeckTab() {
 function cardGridItem(card, showRemove) {
   const qtyBadge = card.qty > 1 ? `<div class="card-qty">${card.qty}</div>` : '';
   const removeBtn = showRemove && !card.isBasic && !card.isCommander
-    ? `<button class="remove-btn" onclick="event.stopPropagation();removeFromDeck('${escapeStr(card.name)}')" title="Move to inventory">&times;</button>`
+    ? `<button class="remove-btn" onclick="event.stopPropagation();removeFromDeck('${escapeStr(card.name)}')" title="Move to inventory">↓ Inventory</button>`
     : '';
   return `<div class="card-item" data-nav="deck" data-card="${escapeHtml(card.name)}" onclick="showCard('${escapeStr(card.name)}','deck')">
-    ${qtyBadge}${removeBtn}
-    <img src="${cardImageUrl(card.name, 'small')}" data-img="${escapeHtml(card.name)}" onerror="imgRetry(this)" alt="${escapeHtml(card.name)}" loading="lazy">
+    ${qtyBadge}
+    <div class="card-img-wrap">
+      <img src="${cardImageUrl(card.name, 'small')}" data-img="${escapeHtml(card.name)}" onerror="imgRetry(this)" alt="${escapeHtml(card.name)}" loading="lazy">
+      ${removeBtn}
+    </div>
     <div class="card-label">
       <div class="card-name">${escapeHtml(card.name)}</div>
       <div class="card-type">${escapeHtml(card.type)}</div>

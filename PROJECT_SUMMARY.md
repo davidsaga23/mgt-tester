@@ -44,7 +44,7 @@ A single-file web app (HTML/CSS/JS) for learning Magic: The Gathering Commander/
 See README.md "One-time server setup":
 - [x] MySQL database + user created in cPanel (`davideei_mgt`)
 - [x] `api/config.php` is generated on deploy from repo secrets `DB_NAME`/`DB_USER`/`DB_PASS` (set 2026-12-06); health shows `"db": true`, cache hits verified
-- [ ] (Optional) `gh secret set ANTHROPIC_API_KEY` and `gh secret set APP_PASSCODE`, then redeploy, to enable photo lookup
+- [x] `ANTHROPIC_API_KEY` and `APP_PASSCODE` secrets set 2026-12-06; health shows `"identify": true, "passcode": true`
 
 ## Verified 2026-12-06
 Deployed API tested against the server by IP (`curl --resolve mtg.davidsaga.com:80:208.91.198.80 ...`): health, exact/fuzzy/search/batch lookups, 404 handling, htaccess blocks on config/bootstrap all work.
@@ -52,7 +52,7 @@ Deployed API tested against the server by IP (`curl --resolve mtg.davidsaga.com:
 ## Pending Issues
 - [ ] DNS for `mtg.davidsaga.com` still does not resolve as of 2026-12-06 evening (server answers by IP 208.91.198.80 with the Host header) — being handled in a separate session
 - [ ] SSL certificate — cPanel AutoSSL once DNS resolves
-- [ ] Photo lookup not yet exercised end-to-end with a real Anthropic key (endpoint deployed and returns the configured 503 until a key is set)
+- [ ] Photo lookup: server side configured and the passcode gate verified (401 without it); still needs one real card photo through the app UI to confirm end-to-end
 - [ ] Repo name typo — `mgt-tester` instead of `mtg-tester` (cosmetic, user accepted)
 
 ## Key Files

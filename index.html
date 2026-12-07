@@ -216,6 +216,20 @@ main{padding:12px;max-width:960px;margin:0 auto}
 .filter-summary button:hover{background:var(--purple);color:#fff}
 @media(max-width:600px){.filter-grid{grid-template-columns:repeat(2,1fr)}}
 
+/* SWAP PICKER */
+.swap-panel{padding:12px 16px;border-top:1px solid var(--bg4)}
+.swap-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:0.8rem;color:var(--text-muted)}
+.swap-head strong{color:var(--gold)}
+.swap-panel .search-bar{margin-bottom:8px}
+.swap-list{max-height:280px;overflow-y:auto}
+.swap-row{display:flex;gap:10px;align-items:center;padding:6px;border-radius:6px;cursor:pointer;transition:var(--transition)}
+.swap-row:hover{background:var(--bg3)}
+.swap-row img{width:36px;aspect-ratio:488/680;object-fit:cover;border-radius:3px;background:var(--bg4);flex-shrink:0}
+.swap-row .swap-info{flex:1;min-width:0}
+.swap-row .swap-name{font-size:0.8rem;font-weight:600;color:var(--text)}
+.swap-row .swap-type{font-size:0.68rem;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.swap-empty{font-size:0.8rem;color:var(--text-dim);padding:12px;text-align:center}
+
 /* MODAL TWEAKS */
 .modal-nav{position:fixed;top:50%;transform:translateY(-50%);z-index:210;width:44px;height:64px;border:1px solid var(--bg4);border-radius:10px;background:rgba(20,20,30,0.75);color:var(--text);font-size:2rem;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;transition:var(--transition);-webkit-tap-highlight-color:transparent}
 .modal-nav:hover{background:var(--purple);border-color:var(--purple)}
@@ -389,6 +403,14 @@ main{padding:12px;max-width:960px;margin:0 auto}
       <div class="modal-meta" id="modalMeta"></div>
     </div>
     <div class="modal-actions" id="modalActions"></div>
+    <div class="swap-panel" id="swapPanel" style="display:none">
+      <div class="swap-head"><span>Swap <strong id="swapOutName"></strong> for a card from your inventory</span><button class="btn-sm" onclick="closeSwapPicker()">Back</button></div>
+      <div class="search-bar">
+        <input type="text" id="swapSearch" placeholder="Search your inventory..." autocomplete="off" oninput="renderSwapList()">
+        <button class="clear-btn" onclick="document.getElementById('swapSearch').value='';renderSwapList()">&times;</button>
+      </div>
+      <div class="swap-list" id="swapList"></div>
+    </div>
   </div>
 </div>
 
@@ -1655,6 +1677,7 @@ function modalStep(dir) {
 
 async function showCard(name, context, keepNav) {
   openModal();
+  closeSwapPicker();
   if (!keepNav) { modalNav.context = context; buildModalNav(name, context); } else { updateModalNav(); }
   document.getElementById('cardModal').scrollTop = 0;
   document.getElementById('modalImg').src = cardImageUrl(name, 'normal');
@@ -1674,6 +1697,7 @@ async function showCard(name, context, keepNav) {
     if (inDeck.isCommander) {
       actions += `<span style="color:var(--gold);font-size:0.8rem;padding:8px;flex:1 1 100%;text-align:center">★ Commander of ${deckName}</span>`;
     } else {
+      if (!inDeck.isBasic && currentInventory.length) actions += `<button class="btn-add" onclick="openSwapPicker('${n}')">Swap for…</button>`;
       if (!inDeck.isBasic) actions += `<button class="btn-remove" onclick="removeFromDeck('${n}');closeModal()">Move to Inventory</button>`;
       if (inDeck.type === 'creature' || inDeck.type === 'planeswalker' || inDeck.type === 'unknown') {
         actions += `<button class="btn-secondary" onclick="setCommander('${n}');closeModal()">Set as Commander</button>`;
@@ -1723,12 +1747,81 @@ function showCardDetail(name) { return showCard(name, 'deck'); }
 function showScryfallCard(name) { return showCard(name, 'search'); }
 function showInvCardDetail(name) { return showCard(name, 'inventory'); }
 
+// ==================== SWAP PICKER ====================
+let swapOut = null;
+
+function openSwapPicker(name) {
+  swapOut = name;
+  document.getElementById('swapOutName').textContent = name;
+  document.getElementById('swapSearch').value = '';
+  document.getElementById('modalActions').style.display = 'none';
+  document.getElementById('swapPanel').style.display = 'block';
+  renderSwapList();
+  const input = document.getElementById('swapSearch');
+  if (window.matchMedia('(hover:hover)').matches) input.focus();
+  input.scrollIntoView({ block: 'nearest' });
+}
+
+function closeSwapPicker() {
+  swapOut = null;
+  const panel = document.getElementById('swapPanel');
+  if (!panel) return;
+  panel.style.display = 'none';
+  document.getElementById('modalActions').style.display = '';
+}
+
+function renderSwapList() {
+  const list = document.getElementById('swapList');
+  const q = document.getElementById('swapSearch').value.trim().toLowerCase();
+  let cards = currentInventory.filter(c => c.name !== swapOut && !currentDeck.find(d => d.name === c.name));
+  if (q) cards = cards.filter(c => c.name.toLowerCase().includes(q) || (c.subtype || c.type || '').toLowerCase().includes(q));
+  cards = cards.slice().sort((a, b) => a.name.localeCompare(b.name));
+  if (!cards.length) {
+    list.innerHTML = `<div class="swap-empty">${q ? 'No inventory cards match.' : 'No inventory cards available (cards already in this deck are hidden).'}</div>`;
+    return;
+  }
+  list.innerHTML = cards.map(c => `<div class="swap-row" onclick="swapCards(swapOut, '${escapeStr(c.name)}')">
+      <img src="${cardImageUrl(c.name, 'small')}" alt="" loading="lazy">
+      <div class="swap-info">
+        <div class="swap-name">${escapeHtml(c.name)}${c.qty > 1 ? ` ×${c.qty}` : ''}</div>
+        <div class="swap-type">${escapeHtml(c.subtype || c.type || '')}</div>
+      </div>
+      <button class="btn-sm btn-primary" onclick="event.stopPropagation();swapCards(swapOut, '${escapeStr(c.name)}')">Swap</button>
+    </div>`).join('');
+}
+
+// Deck card `outName` goes to inventory; inventory card `inName` takes its place in the deck.
+function swapCards(outName, inName) {
+  const outIdx = currentDeck.findIndex(c => c.name === outName);
+  const inCard = currentInventory.find(c => c.name === inName);
+  if (outIdx === -1 || !inCard) return;
+  const out = currentDeck[outIdx];
+  if (out.isCommander) { showToast("Can't swap out your commander"); return; }
+  if (currentDeck.find(c => c.name === inName)) { showToast(`${inName} is already in this deck`); return; }
+
+  currentDeck.splice(outIdx, 1);
+  const existing = currentInventory.find(c => c.name === outName);
+  if (existing) existing.qty += out.qty; else currentInventory.push({ ...out, isCommander: undefined });
+
+  currentInventory.splice(currentInventory.indexOf(inCard), 1);
+  const entry = { ...inCard };
+  delete entry.isCommander;
+  backfillType(entry, cachedCard(inName));
+  currentDeck.splice(outIdx, 0, entry);
+
+  saveDeck();
+  renderAll();
+  closeModal();
+  showToast(`Swapped ${outName} for ${inName}`);
+}
+
 function openModal() {
   document.getElementById('cardModal').classList.add('active');
   document.body.style.overflow = 'hidden';
 }
 
 function closeModal() {
+  closeSwapPicker();
   document.getElementById('cardModal').classList.remove('active');
   document.body.style.overflow = '';
 }

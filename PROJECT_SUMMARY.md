@@ -42,12 +42,9 @@ A single-file web app (HTML/CSS/JS) for learning Magic: The Gathering Commander/
 
 ## Server Setup Still Needed (user, in cPanel)
 See README.md "One-time server setup":
-- [ ] Create MySQL database + user in cPanel
-- [ ] Create `/mtg/api/config.php` from `config.example.php` with DB creds
-- [ ] (Optional) Add Anthropic API key + `app_passcode` to enable photo lookup
-- [ ] Check `https://mtg.davidsaga.com/api/health.php` shows `"db": true`
-
-Until then the live app runs in "server on, no database" mode: everything works except photo lookup, nothing is cached.
+- [x] MySQL database + user created in cPanel (`davideei_mgt`)
+- [x] `api/config.php` is generated on deploy from repo secrets `DB_NAME`/`DB_USER`/`DB_PASS` (set 2026-12-06); health shows `"db": true`, cache hits verified
+- [ ] (Optional) `gh secret set ANTHROPIC_API_KEY` and `gh secret set APP_PASSCODE`, then redeploy, to enable photo lookup
 
 ## Verified 2026-12-06
 Deployed API tested against the server by IP (`curl --resolve mtg.davidsaga.com:80:208.91.198.80 ...`): health, exact/fuzzy/search/batch lookups, 404 handling, htaccess blocks on config/bootstrap all work.
@@ -55,7 +52,6 @@ Deployed API tested against the server by IP (`curl --resolve mtg.davidsaga.com:
 ## Pending Issues
 - [ ] DNS for `mtg.davidsaga.com` still does not resolve as of 2026-12-06 evening (server answers by IP 208.91.198.80 with the Host header) — being handled in a separate session
 - [ ] SSL certificate — cPanel AutoSSL once DNS resolves
-- [ ] MySQL database + `api/config.php` on the server (see "Server Setup Still Needed")
 - [ ] Photo lookup not yet exercised end-to-end with a real Anthropic key (endpoint deployed and returns the configured 503 until a key is set)
 - [ ] Repo name typo — `mgt-tester` instead of `mtg-tester` (cosmetic, user accepted)
 

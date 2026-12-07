@@ -457,6 +457,8 @@ select option{background:var(--bg2);color:var(--text)}
   .section-title{font-size:1.35rem}
 }
 
+.compare-export{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0 4px}
+
 /* MANA SYMBOLS */
 img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;margin:0 .06em;border-radius:50%;box-shadow:-1px 1px 0 rgba(0,0,0,.55)}
 .modal-meta .mana-cost img.mana{width:1.25em;height:1.25em;vertical-align:-0.3em}
@@ -515,8 +517,9 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
         <button class="btn-sm" onclick="setDeckCost()">Cost</button>
         <button class="btn-sm" onclick="exportDeck()">Export</button>
         <button class="btn-sm" onclick="toggleImport()">Import</button>
-        <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share</button>
-        <button class="btn-sm" id="copyLinkBtn" onclick="copyDeckLink()">Copy link</button>
+        <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share deck</button>
+        <button class="btn-sm" id="copyLinkBtn" onclick="copyDeckLink()">Copy Deck URL</button>
+        <button class="btn-sm" id="shareUrlBtn" onclick="shareDeckUrl()" style="display:none">Share URL…</button>
         <button class="btn-sm btn-sm-danger" onclick="deleteDeck()">Delete</button>
       </div>
     </div>
@@ -1295,7 +1298,9 @@ function renderDeckSelect() {
   document.getElementById('deckNameHeader').textContent = activeDeck().name;
   document.title = `${activeDeck().name} · MTG Commander KB`;
   const shareBtn = document.getElementById('shareBtn');
-  if (shareBtn) shareBtn.textContent = activeDeck().shareId ? `Shared · ${activeDeck().shareId}` : 'Share';
+  if (shareBtn) shareBtn.textContent = activeDeck().shareId ? `Shared · ${activeDeck().shareId}` : 'Share deck';
+  const shareUrlBtn = document.getElementById('shareUrlBtn');
+  if (shareUrlBtn) shareUrlBtn.style.display = navigator.share ? '' : 'none';
   const desc = document.getElementById('deckDesc');
   if (desc && document.activeElement !== desc) {
     desc.value = activeDeck().description || '';
@@ -1814,7 +1819,116 @@ function renderComparison(j) {
     ${diffs ? `<div class="type-group"><div class="type-group-header"><h3>Main differences</h3></div>${diffs}</div>` : ''}
     ${c.verdict ? `<div class="type-group"><div class="type-group-header"><h3>Verdict</h3></div><div class="cmp-summary">${escapeHtml(c.verdict)}</div></div>` : ''}
     ${suggestions ? `<div class="type-group"><div class="type-group-header"><h3>What to change</h3></div>${suggestions}</div>` : ''}
+    <div class="compare-export">
+      <button class="btn-sm btn-primary" onclick="downloadComparisonPdf()">Download PDF</button>
+      ${navigator.share ? '<button class="btn-sm" onclick="shareComparisonPdf()">Share PDF…</button>' : ''}
+    </div>
     <div class="cmp-meta">${escapeHtml(j.model || '')}${usage ? ' · ' + usage : ''}</div>`;
+}
+
+// ---- PDF export of the comparison (jsPDF loaded on first use)
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing && existing.dataset.loaded) return resolve();
+    const el = existing || document.createElement('script');
+    el.addEventListener('load', () => { el.dataset.loaded = '1'; resolve(); });
+    el.addEventListener('error', () => reject(new Error('Could not load the PDF library')));
+    if (!existing) { el.src = src; document.head.appendChild(el); }
+  });
+}
+
+async function getJsPdf() {
+  if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  return window.jspdf.jsPDF;
+}
+
+async function buildComparisonPdf() {
+  if (!lastComparison || !lastComparison.data) throw new Error('Run a comparison first');
+  const JsPDF = await getJsPdf();
+  const j = lastComparison.data;
+  const c = j.comparison || {};
+  const nameA = (j.decks && j.decks[0]) || 'Deck A';
+  const nameB = (j.decks && j.decks[1]) || 'Deck B';
+  const doc = new JsPDF({ unit: 'pt', format: 'a4' });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+  const M = 48, maxW = W - M * 2;
+  let y = M;
+  const PURPLE = [92, 63, 217], GOLD = [160, 120, 40], GREY = [110, 110, 125], INK = [25, 25, 35];
+  const ensure = (h) => { if (y + h > H - M) { doc.addPage(); y = M; } };
+  const text = (str, size, opts = {}) => {
+    if (!str) return;
+    doc.setFont('helvetica', opts.bold ? 'bold' : 'normal');
+    doc.setFontSize(size);
+    doc.setTextColor(...(opts.color || INK));
+    const lines = doc.splitTextToSize(String(str), maxW - (opts.indent || 0));
+    const lh = size * 1.35;
+    lines.forEach(line => { ensure(lh); doc.text(line, M + (opts.indent || 0), y); y += lh; });
+    y += opts.after !== undefined ? opts.after : size * 0.35;
+  };
+  const heading = (str) => { y += 6; ensure(30); text(str, 13, { bold: true, color: PURPLE, after: 4 }); };
+  const bullets = (arr, indent = 12) => (arr || []).forEach(b => text('•  ' + b, 10.5, { indent, after: 1 }));
+
+  text('Deck comparison', 22, { bold: true, after: 2 });
+  text(`${nameA}  vs  ${nameB}`, 13, { color: GOLD, after: 2 });
+  text(new Date().toLocaleString(), 9, { color: GREY, after: 10 });
+  text(c.summary, 11, { after: 8 });
+
+  [[c.deck_a, nameA], [c.deck_b, nameB]].forEach(([d, name]) => {
+    if (!d) return;
+    heading(name);
+    text(d.identity, 10.5, { color: GREY, after: 6 });
+    if (d.strengths && d.strengths.length) { text('Strengths', 10.5, { bold: true, after: 2 }); bullets(d.strengths); y += 4; }
+    if (d.weaknesses && d.weaknesses.length) { text('Weaknesses', 10.5, { bold: true, after: 2 }); bullets(d.weaknesses); y += 4; }
+    if (d.standout_cards && d.standout_cards.length) { text('Standout cards', 10.5, { bold: true, after: 2 }); text(d.standout_cards.join(', '), 10.5, { indent: 12 }); }
+  });
+
+  if (c.key_differences && c.key_differences.length) {
+    heading('Main differences');
+    c.key_differences.forEach(d => {
+      const edge = d.edge === 'a' ? `edge: ${nameA}` : d.edge === 'b' ? `edge: ${nameB}` : 'even';
+      text(`${d.aspect}  (${edge})`, 11, { bold: true, after: 2 });
+      text(`${nameA}: ${d.deck_a}`, 10.5, { indent: 12, after: 1 });
+      text(`${nameB}: ${d.deck_b}`, 10.5, { indent: 12, after: 6 });
+    });
+  }
+  if (c.verdict) { heading('Verdict'); text(c.verdict, 11, { after: 6 }); }
+  if (c.suggestions && c.suggestions.length) {
+    heading('What to change');
+    c.suggestions.forEach(sg => {
+      text(`${sg.deck === 'b' ? nameB : nameA}: ${sg.change}`, 10.5, { bold: true, after: 1 });
+      text(sg.why, 10, { color: GREY, indent: 12, after: 6 });
+    });
+  }
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...GREY);
+  doc.text(`Generated by MTG Commander KB · ${j.model || ''}`, M, H - M / 2);
+
+  const safe = s => String(s).replace(/[^\w\- ]+/g, '').trim().slice(0, 40) || 'deck';
+  return { blob: doc.output('blob'), filename: `${safe(nameA)} vs ${safe(nameB)}.pdf` };
+}
+
+async function downloadComparisonPdf() {
+  try {
+    const { blob, filename } = await buildComparisonPdf();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    showToast('PDF downloaded');
+  } catch (e) { showToast('PDF failed: ' + e.message); }
+}
+
+async function shareComparisonPdf() {
+  try {
+    const { blob, filename } = await buildComparisonPdf();
+    const file = new File([blob], filename, { type: 'application/pdf' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: filename.replace(/\.pdf$/, '') });
+    } else {
+      downloadComparisonPdf();
+    }
+  } catch (e) { if (e.name !== 'AbortError') showToast('Share failed: ' + e.message); }
 }
 
 // ==================== CARD FILTERS ====================
@@ -3172,7 +3286,28 @@ async function copyDeckLink() {
       renderDeckSelect();
     } catch (e) { showToast('Could not share: ' + e.message); return; }
   }
-  copyText(shareUrl(d.shareId), `Link copied · deck ID ${d.shareId}`);
+  copyText(shareUrl(d.shareId), `Deck URL copied · ID ${d.shareId}`);
+}
+
+// Native share sheet (phones) with the deck's URL; shares the deck first if needed.
+async function shareDeckUrl() {
+  const d = activeDeck();
+  if (!d.shareId) {
+    if (!auth) { openProfile(); showToast('Sign in to share a deck'); return; }
+    if (!d.cards.length) { showToast('Add some cards first'); return; }
+    try {
+      await pushState();
+      const j = await apiCall('decks.php?action=share', { json: { deck_id: d.id, deck: d } });
+      d.shareId = j.share_id; persist(); renderDeckSelect();
+    } catch (e) { showToast('Could not share: ' + e.message); return; }
+  }
+  const url = shareUrl(d.shareId);
+  if (navigator.share) {
+    try { await navigator.share({ title: d.name, text: `My Commander deck "${d.name}" (ID ${d.shareId})`, url }); }
+    catch (e) { if (e.name !== 'AbortError') copyText(url, 'Deck URL copied'); }
+  } else {
+    copyText(url, 'Deck URL copied');
+  }
 }
 
 async function shareDeck() {
@@ -3199,8 +3334,9 @@ function showShareSheet(d) {
     <p class="section-subtitle">Anyone with this ID can load the deck on their Compare tab or import a copy. It always shows your latest saved version.</p>
     <div class="share-big"><span class="share-id">${escapeHtml(d.shareId)}</span><p>${escapeHtml(shareUrl(d.shareId))}</p></div>
     <div class="modal-actions" style="padding:0;border:none">
-      <button class="btn-add" onclick="copyText('${escapeStr(d.shareId)}','Deck ID copied')">Copy ID</button>
-      <button class="btn-secondary" onclick="copyText('${escapeStr(shareUrl(d.shareId))}','Link copied')">Copy link</button>
+      <button class="btn-add" onclick="copyText('${escapeStr(shareUrl(d.shareId))}','Deck URL copied')">Copy Deck URL</button>
+      ${navigator.share ? `<button class="btn-add" onclick="closeProfile();shareDeckUrl()">Share…</button>` : ''}
+      <button class="btn-secondary" onclick="copyText('${escapeStr(d.shareId)}','Deck ID copied')">Copy ID</button>
       <button class="btn-remove" onclick="unshareDeck('${escapeStr(d.id)}');closeProfile()">Stop sharing</button>
       <button class="btn-secondary" onclick="closeProfile()">Close</button>
     </div>

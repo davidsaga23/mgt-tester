@@ -17,6 +17,11 @@ if ($pdo) {
             'lookups_24h' => (int) $pdo->query('SELECT COUNT(*) FROM lookups WHERE created_at > NOW() - INTERVAL 1 DAY')->fetchColumn(),
             'photo_lookups_24h' => (int) $pdo->query("SELECT COUNT(*) FROM lookups WHERE kind = 'photo' AND created_at > NOW() - INTERVAL 1 DAY")->fetchColumn(),
             'comparisons_24h' => (int) $pdo->query("SELECT COUNT(*) FROM lookups WHERE kind = 'compare' AND created_at > NOW() - INTERVAL 1 DAY")->fetchColumn(),
+            'users' => (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn(),
+            'last_user_created_at' => $pdo->query('SELECT MAX(created_at) FROM users')->fetchColumn(),
+            'user_states' => (int) $pdo->query('SELECT COUNT(*) FROM user_state')->fetchColumn(),
+            'last_state_saved_at' => $pdo->query('SELECT MAX(updated_at) FROM user_state')->fetchColumn(),
+            'shared_decks' => (int) $pdo->query('SELECT COUNT(*) FROM shared_decks')->fetchColumn(),
         ];
     } catch (PDOException $e) {
         $stats = ['error' => $e->getMessage()];

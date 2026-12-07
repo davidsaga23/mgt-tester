@@ -7,8 +7,13 @@
 #   FTP_USERNAME   an FTP account scoped to the /mtg document root
 #   FTP_PASSWORD   its password
 #
-# api/config.php (database + API keys) is created by hand on the server and is
-# never uploaded or deleted by this workflow. See README.md.
+# Optional secrets, used to generate api/config.php on every deploy (see README.md):
+#   DB_NAME, DB_USER, DB_PASS   cPanel MySQL database (DB_HOST defaults to localhost)
+#   ANTHROPIC_API_KEY           enables "Identify from photo"
+#   APP_PASSCODE                protects photo lookup
+# Optional repository *variables*: ANTHROPIC_MODEL, IDENTIFY_LIMIT_PER_HOUR,
+# CARD_TTL_HOURS, SEARCH_TTL_HOURS.
+# If DB_NAME is not set, no config.php is written and the API runs as a plain proxy.
 
 name: Deploy
 
@@ -42,6 +47,20 @@ jobs:
             exit 1
           fi
 
+      - name: Write api/config.php from secrets
+        env:
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASS: ${{ secrets.DB_PASS }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          APP_PASSCODE: ${{ secrets.APP_PASSCODE }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          IDENTIFY_LIMIT_PER_HOUR: ${{ vars.IDENTIFY_LIMIT_PER_HOUR }}
+          CARD_TTL_HOURS: ${{ vars.CARD_TTL_HOURS }}
+          SEARCH_TTL_HOURS: ${{ vars.SEARCH_TTL_HOURS }}
+        run: python3 .github/scripts/write-config.py
+
       - name: Upload changed files
         uses: SamKirkland/FTP-Deploy-Action@110f9186c050f71550953127052e77650219c287 # v4.4.0
         with:
@@ -56,4 +75,3 @@ jobs:
             .github/**
             .claude/**
             **/*.md
-            api/config.php

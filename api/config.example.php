@@ -2,9 +2,10 @@
 /**
  * Server configuration for the MTG Commander KB API.
  *
- * Copy this file to  api/config.php  ON THE SERVER (cPanel File Manager or FTP)
- * and fill in the values. config.php is git-ignored and excluded from the
- * GitHub Actions deploy, so it is never overwritten by a push.
+ * Normally you do NOT create config.php by hand: the deploy workflow generates it on
+ * the server from GitHub repository secrets (see README.md, "One-time server setup").
+ * This file documents the shape. If you prefer to manage it manually, copy it to
+ * api/config.php on the server and leave the DB_NAME secret unset.
  *
  * Without config.php the API still runs, but as a plain Scryfall proxy:
  * no caching and no photo lookup.

@@ -30,7 +30,7 @@ api/
   cards.php             GET ?name= / ?q=,  POST {names:[…]} – card lookups with caching
   identify.php          POST image – photo → card names (Anthropic API) → Scryfall
   bootstrap.php         shared config, MySQL cache, Scryfall client
-  config.example.php    copy to config.php on the server and fill in
+  config.example.php    reference for config.php (generated from secrets on deploy)
   .htaccess             blocks direct access to config/bootstrap
 .github/workflows/deploy.yml   FTPS deploy to cPanel on every push to main
 ```
@@ -47,23 +47,42 @@ The frontend works in three modes and picks one automatically on load:
 
 Pushing to `main` runs `.github/workflows/deploy.yml`, which uploads changed files over
 FTPS to the `/mtg` document root. Repo secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`
-must be set (they are). `api/config.php`, `.md` files and `.github/` are never uploaded.
+must be set (they are). `.md` files and `.github/` are never uploaded; `api/config.php` is
+generated from secrets during the run (see below).
 
-## One-time server setup (cPanel)
+## One-time server setup
 
-1. **Database** – cPanel → *MySQL Databases*: create a database (e.g. `mtg`) and a user,
-   add the user to the database with *All privileges*. Note the full prefixed names
-   (`cpaneluser_mtg`).
-2. **Config** – cPanel → *File Manager* → `/mtg/api/`: copy `config.example.php` to
-   `config.php` and fill in the DB credentials. Tables are created automatically on first use.
-3. **Photo lookup** (optional) – put an Anthropic API key in `config.php` under
-   `anthropic.api_key`. Set `app_passcode` to something private so only you can use it;
-   the app asks for the passcode once and remembers it on that device. `identify_limit_per_hour`
-   caps usage per IP.
-4. **Check** – open `https://mtg.davidsaga.com/api/health.php`. You want
-   `"db": true` and, for photos, `"identify": true`. `db_error` tells you what's wrong otherwise.
-5. **PHP version** – the API needs PHP 7.4+ with `curl` and `pdo_mysql` (standard on cPanel);
-   `gd` is optional. Pick it in cPanel → *Select PHP Version* if needed.
+1. **Database** – cPanel → *MySQL Databases*: create a database and a user, add the user to the
+   database with *All privileges*. Note the full prefixed names (e.g. `cpaneluser_mtg`).
+2. **Secrets** – the deploy workflow writes `api/config.php` on the server from repository
+   secrets, so you never edit files in cPanel. From a terminal with the GitHub CLI logged in:
+
+   ```bash
+   gh secret set DB_NAME --repo davidsaga23/mgt-tester --body "cpaneluser_mtg"
+   gh secret set DB_USER --repo davidsaga23/mgt-tester --body "cpaneluser_mtg"
+   gh secret set DB_PASS --repo davidsaga23/mgt-tester        # prompts for the password
+   ```
+
+   Optional, for photo lookup:
+
+   ```bash
+   gh secret set ANTHROPIC_API_KEY --repo davidsaga23/mgt-tester   # prompts; key from platform.claude.com
+   gh secret set APP_PASSCODE --repo davidsaga23/mgt-tester        # prompts; the app asks for it once per device
+   ```
+
+   Optional repository *variables* (`gh variable set NAME --body VALUE`): `ANTHROPIC_MODEL`
+   (default `claude-opus-5`), `IDENTIFY_LIMIT_PER_HOUR` (20), `CARD_TTL_HOURS` and
+   `SEARCH_TTL_HOURS` (24). `DB_HOST` secret defaults to `localhost`.
+3. **Deploy** – push to `main` or run `gh workflow run deploy.yml`. The "Write api/config.php"
+   step logs which values were set (never the values themselves). Tables are created on first use.
+4. **Check** – open `https://mtg.davidsaga.com/api/health.php`. You want `"db": true` and,
+   for photos, `"identify": true`. `db_error` says what's wrong otherwise.
+5. **PHP** – needs 7.4+ with `curl` and `pdo_mysql` (the server runs 8.3 with both plus `gd`).
+
+If you'd rather manage the file by hand, copy `api/config.example.php` to `api/config.php` on
+the server instead and leave the `DB_NAME` secret unset; the workflow then never writes or
+removes it. (If `DB_NAME` was set once and is later removed, the next deploy deletes the
+generated file from the server.)
 
 ## Local development
 

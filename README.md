@@ -13,6 +13,10 @@ Live: https://mtg.davidsaga.com
   card for one from the inventory in one step, set any legendary creature as commander.
   100-card check and type breakdown.
 - **Inventory** – cards you own that aren't in the active deck. Swap cards in and out.
+- **What you spent** – record one price for a precon bought as a sealed box (the *Cost*
+  button on My Deck) and a price per card for singles. Scanned photos ask for the cost as
+  they go into your inventory, prefilled with the Scryfall market price. The inventory
+  header totals what you have invested across decks and singles.
 - **Wishlist** – cards you want to buy, with Scryfall prices and a running total.
   "Got it" moves a card into your inventory or straight into the deck.
 - **Compare** – pick two of your decks and Claude reads both lists, then reports how they

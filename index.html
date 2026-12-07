@@ -314,6 +314,26 @@ select option{background:var(--bg2);color:var(--text)}
 .api-chip{font-size:.7rem;font-weight:500;color:var(--text-dim)}
 .api-chip.on{color:var(--success)}
 
+/* COST TRACKING */
+.cost-rows{max-height:46vh;overflow-y:auto;margin:10px 0}
+.cost-row{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.cost-row:last-child{border-bottom:none}
+.cost-row img{width:36px;aspect-ratio:488/680;object-fit:cover;border-radius:4px;background:var(--surface-2);flex-shrink:0}
+.cost-row .cost-name{flex:1;min-width:0;font-size:.82rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cost-row .cost-market{font-size:.68rem;color:var(--text-dim)}
+.cost-row .cost-input{position:relative;flex:0 0 94px}
+.cost-row .cost-input span{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:.8rem;color:var(--text-dim)}
+.cost-row input{width:100%;padding:7px 8px 7px 18px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:.85rem;outline:none;font-variant-numeric:tabular-nums}
+.cost-row input:focus{border-color:var(--purple)}
+.cost-total{display:flex;justify-content:space-between;align-items:center;font-size:.8rem;color:var(--text-muted);padding-top:8px;border-top:1px solid var(--line)}
+.cost-total strong{color:var(--gold);font-size:1.05rem;font-variant-numeric:tabular-nums}
+.invest-summary{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:var(--card-radius);padding:10px 14px;margin-bottom:12px;font-size:.8rem;color:var(--text-muted)}
+.invest-summary:empty{display:none}
+.invest-summary .invest-total{color:var(--gold);font-weight:700;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.stat-box.stat-action{cursor:pointer}
+.stat-box.stat-action:hover{background:var(--surface-2)}
+.stat-box .stat-num.money{font-size:1.25rem}
+
 /* COMPARE DECKS */
 .compare-pickers{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:end;margin-bottom:12px}
 .compare-picker{min-width:0}
@@ -478,6 +498,7 @@ select option{background:var(--bg2);color:var(--text)}
         <button class="btn-sm btn-primary" onclick="newDeck()">+ New</button>
         <button class="btn-sm" onclick="renameDeck()">Rename</button>
         <button class="btn-sm" onclick="duplicateDeck()">Duplicate</button>
+        <button class="btn-sm" onclick="setDeckCost()">Cost</button>
         <button class="btn-sm" onclick="exportDeck()">Export</button>
         <button class="btn-sm" onclick="toggleImport()">Import</button>
         <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share</button>
@@ -512,6 +533,7 @@ select option{background:var(--bg2);color:var(--text)}
       <input type="text" id="invSearchInput" placeholder="Filter inventory..." autocomplete="off">
       <button class="clear-btn" onclick="clearInvSearch()">&times;</button>
     </div>
+    <div class="invest-summary" id="investSummary"></div>
     <div class="filter-panel" id="inventoryFilters"></div>
     <div id="invContent"></div>
   </div>
@@ -640,6 +662,23 @@ select option{background:var(--bg2);color:var(--text)}
     <div id="strategyContent"></div>
   </div>
 </main>
+
+<!-- COST ENTRY MODAL -->
+<div class="modal-overlay" id="costModal">
+  <div class="modal-content">
+    <div class="modal-details">
+      <h2 id="costTitle">What did you pay?</h2>
+      <div class="modal-type" id="costHint">Leave a row empty to add that card without a cost.</div>
+      <div class="cost-rows" id="costRows"></div>
+      <div class="cost-total" id="costTotal"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="fillMarketCosts()">Use market prices</button>
+      <button class="btn-add" id="costConfirm" onclick="confirmCosts()">Add</button>
+      <button class="btn-secondary" onclick="closeCostModal()">Cancel</button>
+    </div>
+  </div>
+</div>
 
 <!-- CARD DETAIL MODAL -->
 <div class="modal-overlay" id="cardModal">
@@ -1273,6 +1312,7 @@ function newDeck() {
   if (name === null) return;
   const fromPrecon = confirm('Start from the Wretched Ranks precon?\n\nOK = copy the precon list\nCancel = start with an empty deck');
   const deck = makeDeck(name.trim() || `Deck ${state.decks.length + 1}`, fromPrecon ? clone(PRECON_DECK) : []);
+  if (fromPrecon) deck.precon = true;
   state.decks.push(deck);
   switchDeck(deck.id);
   showToast(`Created "${deck.name}"`);
@@ -1290,7 +1330,8 @@ function renameDeck() {
 
 function duplicateDeck() {
   const d = activeDeck();
-  const copy = makeDeck(`${d.name} (copy)`, clone(d.cards));
+  // A copy is for planning, not a second physical deck, so it starts with no costs.
+  const copy = makeDeck(`${d.name} (copy)`, clone(d.cards).map(c => { delete c.paid; return c; }));
   copy.description = d.description || '';
   state.decks.push(copy);
   switchDeck(copy.id);
@@ -1435,6 +1476,157 @@ async function runImport() {
   } finally {
     btn.disabled = false; btn.textContent = 'Import as new deck';
   }
+}
+
+// ==================== WHAT YOU PAID ====================
+// Two kinds of cost are tracked:
+//   deck.paid  – one price for a whole deck, for precons bought as a sealed box
+//   card.paid  – price per copy for cards acquired one at a time (scans, singles)
+// Everything else (Scryfall prices) is market value, not what you spent.
+
+function money(n) { return '$' + (Math.round(n * 100) / 100).toFixed(2); }
+
+function parseMoney(input) {
+  const v = parseFloat(String(input == null ? '' : input).replace(/[^0-9.]/g, ''));
+  return isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : null;
+}
+
+function marketPrice(name) {
+  const rec = cachedCard(name);
+  const p = rec && rec.price_usd ? parseFloat(rec.price_usd) : NaN;
+  return isFinite(p) ? p : null;
+}
+
+/** What was paid for the single cards in a list (price per copy x quantity). */
+function cardsPaid(cards) {
+  return (cards || []).reduce((sum, c) => sum + (typeof c.paid === 'number' ? c.paid * (c.qty || 1) : 0), 0);
+}
+
+function deckInvested(deck) {
+  return (typeof deck.paid === 'number' ? deck.paid : 0) + cardsPaid(deck.cards);
+}
+
+function totalInvested() {
+  return state.decks.reduce((s, d) => s + deckInvested(d), 0) + cardsPaid(state.inventory);
+}
+
+/** Market value of a card list, plus how many cards had no price yet. */
+function marketValue(cards) {
+  let total = 0, unpriced = 0;
+  (cards || []).forEach(c => {
+    const p = marketPrice(c.name);
+    if (p === null) unpriced += 1; else total += p * (c.qty || 1);
+  });
+  return { total, unpriced };
+}
+
+// Set or clear the price paid for a whole deck. Meant for precons: a sealed box has
+// one price, and the singles you add later carry their own.
+function setDeckCost() {
+  const d = activeDeck();
+  if (!d) return;
+  const current = typeof d.paid === 'number' ? d.paid.toFixed(2) : '';
+  const answer = prompt(
+    `What did you pay for "${d.name}" as a whole?\n\n` +
+    'This is for a precon or sealed deck bought as one box. Cards you add one at a time ' +
+    'keep their own cost.\n\nAmount in USD (leave empty to clear):', current);
+  if (answer === null) return;
+  const value = parseMoney(answer);
+  if (value === null) {
+    delete d.paid;
+    delete d.precon;
+    showToast('Deck cost cleared');
+  } else {
+    d.paid = value;
+    d.precon = true;
+    showToast(`${d.name} recorded at ${money(value)}`);
+  }
+  persist();
+  renderDeckTab();
+  renderInventoryTab();
+}
+
+// Set or clear what a single card cost, from the card popup.
+function setCardCost(name) {
+  const entry = currentDeck.find(c => c.name === name) || currentInventory.find(c => c.name === name);
+  if (!entry) return;
+  const market = marketPrice(name);
+  const current = typeof entry.paid === 'number' ? entry.paid.toFixed(2) : '';
+  const answer = prompt(
+    `What did you pay for ${name}?` +
+    (market !== null ? `\n\nMarket price is ${money(market)}.` : '') +
+    '\n\nPrice per copy in USD (leave empty to clear):', current);
+  if (answer === null) return;
+  const value = parseMoney(answer);
+  if (value === null) delete entry.paid; else entry.paid = value;
+  persist();
+  renderAll();
+  showToast(value === null ? `Cleared the cost of ${name}` : `${name} recorded at ${money(value)}`);
+}
+
+// ---- cost sheet: asks for a price per card before cards are added somewhere
+let pendingCost = null; // { dest, rows: [{id, name}], onConfirm }
+
+function openCostSheet({ title, hint, confirmLabel, rows, onConfirm }) {
+  pendingCost = { rows, onConfirm };
+  document.getElementById('costTitle').textContent = title;
+  document.getElementById('costHint').textContent = hint;
+  document.getElementById('costConfirm').textContent = confirmLabel;
+  document.getElementById('costRows').innerHTML = rows.map((r, i) => {
+    const market = marketPrice(r.name);
+    return `<div class="cost-row">
+      <img src="${cardImageUrl(r.name, 'small')}" data-img="${escapeHtml(r.name)}" onerror="imgRetry(this)" alt="" loading="lazy">
+      <div class="cost-name">${escapeHtml(r.name)}
+        <div class="cost-market">${market === null ? 'no market price yet' : 'market ' + money(market)}</div>
+      </div>
+      <div class="cost-input"><span>$</span>
+        <input type="number" inputmode="decimal" step="0.01" min="0" id="costInput${i}"
+               data-market="${market === null ? '' : market.toFixed(2)}" placeholder="0.00" oninput="updateCostTotal()">
+      </div>
+    </div>`;
+  }).join('');
+  updateCostTotal();
+  document.getElementById('costModal').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeCostModal() {
+  pendingCost = null;
+  document.getElementById('costModal').classList.remove('active');
+  document.body.style.overflow = '';
+}
+
+function costInputs() {
+  return pendingCost ? pendingCost.rows.map((r, i) => document.getElementById('costInput' + i)) : [];
+}
+
+function updateCostTotal() {
+  if (!pendingCost) return;
+  let total = 0, filled = 0;
+  costInputs().forEach(el => {
+    const v = parseMoney(el && el.value);
+    if (v !== null) { total += v; filled++; }
+  });
+  document.getElementById('costTotal').innerHTML = filled
+    ? `<span>${filled} of ${pendingCost.rows.length} priced</span><strong>${money(total)}</strong>`
+    : '<span>No costs entered; the cards are added without one.</span>';
+}
+
+function fillMarketCosts() {
+  costInputs().forEach(el => { if (el && el.dataset.market) el.value = el.dataset.market; });
+  updateCostTotal();
+}
+
+function confirmCosts() {
+  if (!pendingCost) return;
+  const paid = {};
+  pendingCost.rows.forEach((r, i) => {
+    const v = parseMoney(document.getElementById('costInput' + i).value);
+    if (v !== null) paid[r.id] = v;
+  });
+  const done = pendingCost.onConfirm;
+  closeCostModal();
+  done(paid);
 }
 
 // ==================== COMPARE DECKS ====================
@@ -1706,12 +1898,22 @@ function renderDeckTab() {
   const lands = cardCount(currentDeck.filter(c => c.type === 'land'));
   const spells = totalCards - creatures - lands;
 
+  const deck = activeDeck();
+  const invested = deckInvested(deck);
+  const investedDesc = typeof deck.paid === 'number'
+    ? (cardsPaid(deck.cards) > 0 ? 'Box + singles' : 'Precon box')
+    : (invested > 0 ? 'Singles added' : 'Set deck cost');
+
   const stats = document.getElementById('deckStats');
   stats.innerHTML = `
     <div class="stat-box"><div class="stat-num">${totalCards}</div><div class="stat-desc">Total Cards</div></div>
     <div class="stat-box"><div class="stat-num">${creatures}</div><div class="stat-desc">Creatures</div></div>
     <div class="stat-box"><div class="stat-num">${spells}</div><div class="stat-desc">Spells</div></div>
     <div class="stat-box"><div class="stat-num">${lands}</div><div class="stat-desc">Lands</div></div>
+    <div class="stat-box stat-action" onclick="setDeckCost()" title="What you paid for this deck">
+      <div class="stat-num money">${invested > 0 ? money(invested) : '—'}</div>
+      <div class="stat-desc">${investedDesc}</div>
+    </div>
   `;
 
   const deckCountEl = document.createElement('div');
@@ -1832,7 +2034,24 @@ function removeFromDeck(name) {
 const moveToInventory = removeFromDeck;
 
 // ==================== INVENTORY TAB ====================
+function renderInvestSummary() {
+  const el = document.getElementById('investSummary');
+  if (!el) return;
+  const singles = cardsPaid(currentInventory);
+  const decks = state.decks.reduce((s, d) => s + deckInvested(d), 0);
+  const total = singles + decks;
+  if (total <= 0) {
+    el.innerHTML = '<span>No costs recorded yet. Add a price when you scan cards, or set a deck cost on the My Deck tab.</span>';
+    return;
+  }
+  const { total: market, unpriced } = marketValue(currentInventory);
+  el.innerHTML = `<span>Decks ${money(decks)} · Inventory singles ${money(singles)}`
+    + (market > 0 ? ` (market ${money(market)}${unpriced ? `, ${unpriced} unpriced` : ''})` : '')
+    + `</span><span>Invested <span class="invest-total">${money(total)}</span></span>`;
+}
+
 function renderInventoryTab() {
+  renderInvestSummary();
   const container = document.getElementById('invContent');
   const search = (document.getElementById('invSearchInput')?.value || '').toLowerCase();
 
@@ -1882,7 +2101,7 @@ function invCardGridItem(card) {
     </div>
     <div class="card-label">
       <div class="card-name">${escapeHtml(card.name)}</div>
-      <div class="card-type">${escapeHtml(card.type || 'unknown')}</div>
+      <div class="card-type">${escapeHtml(card.type || 'unknown')}${typeof card.paid === 'number' ? ' · ' + money(card.paid) : ''}</div>
     </div>
   </div>`;
 }
@@ -2128,8 +2347,16 @@ function setupNavigation() {
   modalEl.addEventListener('click', (e) => {
     if (e.target === e.currentTarget) closeModal();
   });
+  const costEl = document.getElementById('costModal');
+  if (costEl) costEl.addEventListener('click', (e) => {
+    if (e.target === e.currentTarget) closeCostModal();
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeMore();
+    if (costEl && costEl.classList.contains('active')) {
+      if (e.key === 'Escape') closeCostModal();
+      return;
+    }
     if (!modalEl.classList.contains('active')) return;
     if (e.key === 'ArrowLeft') { e.preventDefault(); modalStep(-1); }
     else if (e.key === 'ArrowRight') { e.preventDefault(); modalStep(1); }
@@ -2551,16 +2778,32 @@ async function scanClear() {
   renderScanTab();
 }
 
-// Add every selected, identified photo to the inventory (or the active deck) in one go.
-async function scanAddSelected(dest) {
+// Add every selected, identified photo to the inventory (or the active deck) in one go,
+// after asking what each card cost.
+function scanAddSelected(dest) {
   const items = scanItems.filter(i => i.status === 'done' && i.chosen && i.selected);
   if (!items.length) return;
+  // A wishlist card isn't bought yet, so there is nothing to record.
+  if (dest === 'wishlist') { scanCommitAdd(dest, items, {}); return; }
+  const where = dest === 'deck' ? activeDeck().name : 'your inventory';
+  openCostSheet({
+    title: `What did you pay?`,
+    hint: `${items.length} card${items.length === 1 ? '' : 's'} going into ${where}. Leave a row empty to add that card without a cost.`,
+    confirmLabel: dest === 'deck' ? `Add to ${activeDeck().name}` : 'Add to Inventory',
+    rows: items.map(i => ({ id: i.id, name: i.chosen })),
+    onConfirm: paid => scanCommitAdd(dest, items, paid)
+  });
+}
+
+async function scanCommitAdd(dest, items, paid) {
   let added = 0;
   const skipped = [];
   for (const i of items) {
     const name = i.chosen;
     const rec = cachedCard(name);
     const entry = rec ? deckEntryFromCard(rec, 1) : { name, type: 'unknown', qty: 1 };
+    const cost = paid[i.id];
+    if (typeof cost === 'number') entry.paid = cost;
     if (dest === 'deck') {
       if (currentDeck.find(c => c.name === name)) { skipped.push(name); continue; }
       currentDeck.push(entry);
@@ -2570,7 +2813,17 @@ async function scanAddSelected(dest) {
       state.wishlist.push(entry);
     } else {
       const existing = currentInventory.find(c => c.name === name);
-      if (existing) existing.qty += 1; else currentInventory.push(entry);
+      if (existing) {
+        // Keep the average price per copy when the same card shows up again.
+        if (typeof cost === 'number') {
+          const before = typeof existing.paid === 'number' ? existing.paid * existing.qty : 0;
+          // Kept to four decimals so the running total stays exact; it is shown rounded.
+          existing.paid = Math.round(((before + cost) / (existing.qty + 1)) * 10000) / 10000;
+        }
+        existing.qty += 1;
+      } else {
+        currentInventory.push(entry);
+      }
     }
     added++;
     await scanRemoveItem(i.id);
@@ -2579,7 +2832,10 @@ async function scanAddSelected(dest) {
   renderAll();
   renderScanTab();
   const where = dest === 'deck' ? activeDeck().name : dest;
-  showToast(`Added ${added} card${added === 1 ? '' : 's'} to ${where}${skipped.length ? `; ${skipped.length} already there` : ''}`);
+  const spent = Object.values(paid).reduce((a, b) => a + b, 0);
+  showToast(`Added ${added} card${added === 1 ? '' : 's'} to ${where}`
+    + (spent > 0 ? ` for ${money(spent)}` : '')
+    + (skipped.length ? `; ${skipped.length} already there` : ''));
 }
 
 // ==================== PROFILE, SYNC & SHARING ====================
@@ -3008,12 +3264,14 @@ async function showCard(name, context, keepNav) {
     } else {
       if (!inDeck.isBasic && currentInventory.length) actions += `<button class="btn-add" onclick="openSwapPicker('${n}')">Swap for…</button>`;
       if (!inDeck.isBasic) actions += `<button class="btn-remove" onclick="removeFromDeck('${n}');closeModal()">Move to Inventory</button>`;
+      if (!inDeck.isBasic) actions += `<button class="btn-secondary" onclick="setCardCost('${n}')">${typeof inDeck.paid === 'number' ? 'Cost ' + money(inDeck.paid) : 'Set cost'}</button>`;
       if (inDeck.type === 'creature' || inDeck.type === 'planeswalker' || inDeck.type === 'unknown') {
         actions += `<button class="btn-secondary" onclick="setCommander('${n}');closeModal()">Set as Commander</button>`;
       }
     }
   } else if (inInv) {
     actions += `<button class="btn-add" onclick="moveToDeck('${n}');closeModal()">Move to ${deckName}</button>`;
+    actions += `<button class="btn-secondary" onclick="setCardCost('${n}')">${typeof inInv.paid === 'number' ? 'Cost ' + money(inInv.paid) : 'Set cost'}</button>`;
     actions += `<button class="btn-remove" onclick="removeFromInventory('${n}');closeModal()">Delete</button>`;
   } else if (inWish) {
     actions += `<button class="btn-add" onclick="acquireFromWishlist('${n}','inventory');closeModal()">Got it → Inventory</button>`;
@@ -3037,6 +3295,8 @@ async function showCard(name, context, keepNav) {
     if (card.mana_cost) meta.push(`Mana: ${card.mana_cost}`);
     if (card.power) meta.push(`${card.power}/${card.toughness}`);
     if (card.price_usd) meta.push(`$${card.price_usd}`);
+    const owned = inDeck || inInv;
+    if (owned && typeof owned.paid === 'number') meta.push(`paid ${money(owned.paid)}`);
     if (card.legal_commander && card.legal_commander !== 'legal') meta.push(`Commander: ${card.legal_commander.replace('_', ' ')}`);
     const metaEl = document.getElementById('modalMeta');
     metaEl.textContent = meta.join(' · ');

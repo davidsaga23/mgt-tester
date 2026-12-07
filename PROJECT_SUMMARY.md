@@ -19,49 +19,51 @@ A single-file web app (HTML/CSS/JS) for learning Magic: The Gathering Commander/
 - **File**: `index.html` uploaded to document root
 
 ## Current Features (Completed)
-1. **My Deck tab** — Full 100-card Wretched Ranks precon with card images from Scryfall API
-2. **Inventory tab** — Cards removed from deck go here, can swap back and forth
-3. **Card Search tab** — Scryfall API search with color filters, add cards to deck or inventory
-4. **Test Draw simulator** — Draw 7 random cards to practice opening hands
-5. **Keywords tab** — 40+ MTG keywords with explanations
-6. **Rules tab** — Commander format rules reference
-7. **Strategy tab** — Mono-black zombie strategy guide
-8. **Deck count warning** — Shows green (100 cards) or orange warning when over/under
+1. **My Deck tab** — Multiple named decks with a switcher: new (empty or from precon), rename, duplicate, delete, export/import plain decklists, set any card as commander. Card images from Scryfall.
+2. **Inventory tab** — Cards removed from a deck go here, can swap back into the active deck
+3. **Wishlist tab** — "Want to buy" list with Scryfall USD prices and a running total; "Got it" moves a card to inventory or the deck
+4. **Card Search tab** — Scryfall search with color filters; add cards to deck, inventory or wishlist
+5. **Identify from photo** — Camera/file button; server identifies the card with the Anthropic API and resolves it via Scryfall (needs server config)
+6. **Test Draw simulator** — Draw 7 random cards from the active deck, mulligan, draw +1
+7. **Keywords tab** — 40+ MTG keywords with explanations
+8. **Rules tab** — Commander format rules reference
+9. **Strategy tab** — Mono-black zombie strategy guide (Wretched Ranks specific)
+10. **Deck count warning** — Green at exactly 100 cards, orange otherwise
 
 ## Tech Stack (Current)
-- Single self-contained HTML file (~1221 lines)
-- Vanilla JS, no frameworks
-- Scryfall API for card data and images (no auth required)
-- localStorage for deck and inventory persistence
-- No backend
+- Frontend: single self-contained `index.html` (~1770 lines), vanilla JS, no build step
+- Deck/inventory/wishlist state in localStorage (`mtg_state_v2`; v1 keys are migrated automatically)
+- Backend: PHP 7.4+ in `api/` (server runs PHP 8.3), raw curl, no Composer
+  - `health.php` capability probe, `cards.php` lookups/search/batch, `identify.php` photo lookup
+  - MySQL cache (tables auto-created): `cards`, `search_cache`, `rate_limits`, `lookups`
+  - `api/config.php` holds DB creds + Anthropic key + optional passcode; git-ignored, never deployed
+- Frontend auto-detects the API on load and falls back to calling Scryfall directly
+- Photo lookup: Anthropic Messages API, vision + JSON structured output, model `claude-opus-5` by default, `effort: low`, server-side refusal fallbacks; per-IP hourly rate limit + optional passcode
 
-## Planned Features (Next Phase)
-The app needs to evolve from a single-file tool to a proper frontend + backend architecture.
+## Server Setup Still Needed (user, in cPanel)
+See README.md "One-time server setup":
+- [ ] Create MySQL database + user in cPanel
+- [ ] Create `/mtg/api/config.php` from `config.example.php` with DB creds
+- [ ] (Optional) Add Anthropic API key + `app_passcode` to enable photo lookup
+- [ ] Check `https://mtg.davidsaga.com/api/health.php` shows `"db": true`
 
-### Feature Requests
-1. **Card lookup with caching** — Search by photo (using Anthropic Vision API) or by name (Scryfall). Cache results in a database so repeat lookups are instant.
-2. **Card swapping** — Already partially built in inventory system. Needs polish.
-3. **Wishlist** — A "want to buy" list for cards to acquire.
-4. **Multiple decks** — Create, name, organize, and switch between multiple Commander decks.
+Until then the live app runs in "server on, no database" mode: everything works except photo lookup, nothing is cached.
 
-### Proposed Architecture
-- **Frontend**: HTML/JS app (single file, calls PHP API endpoints)
-- **Backend**: PHP scripts on cPanel handling card search, storage, deck management
-- **Database**: MySQL via cPanel (phpMyAdmin for inspection)
-- **External APIs**: Scryfall (card data), Anthropic (photo card identification)
-
-### Suggested Build Order
-1. Multiple decks + wishlist (high value, moderate effort)
-2. Card caching in MySQL (makes everything faster)
-3. Photo lookup via Anthropic API (needs API key + costs)
+## Verified 2026-12-06
+Deployed API tested against the server by IP (`curl --resolve mtg.davidsaga.com:80:208.91.198.80 ...`): health, exact/fuzzy/search/batch lookups, 404 handling, htaccess blocks on config/bootstrap all work.
 
 ## Pending Issues
-- [ ] DNS propagation for `mtg.davidsaga.com` — A record was just corrected, needs time
-- [ ] SSL certificate — Will configure via cPanel AutoSSL once HTTP is working
+- [ ] DNS for `mtg.davidsaga.com` still does not resolve as of 2026-12-06 evening (server answers by IP 208.91.198.80 with the Host header) — being handled in a separate session
+- [ ] SSL certificate — cPanel AutoSSL once DNS resolves
+- [ ] MySQL database + `api/config.php` on the server (see "Server Setup Still Needed")
+- [ ] Photo lookup not yet exercised end-to-end with a real Anthropic key (endpoint deployed and returns the configured 503 until a key is set)
 - [ ] Repo name typo — `mgt-tester` instead of `mtg-tester` (cosmetic, user accepted)
 
 ## Key Files
-- `/home/claude/mtg-commander-kb/index.html` — The complete app
+- Local repo: `/home/davids/Documents/mgt-tester`
+- `index.html` — the complete frontend
+- `api/` — PHP backend (`health.php`, `cards.php`, `identify.php`, `bootstrap.php`, `config.example.php`)
+- `README.md` — setup and architecture notes
 - GitHub: `https://github.com/davidsaga23/mgt-tester`
 
 ## Artifact

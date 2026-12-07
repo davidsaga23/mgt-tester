@@ -60,7 +60,7 @@ function config(): array
             'card_ttl_hours' => 24,
             'search_ttl_hours' => 24,
         ];
-        $cfg['anthropic'] += ['api_key' => '', 'model' => 'claude-opus-5'];
+        $cfg['anthropic'] += ['api_key' => '', 'model' => 'claude-sonnet-5'];
     }
     return $cfg;
 }

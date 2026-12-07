@@ -210,7 +210,7 @@ $blockA = deck_block($prepared[0], $records);
 $blockB = deck_block($prepared[1], $records);
 
 // ---- Anthropic Messages API (raw HTTP; no Composer on shared hosting)
-$model = (string) ($cfg['anthropic']['model'] ?? 'claude-opus-5');
+$model = (string) ($cfg['anthropic']['model'] ?? 'claude-sonnet-5');
 
 $stringArray = ['type' => 'array', 'items' => ['type' => 'string']];
 $deckSchema = [

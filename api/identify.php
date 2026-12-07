@@ -85,7 +85,7 @@ if (strlen($bytes) > 5 * 1024 * 1024) {
 }
 
 // ---- Anthropic Messages API (raw HTTP; no Composer on shared hosting)
-$model = (string) ($cfg['anthropic']['model'] ?? 'claude-opus-5');
+$model = (string) ($cfg['anthropic']['model'] ?? 'claude-sonnet-5');
 
 $schema = [
     'type' => 'object',

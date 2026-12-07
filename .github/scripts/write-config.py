@@ -33,7 +33,7 @@ return [
     ],
     'anthropic' => [
         'api_key' => {php_str(os.environ.get("ANTHROPIC_API_KEY", "").strip())},
-        'model'   => {php_str(os.environ.get("ANTHROPIC_MODEL", "").strip() or "claude-opus-5")},
+        'model'   => {php_str(os.environ.get("ANTHROPIC_MODEL", "").strip() or "claude-sonnet-5")},
     ],
     'app_passcode' => {php_str(os.environ.get("APP_PASSCODE", "").strip())},
     'identify_limit_per_hour' => {php_int(os.environ.get("IDENTIFY_LIMIT_PER_HOUR"), 60)},

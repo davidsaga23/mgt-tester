@@ -24,7 +24,7 @@ return [
     // Leave empty to disable both. Create one at https://platform.claude.com/ -> API Keys.
     'anthropic' => [
         'api_key' => '',
-        'model'   => 'claude-opus-5',
+        'model'   => 'claude-sonnet-5',
     ],
 
     // Optional passcode for the features that cost API credit, so strangers can't run up

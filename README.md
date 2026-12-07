@@ -99,7 +99,7 @@ generated from secrets during the run (see below).
    ```
 
    Optional repository *variables* (`gh variable set NAME --body VALUE`): `ANTHROPIC_MODEL`
-   (default `claude-opus-5`), `IDENTIFY_LIMIT_PER_HOUR` (60), `COMPARE_LIMIT_PER_HOUR` (10),
+   (default `claude-sonnet-5`), `IDENTIFY_LIMIT_PER_HOUR` (60), `COMPARE_LIMIT_PER_HOUR` (10),
    `CARD_TTL_HOURS` and `SEARCH_TTL_HOURS` (24). `DB_HOST` secret defaults to `localhost`.
 3. **Deploy** – push to `main` or run `gh workflow run deploy.yml`. The "Write api/config.php"
    step logs which values were set (never the values themselves). Tables are created on first use.
@@ -122,10 +122,14 @@ PHP server the app runs in direct-Scryfall mode. To exercise the API locally you
 ## Costs
 
 Scryfall is free. The two Claude features cost API credit (model set in `config.php`,
-default `claude-opus-5`):
+default `claude-sonnet-5`):
 
 - **Photo lookup** sends one image per call. A phone photo downsized to 1200px is roughly
-  1,500 input tokens, about a cent per lookup at Opus 5 prices.
+  1,500 input tokens, a fraction of a cent per lookup at Sonnet 5 prices ($2 per million
+  input tokens, $10 per million output).
 - **Deck comparison** sends both decklists with each card's mana cost, type, rarity and
-  price, but no rules text. Two 100-card decks are roughly 5,000 input tokens, a few cents
+  price, but no rules text. Two 100-card decks are roughly 5,000 input tokens, about a cent
   per comparison. It only runs when you press the button.
+
+Set the `ANTHROPIC_MODEL` repository variable to change models; `claude-opus-5` costs
+about 2.5x more and is the better reader of a blurry card photo.

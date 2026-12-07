@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>MTG Commander Knowledge Base</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -430,10 +430,11 @@ select option{background:var(--bg2);color:var(--text)}
   .nav-tab.active .tab-ico{transform:translateY(-1px) scale(1.08)}
   /* Two tabs sit left of the camera and three right of it, so the side columns are
      weighted to keep the camera button on the centre line of the screen. */
-  .nav-tabs{display:grid;grid-template-columns:1.5fr 1.5fr auto 1fr 1fr 1fr;justify-items:stretch;gap:0}
-  .nav-tab.nav-cam{justify-self:center;width:72px;height:72px;min-width:72px;border-radius:50%;background:linear-gradient(145deg,#f1cf7c,#c9a24a);color:#1a1200;margin:-14px 6px 0;padding:0;box-shadow:0 8px 24px rgba(232,192,106,.5),inset 0 1px 0 rgba(255,255,255,.5)}
+  .nav-tabs{display:grid;grid-template-columns:1.5fr 1.5fr auto 1fr 1fr 1fr;justify-items:stretch;align-items:center;gap:0;overflow:visible}
+  .nav-tab{height:58px}
+  .nav-tab.nav-cam{justify-self:center;width:58px;height:58px;min-width:58px;border-radius:50%;background:linear-gradient(145deg,#f1cf7c,#c9a24a);color:#1a1200;margin:0 6px;padding:0;box-shadow:0 6px 18px rgba(232,192,106,.45),inset 0 1px 0 rgba(255,255,255,.5)}
   .nav-tab.nav-cam .tab-ico{color:#1a1200;filter:none}
-  .nav-tab.nav-cam .cam-glyph{width:36px;height:36px}
+  .nav-tab.nav-cam .cam-glyph{width:28px;height:28px}
   .nav-tab.nav-cam .cam-glyph .cam-ring{fill:#f1cf7c}
   .nav-tab.nav-cam .tab-lbl{display:none}
   .nav-tab.nav-cam.active{background:linear-gradient(145deg,#f1cf7c,#c9a24a);outline:2px solid var(--purple-light);outline-offset:2px}

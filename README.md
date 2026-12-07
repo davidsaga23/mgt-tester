@@ -28,8 +28,17 @@ Live: https://mtg.davidsaga.com
 My Deck and Inventory filter by type, mana value, color identity and rarity, and the card
 preview has prev/next buttons that walk the list you opened it from.
 
-Decks, inventory and wishlist are stored in the browser (`localStorage`). Card data comes
-from Scryfall, cached in MySQL by the PHP API when the server is configured.
+- **Profiles** – create a profile (username + password) and your decks, inventory and wishlist
+  are stored on the server and synced to every device you sign in on. Share a deck to get an
+  8-character ID; anyone can paste it on their Compare tab (or open `?deck=ID`) to compare
+  against it or import a copy. Shared decks always mirror your latest saved version.
+
+Signed out, data stays in the browser (`localStorage`). Signed in, the server copy is the
+source of truth and the browser keeps a working cache. Card data comes from Scryfall, cached
+in MySQL by the PHP API.
+
+On phones the tab bar is collapsed to just the camera button; drag it up (or tap the grabber)
+for the rest of the tabs.
 
 ## Layout
 
@@ -39,6 +48,10 @@ api/
   health.php            GET  – what the server can do; the app calls this on load
   cards.php             GET ?name= / ?q=,  POST {names:[…]} – card lookups with caching
   identify.php          POST image – photo → card names (Anthropic API) → Scryfall
+  compare.php           POST two decks – Claude explains how they differ
+  auth.php              register / login / logout / me (token in X-Auth-Token)
+  state.php             GET/POST the signed-in user's whole state (versioned)
+  decks.php             share / unshare / list my shares / GET ?id= public deck
   compare.php           POST {decks:[…,…]} – two decklists → Claude → structured comparison
   bootstrap.php         shared config, MySQL cache, Scryfall client
   config.example.php    reference for config.php (generated from secrets on deploy)

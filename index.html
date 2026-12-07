@@ -457,6 +457,11 @@ select option{background:var(--bg2);color:var(--text)}
   .section-title{font-size:1.35rem}
 }
 
+/* MANA SYMBOLS */
+img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;margin:0 .06em;border-radius:50%;box-shadow:-1px 1px 0 rgba(0,0,0,.55)}
+.modal-meta .mana-cost img.mana{width:1.25em;height:1.25em;vertical-align:-0.3em}
+.modal-oracle img.mana{width:1.1em;height:1.1em}
+
 /* RESPONSIVE */
 @media(max-width:480px){
   .card-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
@@ -912,6 +917,17 @@ function escapeStr(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
+// Mana and tap symbols: {T} {B} {2} {W/U} {G/P} {X} … rendered with Scryfall's symbol SVGs.
+const MANA_SPECIAL = { '½': 'HALF', '∞': 'INFINITY' };
+function manaHtml(text) {
+  return escapeHtml(text || '').replace(/\{([^}]{1,12})\}/g, (m, sym) => {
+    const raw = sym.replace(/&#39;|&quot;|&amp;|&lt;|&gt;/g, '');
+    const code = (MANA_SPECIAL[raw] || raw.toUpperCase().replace(/\//g, ''));
+    if (!/^[A-Z0-9]{1,8}$/.test(code)) return m;
+    return `<img class="mana" src="https://svgs.scryfall.io/card-symbols/${code}.svg" alt="${escapeHtml(m)}" title="${escapeHtml(m)}" loading="lazy" onerror="this.replaceWith(this.alt)">`;
+  });
+}
+
 function cardCount(cards) { return cards.reduce((s, c) => s + (c.qty || 1), 0); }
 
 function makeDeck(name, cards) {
@@ -1956,7 +1972,7 @@ function renderDeckTab() {
     getCard(commander.name).then(c => {
       const el = document.getElementById('commanderOracle');
       if (el && document.getElementById('commanderFeature').querySelector('h2').textContent === commander.name) {
-        el.textContent = c.oracle_text || '';
+        el.innerHTML = manaHtml(c.oracle_text || '');
         if (!commander.subtype && c.type_line) { commander.subtype = c.type_line; persist(); }
       }
     }).catch(() => {
@@ -3324,17 +3340,16 @@ async function showCard(name, context, keepNav) {
     if (document.getElementById('modalName').textContent !== name) return; // user opened another card
     document.getElementById('modalImg').src = cardImageUrl(name, 'normal');
     document.getElementById('modalType').textContent = card.type_line || '';
-    document.getElementById('modalOracle').textContent = card.oracle_text || '';
+    document.getElementById('modalOracle').innerHTML = manaHtml(card.oracle_text || '');
     const meta = [];
-    if (card.mana_cost) meta.push(`Mana: ${card.mana_cost}`);
-    if (card.power) meta.push(`${card.power}/${card.toughness}`);
-    if (card.price_usd) meta.push(`$${card.price_usd}`);
+    if (card.mana_cost) meta.push(`<span class="mana-cost">${manaHtml(card.mana_cost)}</span>`);
+    if (card.power) meta.push(escapeHtml(`${card.power}/${card.toughness}`));
+    if (card.price_usd) meta.push(escapeHtml(`$${card.price_usd}`));
     const owned = inDeck || inInv;
-    if (owned && typeof owned.paid === 'number') meta.push(`paid ${money(owned.paid)}`);
-    if (card.legal_commander && card.legal_commander !== 'legal') meta.push(`Commander: ${card.legal_commander.replace('_', ' ')}`);
-    const metaEl = document.getElementById('modalMeta');
-    metaEl.textContent = meta.join(' · ');
-    if (card.scryfall_uri) metaEl.innerHTML += ` · <a href="${escapeHtml(card.scryfall_uri)}" target="_blank" rel="noopener">Scryfall ↗</a>`;
+    if (owned && typeof owned.paid === 'number') meta.push(escapeHtml(`paid ${money(owned.paid)}`));
+    if (card.legal_commander && card.legal_commander !== 'legal') meta.push(escapeHtml(`Commander: ${card.legal_commander.replace('_', ' ')}`));
+    if (card.scryfall_uri) meta.push(`<a href="${escapeHtml(card.scryfall_uri)}" target="_blank" rel="noopener">Scryfall ↗</a>`);
+    document.getElementById('modalMeta').innerHTML = meta.join(' · ');
 
     // Self-heal entries that were saved without a type.
     let changed = false;

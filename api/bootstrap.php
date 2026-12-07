@@ -148,6 +148,176 @@ function ensure_schema(PDO $pdo): void
         created_at DATETIME     NOT NULL,
         INDEX kind_created (kind, created_at)
     )' . $suffix);
+    // ---- user profiles, synced state and shared decks
+    $pdo->exec('CREATE TABLE IF NOT EXISTS users (
+        id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        username     VARCHAR(32)  NOT NULL UNIQUE,
+        display_name VARCHAR(64)  NOT NULL,
+        pass_hash    VARCHAR(255) NOT NULL,
+        created_at   DATETIME     NOT NULL,
+        last_login   DATETIME     DEFAULT NULL
+    )' . $suffix);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS sessions (
+        token      CHAR(64)     NOT NULL PRIMARY KEY,
+        user_id    INT UNSIGNED NOT NULL,
+        created_at DATETIME     NOT NULL,
+        expires_at DATETIME     NOT NULL,
+        INDEX user_id (user_id)
+    )' . $suffix);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS user_state (
+        user_id    INT UNSIGNED NOT NULL PRIMARY KEY,
+        state      LONGTEXT     NOT NULL,
+        version    INT UNSIGNED NOT NULL DEFAULT 1,
+        updated_at DATETIME     NOT NULL
+    )' . $suffix);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS shared_decks (
+        share_id   CHAR(8)      NOT NULL PRIMARY KEY,
+        user_id    INT UNSIGNED NOT NULL,
+        deck_id    VARCHAR(40)  NOT NULL,
+        name       VARCHAR(120) NOT NULL,
+        deck       LONGTEXT     NOT NULL,
+        created_at DATETIME     NOT NULL,
+        updated_at DATETIME     NOT NULL,
+        views      INT UNSIGNED NOT NULL DEFAULT 0,
+        UNIQUE KEY user_deck (user_id, deck_id)
+    )' . $suffix);
+}
+
+// ---------------------------------------------------------------- accounts
+
+const SESSION_DAYS = 180;
+
+function auth_token(): ?string
+{
+    $t = $_SERVER['HTTP_X_AUTH_TOKEN'] ?? '';
+    if ($t === '' && preg_match('/^Bearer\s+(\S+)$/i', $_SERVER['HTTP_AUTHORIZATION'] ?? '', $m)) {
+        $t = $m[1];
+    }
+    return preg_match('/^[a-f0-9]{64}$/', $t) ? $t : null;
+}
+
+/** The signed-in user for this request, or null. */
+function current_user(): ?array
+{
+    static $user = false;
+    if ($user !== false) {
+        return $user;
+    }
+    $user = null;
+    $token = auth_token();
+    $pdo = db();
+    if (!$token || !$pdo) {
+        return null;
+    }
+    $st = $pdo->prepare('SELECT u.id, u.username, u.display_name, u.created_at, s.expires_at
+        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ? AND s.expires_at > NOW()');
+    $st->execute([$token]);
+    $row = $st->fetch();
+    if (!$row) {
+        return null;
+    }
+    // Sliding expiry: extend when less than half the lifetime is left.
+    if (strtotime($row['expires_at']) < time() + SESSION_DAYS * 43200) {
+        $pdo->prepare('UPDATE sessions SET expires_at = DATE_ADD(NOW(), INTERVAL ? DAY) WHERE token = ?')->execute([SESSION_DAYS, $token]);
+    }
+    $user = ['id' => (int) $row['id'], 'username' => $row['username'], 'display_name' => $row['display_name'], 'created_at' => $row['created_at']];
+    return $user;
+}
+
+function require_user(): array
+{
+    if (!db()) {
+        fail('Profiles need the server database; it is not configured.', 503);
+    }
+    $u = current_user();
+    if (!$u) {
+        fail('Please sign in', 401);
+    }
+    return $u;
+}
+
+function public_user(array $u): array
+{
+    return ['id' => $u['id'], 'username' => $u['username'], 'display_name' => $u['display_name']];
+}
+
+function new_session(int $userId): string
+{
+    $token = bin2hex(random_bytes(32));
+    $pdo = db();
+    $pdo->prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, NOW(), DATE_ADD(NOW(), INTERVAL ? DAY))')
+        ->execute([$token, $userId, SESSION_DAYS]);
+    if (random_int(1, 50) === 1) {
+        $pdo->exec('DELETE FROM sessions WHERE expires_at < NOW()');
+    }
+    return $token;
+}
+
+function share_code(): string
+{
+    $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    $code = '';
+    for ($i = 0; $i < 8; $i++) {
+        $code .= $alphabet[random_int(0, strlen($alphabet) - 1)];
+    }
+    return $code;
+}
+
+/** Snapshot of one deck as stored for sharing (no ids that leak other data). */
+function deck_snapshot(array $deck): array
+{
+    $cards = [];
+    foreach ($deck['cards'] ?? [] as $c) {
+        if (empty($c['name'])) {
+            continue;
+        }
+        $entry = [
+            'name' => mb_substr((string) $c['name'], 0, 191),
+            'type' => mb_substr((string) ($c['type'] ?? 'unknown'), 0, 32),
+            'subtype' => mb_substr((string) ($c['subtype'] ?? ''), 0, 191),
+            'qty' => max(1, min(999, (int) ($c['qty'] ?? 1))),
+        ];
+        if (!empty($c['isCommander'])) {
+            $entry['isCommander'] = true;
+        }
+        if (!empty($c['isBasic'])) {
+            $entry['isBasic'] = true;
+        }
+        $cards[] = $entry;
+    }
+    return [
+        'name' => mb_substr(trim((string) ($deck['name'] ?? 'Deck')), 0, 120) ?: 'Deck',
+        'description' => mb_substr((string) ($deck['description'] ?? ''), 0, 2000),
+        'cards' => $cards,
+    ];
+}
+
+/** Keep every shared deck of this user in sync with their latest saved state. */
+function refresh_shared_decks(int $userId, array $state): void
+{
+    $pdo = db();
+    if (!$pdo) {
+        return;
+    }
+    $st = $pdo->prepare('SELECT share_id, deck_id FROM shared_decks WHERE user_id = ?');
+    $st->execute([$userId]);
+    $rows = $st->fetchAll();
+    if (!$rows) {
+        return;
+    }
+    $byId = [];
+    foreach ($state['decks'] ?? [] as $d) {
+        if (!empty($d['id'])) {
+            $byId[(string) $d['id']] = $d;
+        }
+    }
+    $upd = $pdo->prepare('UPDATE shared_decks SET name = ?, deck = ?, updated_at = NOW() WHERE share_id = ?');
+    foreach ($rows as $row) {
+        if (isset($byId[$row['deck_id']])) {
+            $snap = deck_snapshot($byId[$row['deck_id']]);
+            $upd->execute([$snap['name'], json_encode($snap, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $row['share_id']]);
+        }
+    }
 }
 
 function log_lookup(string $kind, string $query, bool $cached): void

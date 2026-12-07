@@ -49,6 +49,48 @@ button{-webkit-tap-highlight-color:transparent}
 .inv-badge.scan-badge{background:var(--purple-light);color:#1a1030}
 .nav-tab.nav-cam .tab-ico{color:var(--gold)}
 
+/* PROFILE */
+.profile-btn{margin-left:auto;background:var(--surface);border:1px solid var(--line-2);color:var(--text);border-radius:var(--pill);padding:4px 12px 4px 6px;font-size:.74rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:7px;transition:var(--transition);flex-shrink:0;max-width:46vw}
+.profile-btn:hover{background:var(--surface-2)}
+.profile-btn.signed-out{padding:5px 12px}
+.profile-btn .avatar{width:22px;height:22px;border-radius:50%;background:linear-gradient(145deg,var(--purple-light),var(--purple-deep));color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0}
+.profile-btn .pname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--success);flex-shrink:0;box-shadow:0 0 6px rgba(48,209,88,.6)}
+.sync-dot.pending{background:var(--gold);box-shadow:0 0 6px rgba(232,192,106,.6);animation:pulse 1s ease-in-out infinite}
+.sync-dot.error{background:var(--danger);box-shadow:0 0 6px rgba(255,69,58,.6)}
+.sync-dot.off{background:var(--text-dim);box-shadow:none}
+@keyframes pulse{50%{opacity:.35}}
+.profile-panel{max-width:440px}
+.profile-panel .modal-details{padding:22px 22px 18px}
+.profile-head{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.profile-head .avatar{width:52px;height:52px;border-radius:50%;background:linear-gradient(145deg,var(--purple-light),var(--purple-deep));color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.3rem;font-weight:700;box-shadow:0 8px 20px rgba(124,92,255,.35)}
+.profile-head h2{margin:0}
+.profile-sync{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--text-muted);background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:16px}
+.profile-panel h3{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);margin:14px 0 8px}
+.seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:var(--pill);padding:3px;margin:12px 0 14px}
+.seg-btn{flex:1;background:transparent;border:none;color:var(--text-muted);padding:8px;border-radius:var(--pill);font-size:.82rem;font-weight:600;cursor:pointer;transition:var(--transition)}
+.seg-btn.active{background:var(--surface-3);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.35)}
+.auth-form input{width:100%;padding:11px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--text);font-size:.95rem;margin-bottom:8px;outline:none;transition:var(--transition)}
+.auth-form input:focus{border-color:var(--purple);box-shadow:var(--ring)}
+.auth-form .auth-error{color:#ff6b61;font-size:.8rem;min-height:1.2em;margin:2px 0 8px}
+.auth-form button[type=submit]{width:100%;padding:12px;border-radius:12px;border:none;background:var(--purple);color:#fff;font-size:.92rem;font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(124,92,255,.3);transition:var(--transition)}
+.auth-form button[type=submit]:hover{background:var(--purple-light)}
+.auth-form button[type=submit]:disabled{opacity:.6;cursor:wait}
+.share-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.86rem}
+.share-row:last-child{border-bottom:none}
+.share-row .share-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.share-id{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;letter-spacing:.12em;color:var(--gold);background:rgba(232,192,106,.1);border:1px solid rgba(232,192,106,.3);padding:3px 9px;border-radius:8px;font-size:.82rem}
+.share-big{text-align:center;margin:10px 0 16px}
+.share-big .share-id{font-size:1.5rem;padding:10px 20px;letter-spacing:.2em;display:inline-block}
+.share-big p{font-size:.78rem;color:var(--text-muted);margin-top:8px;word-break:break-all}
+.compare-shared{background:var(--surface);border:1px dashed var(--line-2);border-radius:var(--card-radius);padding:12px 14px;margin-bottom:12px}
+.compare-shared label{display:block;font-size:.62rem;font-weight:600;text-transform:uppercase;letter-spacing:.08em;color:var(--text-dim);margin-bottom:6px}
+.compare-shared-row{display:flex;gap:8px}
+.compare-shared-row input{flex:1;min-width:0;padding:9px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:.9rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;outline:none}
+.compare-shared-row input:focus{border-color:var(--purple);box-shadow:var(--ring)}
+.compare-shared-info{font-size:.8rem;color:var(--text-muted);margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.compare-shared-info:empty{display:none}
+
 /* MORE MENU */
 .more-menu{position:fixed;z-index:160;background:rgba(22,22,34,.94);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);border:1px solid var(--line-2);border-radius:16px;padding:6px;min-width:210px;box-shadow:var(--shadow-2);display:flex;flex-direction:column;gap:2px;animation:pop .2s var(--ease)}
 .more-menu[hidden]{display:none}
@@ -390,7 +432,7 @@ select option{background:var(--bg2);color:var(--text)}
 <body>
 
 <header class="app-header">
-  <h1>MTG Commander KB <span id="deckNameHeader">Wretched Ranks</span></h1>
+  <h1>MTG Commander KB <span id="deckNameHeader">Wretched Ranks</span><button class="profile-btn" id="profileBtn" onclick="openProfile()" title="Profile &amp; sync">Sign in</button></h1>
   <div class="nav-tabs" id="navTabs">
     <button class="nav-tab active" data-tab="deck"><span class="tab-ico">🃏</span><span class="tab-lbl">My Deck</span></button>
     <button class="nav-tab" data-tab="inventory" id="invTab"><span class="tab-ico">📦</span><span class="tab-lbl">Inventory</span><span class="inv-badge" id="invCount">0</span></button>
@@ -421,6 +463,7 @@ select option{background:var(--bg2);color:var(--text)}
         <button class="btn-sm" onclick="duplicateDeck()">Duplicate</button>
         <button class="btn-sm" onclick="exportDeck()">Export</button>
         <button class="btn-sm" onclick="toggleImport()">Import</button>
+        <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share</button>
         <button class="btn-sm btn-sm-danger" onclick="deleteDeck()">Delete</button>
       </div>
     </div>
@@ -493,6 +536,14 @@ select option{background:var(--bg2);color:var(--text)}
         <label for="compareB">Deck B</label>
         <select id="compareB" aria-label="Second deck"></select>
       </div>
+    </div>
+    <div class="compare-shared">
+      <label for="sharedDeckId">Or compare against another player's deck</label>
+      <div class="compare-shared-row">
+        <input type="text" id="sharedDeckId" placeholder="Deck ID, e.g. K7PQ2XM4" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8">
+        <button class="btn-sm" onclick="loadSharedDeck()">Load</button>
+      </div>
+      <div class="compare-shared-info" id="sharedDeckInfo"></div>
     </div>
     <div class="compare-actions">
       <button class="btn-sm btn-primary" id="compareBtn" onclick="runCompare()">Compare decks</button>
@@ -594,6 +645,11 @@ select option{background:var(--bg2);color:var(--text)}
       <div class="swap-list" id="swapList"></div>
     </div>
   </div>
+</div>
+
+<!-- PROFILE / SHARE SHEET -->
+<div class="modal-overlay" id="profileModal">
+  <div class="modal-content profile-panel" id="profilePanel"></div>
 </div>
 
 <!-- TOAST -->
@@ -804,7 +860,7 @@ function loadState() {
   try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) {}
 
   if (saved && Array.isArray(saved.decks) && saved.decks.length) {
-    state = saved;
+    state = normalizeState(saved);
   } else {
     // First run, or migration from the single-deck v1 storage keys.
     let legacyDeck = null, legacyInv = null;
@@ -824,6 +880,19 @@ function loadState() {
   persist();
 }
 
+function normalizeState(s) {
+  const out = { decks: [], activeDeckId: null, inventory: [], wishlist: [] };
+  (Array.isArray(s.decks) ? s.decks : []).forEach(d => {
+    if (!d || !Array.isArray(d.cards)) return;
+    out.decks.push({ ...d, id: d.id || uid(), name: String(d.name || 'Deck'), cards: d.cards.filter(c => c && c.name) });
+  });
+  if (!out.decks.length) out.decks.push(makeDeck('Wretched Ranks', clone(PRECON_DECK)));
+  out.inventory = Array.isArray(s.inventory) ? s.inventory.filter(c => c && c.name) : [];
+  out.wishlist = Array.isArray(s.wishlist) ? s.wishlist.filter(c => c && c.name) : [];
+  out.activeDeckId = out.decks.find(d => d.id === s.activeDeckId) ? s.activeDeckId : out.decks[0].id;
+  return out;
+}
+
 function bindActive() {
   currentDeck = activeDeck().cards;
   currentInventory = state.inventory;
@@ -833,6 +902,7 @@ function persist() {
   activeDeck().cards = currentDeck;
   state.inventory = currentInventory;
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { showToast('Could not save (storage full?)'); }
+  scheduleSync();
 }
 
 function saveDeck() { activeDeck().updatedAt = new Date().toISOString(); persist(); }
@@ -862,6 +932,7 @@ function renderAll() {
 // ==================== INIT ====================
 function init() {
   loadCardCache();
+  loadAuth();
   loadState();
   renderAll();
   renderKeywords();
@@ -874,7 +945,10 @@ function init() {
   setupPhotoInput();
   setupScan();
   loadScanItems().then(() => { renderScanTab(); runScanQueue(); });
-  checkApi();
+  renderProfileBtn();
+  document.getElementById('profileModal').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeProfile(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRemoteState(); });
+  checkApi().then(() => pullState()).then(() => handleDeepLink());
 }
 
 // ==================== CARD DATA (API cache -> Scryfall fallback) ====================
@@ -898,7 +972,7 @@ async function checkApi() {
     const timer = setTimeout(() => ctrl.abort(), 5000);
     const j = await fetchJson(`${API_BASE}/health.php`, { signal: ctrl.signal, cache: 'no-store' });
     clearTimeout(timer);
-    if (j && j.ok) apiStatus = { available: true, db: !!j.db, identify: !!j.identify, compare: !!(j.compare ?? j.identify) };
+    if (j && j.ok) apiStatus = { available: true, db: !!j.db, identify: !!j.identify, compare: !!(j.compare ?? j.identify), accounts: !!j.accounts };
   } catch (e) {
     apiStatus = { available: false, db: false, identify: false, compare: false };
   }
@@ -1135,6 +1209,8 @@ function renderDeckSelect() {
   ).join('');
   document.getElementById('deckNameHeader').textContent = activeDeck().name;
   document.title = `${activeDeck().name} · MTG Commander KB`;
+  const shareBtn = document.getElementById('shareBtn');
+  if (shareBtn) shareBtn.textContent = activeDeck().shareId ? `Shared · ${activeDeck().shareId}` : 'Share';
   const desc = document.getElementById('deckDesc');
   if (desc && document.activeElement !== desc) {
     desc.value = activeDeck().description || '';
@@ -1364,24 +1440,27 @@ function renderCompareTab() {
   const result = document.getElementById('compareResult');
   if (!selA || !selB || !btn) return;
 
-  const enough = state.decks.length >= 2;
+  const enough = state.decks.length >= 2 || !!sharedDeck;
   const activeIdx = Math.max(0, state.decks.findIndex(d => d.id === state.activeDeckId));
   const wantA = comparePick('compareA', activeIdx);
-  const wantB = comparePick('compareB', activeIdx === 0 ? 1 : 0);
+  let wantB = comparePick('compareB', activeIdx === 0 ? 1 : 0);
+  if (sharedDeck && (selB.value === sharedDeck.id || !selB.value || state.decks.length < 2)) wantB = sharedDeck.id;
   const options = (selected) => state.decks.map(d =>
     `<option value="${d.id}"${d.id === selected ? ' selected' : ''}>${escapeHtml(d.name)} (${cardCount(d.cards)})</option>`
   ).join('');
   selA.innerHTML = options(wantA);
+  const sharedOpt = sharedDeck ? `<option value="${sharedDeck.id}"${wantB === sharedDeck.id ? ' selected' : ''}>👤 ${escapeHtml(sharedDeck.name)} (${cardCount(sharedDeck.cards)}) · @${escapeHtml(sharedDeck.owner.username)}</option>` : '';
   selB.innerHTML = options(wantB === wantA && state.decks.length > 1
     ? (state.decks.find(d => d.id !== wantA) || {}).id
-    : wantB);
+    : wantB) + sharedOpt;
+  if (sharedDeck && wantB === sharedDeck.id) selB.value = sharedDeck.id;
 
   const ready = enough && apiStatus.compare && !comparing;
   btn.disabled = !ready;
   btn.textContent = comparing ? 'Comparing…' : 'Compare decks';
   if (chip) {
     if (!enough) {
-      chip.textContent = 'Make a second deck first';
+      chip.textContent = 'Make a second deck, or load a friend\'s deck ID';
       chip.className = 'api-chip';
     } else if (!apiStatus.compare) {
       chip.textContent = '● needs the server API with an Anthropic key';
@@ -1393,7 +1472,7 @@ function renderCompareTab() {
   }
 
   if (result && !result.innerHTML && !enough) {
-    result.innerHTML = '<div class="empty-state"><p>You only have one deck.</p><p>Duplicate it or import another list on the <strong>My Deck</strong> tab, then come back.</p></div>';
+    result.innerHTML = '<div class="empty-state"><p>You only have one deck.</p><p>Duplicate it or import another list on the <strong>My Deck</strong> tab, or paste a friend\'s deck ID above.</p></div>';
   }
 }
 
@@ -1405,8 +1484,9 @@ function comparePayload(deck) {
 }
 
 async function runCompare() {
+  const bId = document.getElementById('compareB').value;
   const a = state.decks.find(d => d.id === document.getElementById('compareA').value);
-  const b = state.decks.find(d => d.id === document.getElementById('compareB').value);
+  const b = sharedDeck && bId === sharedDeck.id ? sharedDeck : state.decks.find(d => d.id === bId);
   const result = document.getElementById('compareResult');
   if (!a || !b) { showToast('Pick two decks'); return; }
   if (a.id === b.id) { showToast('Pick two different decks'); return; }
@@ -2435,6 +2515,374 @@ async function scanAddSelected(dest) {
   renderScanTab();
   const where = dest === 'deck' ? activeDeck().name : 'inventory';
   showToast(`Added ${added} card${added === 1 ? '' : 's'} to ${where}${skipped.length ? `; ${skipped.length} already in the deck` : ''}`);
+}
+
+// ==================== PROFILE, SYNC & SHARING ====================
+// Signed-in users keep decks/inventory/wishlist on the server (api/state.php) as one document.
+// The browser copy stays as a working cache so the app is instant and works offline.
+const AUTH_KEY = 'mtg_auth';
+const SYNC_KEY = 'mtg_sync';
+let auth = null;                 // { token, user: {id, username, display_name} }
+let sync = { version: 0, lastJson: '', savedAt: null, status: 'off', error: '' };
+let syncReady = false;           // false until the first pull after load/sign-in
+let syncTimer = null, syncInFlight = false, syncQueued = false;
+let authMode = 'login';
+let sharedDeck = null;           // another player's deck loaded by ID for Compare
+
+function loadAuth() {
+  try { auth = JSON.parse(localStorage.getItem(AUTH_KEY)); } catch (e) { auth = null; }
+  if (auth && (!auth.token || !auth.user)) auth = null;
+  try { const m = JSON.parse(localStorage.getItem(SYNC_KEY)); if (m) { sync.version = m.version || 0; sync.savedAt = m.savedAt || null; } } catch (e) {}
+}
+function saveAuth() { if (auth) localStorage.setItem(AUTH_KEY, JSON.stringify(auth)); else localStorage.removeItem(AUTH_KEY); }
+function saveSyncMeta() { localStorage.setItem(SYNC_KEY, JSON.stringify({ version: sync.version, savedAt: sync.savedAt })); }
+
+async function apiCall(path, opts = {}) {
+  const headers = Object.assign({}, opts.headers || {});
+  if (auth && auth.token) headers['X-Auth-Token'] = auth.token;
+  let body = opts.body;
+  if (opts.json !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.json); }
+  const resp = await fetch(`${API_BASE}/${path}`, { method: opts.method || (opts.json !== undefined ? 'POST' : 'GET'), headers, body });
+  const j = await resp.json().catch(() => ({}));
+  if (!resp.ok || j.ok === false) {
+    const e = new Error(j.error || `Server error ${resp.status}`);
+    e.status = resp.status; e.body = j;
+    throw e;
+  }
+  return j;
+}
+
+function isPristineState() {
+  return state.decks.length === 1 && !state.inventory.length && !state.wishlist.length
+    && !state.decks[0].description && JSON.stringify(state.decks[0].cards) === JSON.stringify(PRECON_DECK);
+}
+
+function adoptServerState(s, version) {
+  state = normalizeState(s);
+  bindActive();
+  sync.version = version;
+  sync.lastJson = JSON.stringify(state);
+  sync.savedAt = Date.now();
+  saveSyncMeta();
+  try { localStorage.setItem(STORAGE_KEY, sync.lastJson); } catch (e) {}
+  renderAll();
+  renderCompareTab();
+  renderProfileBtn('ok');
+}
+
+function scheduleSync() {
+  if (!auth || !syncReady) return;
+  renderProfileBtn('pending');
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(pushState, 1200);
+}
+
+async function pushState() {
+  clearTimeout(syncTimer);
+  if (!auth || !syncReady) return;
+  if (syncInFlight) { syncQueued = true; return; }
+  const json = JSON.stringify(state);
+  if (json === sync.lastJson) { renderProfileBtn('ok'); return; }
+  syncInFlight = true;
+  try {
+    const j = await apiCall('state.php', { json: { state, base_version: sync.version } });
+    sync.version = j.version; sync.lastJson = json; sync.savedAt = Date.now(); sync.error = '';
+    saveSyncMeta();
+    renderProfileBtn('ok');
+  } catch (e) {
+    if (e.status === 409 && e.body && e.body.state) {
+      adoptServerState(e.body.state, e.body.version);
+      showToast('Loaded newer data saved from another device');
+    } else if (e.status === 401) {
+      signOutLocal();
+      showToast('Session expired, please sign in again');
+    } else {
+      sync.error = e.message;
+      renderProfileBtn('error');
+    }
+  } finally {
+    syncInFlight = false;
+    if (syncQueued) { syncQueued = false; scheduleSync(); }
+  }
+}
+
+// First load with a saved session: take the server copy when it is newer, else push ours.
+async function pullState() {
+  if (!auth) { syncReady = true; renderProfileBtn(); return; }
+  if (!apiStatus.available) { syncReady = true; renderProfileBtn('error'); return; }
+  renderProfileBtn('pending');
+  try {
+    const j = await apiCall('state.php');
+    if (j.state && j.version > sync.version) {
+      adoptServerState(j.state, j.version);
+    } else if (j.state) {
+      sync.version = j.version;
+      sync.lastJson = ''; // local may hold offline edits; push them (same version, accepted)
+    } else {
+      sync.version = 0; sync.lastJson = '';
+    }
+    syncReady = true;
+    scheduleSync();
+    renderProfileBtn('ok');
+  } catch (e) {
+    syncReady = true;
+    if (e.status === 401) { signOutLocal(); showToast('Session expired, please sign in again'); }
+    else { sync.error = e.message; renderProfileBtn('error'); }
+  }
+}
+
+async function checkRemoteState() {
+  if (!auth || !syncReady || syncInFlight || !apiStatus.available) return;
+  try {
+    const j = await apiCall('state.php');
+    if (j.state && j.version > sync.version && JSON.stringify(state) === sync.lastJson) {
+      adoptServerState(j.state, j.version);
+      showToast('Updated from your other device');
+    }
+  } catch (e) {}
+}
+
+function signOutLocal() {
+  auth = null; saveAuth();
+  sync = { version: 0, lastJson: '', savedAt: null, status: 'off', error: '' };
+  saveSyncMeta();
+  renderProfileBtn();
+  renderProfile();
+}
+
+async function logout() {
+  try { await apiCall('auth.php?action=logout', { json: {} }); } catch (e) {}
+  signOutLocal();
+  closeProfile();
+  showToast('Signed out. Your data stays on this device.');
+}
+
+async function submitAuth(e) {
+  e.preventDefault();
+  const username = document.getElementById('authUser').value.trim();
+  const password = document.getElementById('authPass').value;
+  const nameEl = document.getElementById('authName');
+  const btn = document.getElementById('authSubmit');
+  const err = document.getElementById('authError');
+  err.textContent = '';
+  if (!username || !password) { err.textContent = 'Username and password are required.'; return false; }
+  if (!apiStatus.available) { err.textContent = 'The server API is not reachable right now.'; return false; }
+  btn.disabled = true;
+  try {
+    const j = await apiCall(`auth.php?action=${authMode}`, { json: { username, password, display_name: nameEl ? nameEl.value.trim() : '' } });
+    auth = { token: j.token, user: j.user };
+    saveAuth();
+    await afterSignIn();
+  } catch (ex) {
+    err.textContent = ex.message;
+  } finally {
+    btn.disabled = false;
+  }
+  return false;
+}
+
+async function afterSignIn() {
+  syncReady = false;
+  let j = { state: null, version: 0 };
+  try { j = await apiCall('state.php'); } catch (e) {}
+  if (j.state) {
+    let useServer = true;
+    if (!isPristineState()) {
+      const n = (j.state.decks || []).length;
+      useServer = confirm(`Your profile already has ${n} deck${n === 1 ? '' : 's'} saved.\n\nOK = use the profile's data here (this device's unsaved decks are replaced)\nCancel = upload this device's data to the profile (replacing what the profile has)`);
+    }
+    if (useServer) adoptServerState(j.state, j.version);
+    else { sync.version = j.version; sync.lastJson = ''; }
+  } else {
+    sync.version = 0; sync.lastJson = '';
+  }
+  syncReady = true;
+  scheduleSync();
+  renderProfile();
+  renderProfileBtn('ok');
+  renderDeckSelect();
+  showToast(`Signed in as ${auth.user.display_name}`);
+}
+
+function renderProfileBtn(status) {
+  const btn = document.getElementById('profileBtn');
+  if (!btn) return;
+  if (status) sync.status = status;
+  if (!auth) {
+    btn.className = 'profile-btn signed-out';
+    btn.innerHTML = 'Sign in';
+    return;
+  }
+  const initial = (auth.user.display_name || auth.user.username || '?').trim().charAt(0).toUpperCase();
+  const dot = sync.status === 'pending' ? 'pending' : sync.status === 'error' ? 'error' : 'ok';
+  btn.className = 'profile-btn';
+  btn.innerHTML = `<span class="avatar">${escapeHtml(initial)}</span><span class="pname">${escapeHtml(auth.user.display_name || auth.user.username)}</span><span class="sync-dot ${dot}" title="${dot === 'ok' ? 'Synced' : dot === 'pending' ? 'Saving…' : 'Not synced: ' + escapeHtml(sync.error)}"></span>`;
+}
+
+function openProfile() { renderProfile(); document.getElementById('profileModal').classList.add('active'); document.body.style.overflow = 'hidden'; }
+function closeProfile() { document.getElementById('profileModal').classList.remove('active'); document.body.style.overflow = ''; }
+function setAuthMode(mode) { authMode = mode; renderProfile(); setTimeout(() => { const u = document.getElementById('authUser'); if (u) u.focus(); }, 50); }
+
+function timeAgo(ts) {
+  if (!ts) return 'never';
+  const s = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (s < 10) return 'just now';
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return new Date(ts).toLocaleDateString();
+}
+
+async function renderProfile() {
+  const panel = document.getElementById('profilePanel');
+  if (!panel) return;
+  if (!auth) {
+    const reg = authMode === 'register';
+    panel.innerHTML = `<div class="modal-details">
+      <h2>Your profile</h2>
+      <p class="section-subtitle" style="margin-bottom:0">Keep your decks, inventory and wishlist on the server and use them from any device. Share a deck ID so friends can compare against it.</p>
+      <div class="seg"><button class="seg-btn${reg ? '' : ' active'}" onclick="setAuthMode('login')">Sign in</button><button class="seg-btn${reg ? ' active' : ''}" onclick="setAuthMode('register')">Create profile</button></div>
+      <form class="auth-form" onsubmit="return submitAuth(event)">
+        <input id="authUser" placeholder="Username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        ${reg ? '<input id="authName" placeholder="Display name (optional)" autocomplete="nickname">' : ''}
+        <input id="authPass" type="password" placeholder="${reg ? 'Password (8+ characters)' : 'Password'}" autocomplete="${reg ? 'new-password' : 'current-password'}" required>
+        <div class="auth-error" id="authError">${apiStatus.accounts === false ? 'Profiles are not available on this server yet.' : ''}</div>
+        <button type="submit" id="authSubmit">${reg ? 'Create profile' : 'Sign in'}</button>
+      </form>
+      <div class="modal-actions" style="padding:14px 0 0;border:none"><button class="btn-secondary" onclick="closeProfile()">Close</button></div>
+    </div>`;
+    return;
+  }
+  const u = auth.user;
+  const dot = sync.status === 'pending' ? 'pending' : sync.status === 'error' ? 'error' : 'ok';
+  const syncText = dot === 'pending' ? 'Saving…' : dot === 'error' ? `Not synced: ${sync.error}` : `Synced · saved ${timeAgo(sync.savedAt)}`;
+  panel.innerHTML = `<div class="modal-details">
+    <div class="profile-head"><div class="avatar">${escapeHtml((u.display_name || u.username).charAt(0).toUpperCase())}</div><div><h2>${escapeHtml(u.display_name)}</h2><div class="modal-type" style="margin:0">@${escapeHtml(u.username)}</div></div></div>
+    <div class="profile-sync"><span class="sync-dot ${dot}"></span><span>${escapeHtml(syncText)}</span></div>
+    <h3>Shared decks</h3>
+    <div id="shareList"><div class="section-subtitle">Loading…</div></div>
+    <div class="modal-actions" style="padding:16px 0 0">
+      <button class="btn-secondary" onclick="pushState().then(()=>renderProfile())">Sync now</button>
+      <button class="btn-remove" onclick="logout()">Sign out</button>
+      <button class="btn-secondary" onclick="closeProfile()" style="flex:1 1 100%">Close</button>
+    </div>
+  </div>`;
+  try {
+    const j = await apiCall('decks.php?action=mine');
+    const list = document.getElementById('shareList');
+    if (!list) return;
+    if (!j.shares.length) { list.innerHTML = '<div class="section-subtitle" style="margin:0">None yet. Open a deck and press <strong>Share</strong> to get an ID.</div>'; return; }
+    list.innerHTML = j.shares.map(sh => `<div class="share-row">
+      <span class="share-name">${escapeHtml(sh.name)}<span style="color:var(--text-dim);font-size:.72rem"> · ${sh.views} view${sh.views === '1' || sh.views === 1 ? '' : 's'}</span></span>
+      <span class="share-id">${escapeHtml(sh.share_id)}</span>
+      <button class="btn-sm" onclick="copyText('${escapeStr(sh.share_id)}','Deck ID copied')">Copy</button>
+      <button class="btn-sm btn-sm-danger" onclick="unshareDeck('${escapeStr(sh.deck_id)}')" title="Stop sharing">✕</button>
+    </div>`).join('');
+  } catch (e) {
+    const list = document.getElementById('shareList');
+    if (list) list.innerHTML = `<div class="section-subtitle" style="margin:0">Could not load: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+function copyText(text, msg) {
+  const done = () => showToast(msg || 'Copied');
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done).catch(() => prompt('Copy this:', text));
+  else prompt('Copy this:', text);
+}
+
+function shareUrl(id) { return `${location.origin}${location.pathname}?deck=${id}`; }
+
+async function shareDeck() {
+  if (!auth) { openProfile(); showToast('Sign in to share a deck'); return; }
+  const d = activeDeck();
+  if (d.shareId) { showShareSheet(d); return; }
+  if (!d.cards.length) { showToast('Add some cards first'); return; }
+  try {
+    await pushState();
+    const j = await apiCall('decks.php?action=share', { json: { deck_id: d.id, deck: d } });
+    d.shareId = j.share_id;
+    persist();
+    renderDeckSelect();
+    showShareSheet(d);
+  } catch (e) {
+    showToast('Could not share: ' + e.message);
+  }
+}
+
+function showShareSheet(d) {
+  const panel = document.getElementById('profilePanel');
+  panel.innerHTML = `<div class="modal-details">
+    <h2>${escapeHtml(d.name)} is shared</h2>
+    <p class="section-subtitle">Anyone with this ID can load the deck on their Compare tab or import a copy. It always shows your latest saved version.</p>
+    <div class="share-big"><span class="share-id">${escapeHtml(d.shareId)}</span><p>${escapeHtml(shareUrl(d.shareId))}</p></div>
+    <div class="modal-actions" style="padding:0;border:none">
+      <button class="btn-add" onclick="copyText('${escapeStr(d.shareId)}','Deck ID copied')">Copy ID</button>
+      <button class="btn-secondary" onclick="copyText('${escapeStr(shareUrl(d.shareId))}','Link copied')">Copy link</button>
+      <button class="btn-remove" onclick="unshareDeck('${escapeStr(d.id)}');closeProfile()">Stop sharing</button>
+      <button class="btn-secondary" onclick="closeProfile()">Close</button>
+    </div>
+  </div>`;
+  document.getElementById('profileModal').classList.add('active');
+  document.body.style.overflow = 'hidden';
+}
+
+async function unshareDeck(deckId) {
+  try {
+    await apiCall('decks.php?action=unshare', { json: { deck_id: deckId } });
+    const d = state.decks.find(x => x.id === deckId);
+    if (d) { delete d.shareId; persist(); renderDeckSelect(); }
+    showToast('Sharing stopped');
+    renderProfile();
+  } catch (e) { showToast('Could not stop sharing: ' + e.message); }
+}
+
+async function loadSharedDeck(idArg) {
+  const input = document.getElementById('sharedDeckId');
+  const id = String(idArg || input.value).trim().toUpperCase();
+  const info = document.getElementById('sharedDeckInfo');
+  if (!/^[A-Z2-9]{8}$/.test(id)) { info.textContent = 'A deck ID is 8 letters and digits.'; return; }
+  input.value = id;
+  info.textContent = 'Loading…';
+  try {
+    const j = await apiCall(`decks.php?id=${encodeURIComponent(id)}`);
+    const d = j.deck;
+    sharedDeck = { id: `shared:${id}`, shareId: id, name: d.name, description: d.description || '', cards: d.cards || [], owner: d.owner, updated_at: d.updated_at };
+    info.innerHTML = `<span>👤 <strong>${escapeHtml(d.name)}</strong> by ${escapeHtml(d.owner.display_name)} (@${escapeHtml(d.owner.username)}) · ${cardCount(sharedDeck.cards)} cards</span>
+      <button class="btn-sm" onclick="importSharedDeck()">Import a copy</button>
+      <button class="btn-sm" onclick="clearSharedDeck()">Remove</button>`;
+    document.getElementById('compareResult').innerHTML = '';
+    renderCompareTab();
+    document.getElementById('compareB').value = sharedDeck.id;
+  } catch (e) {
+    sharedDeck = null;
+    info.textContent = e.status === 404 ? 'No shared deck with that ID.' : `Could not load: ${e.message}`;
+    renderCompareTab();
+  }
+}
+
+function clearSharedDeck() {
+  sharedDeck = null;
+  document.getElementById('sharedDeckInfo').textContent = '';
+  document.getElementById('sharedDeckId').value = '';
+  renderCompareTab();
+}
+
+function importSharedDeck() {
+  if (!sharedDeck) return;
+  const deck = makeDeck(`${sharedDeck.name} (from @${sharedDeck.owner.username})`, clone(sharedDeck.cards));
+  deck.description = sharedDeck.description;
+  state.decks.push(deck);
+  switchDeck(deck.id);
+  activateTab('deck');
+  showToast(`Imported "${deck.name}"`);
+}
+
+function handleDeepLink() {
+  const id = new URLSearchParams(location.search).get('deck');
+  if (!id) return;
+  activateTab('compare');
+  loadSharedDeck(id);
+  history.replaceState(null, '', location.pathname);
 }
 
 // ==================== CARD DETAIL MODAL ====================

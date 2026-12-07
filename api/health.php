@@ -30,6 +30,7 @@ json_out([
     'db_error' => $pdo ? null : db_error(),
     'identify' => !empty($cfg['anthropic']['api_key']) && function_exists('curl_init'),
     'compare' => !empty($cfg['anthropic']['api_key']) && function_exists('curl_init'),
+    'accounts' => $pdo !== null,
     'passcode' => $cfg['app_passcode'] !== '',
     'model' => $cfg['anthropic']['model'],
     'php' => PHP_VERSION,

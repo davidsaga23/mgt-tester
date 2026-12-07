@@ -1,4 +1,4 @@
-# Deploy index.html to mtg.davidsaga.com over FTPS.
+# Deploy index.html and the api/ PHP backend to mtg.davidsaga.com over FTPS.
 #
 # Runs on every push to main and from the Actions tab ("Run workflow").
 #
@@ -6,6 +6,9 @@
 #   FTP_SERVER     the FTP server name (cPanel -> FTP Accounts -> Configure FTP Client)
 #   FTP_USERNAME   an FTP account scoped to the /mtg document root
 #   FTP_PASSWORD   its password
+#
+# api/config.php (database + API keys) is created by hand on the server and is
+# never uploaded or deleted by this workflow. See README.md.
 
 name: Deploy
 
@@ -51,4 +54,6 @@ jobs:
             **/.git*
             **/.git*/**
             .github/**
+            .claude/**
             **/*.md
+            api/config.php

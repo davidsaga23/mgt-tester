@@ -1,0 +1,10 @@
+# Never serve the config files directly, even though PHP would execute them silently.
+<Files "config.php">
+    Require all denied
+</Files>
+<Files "config.example.php">
+    Require all denied
+</Files>
+<Files "bootstrap.php">
+    Require all denied
+</Files>

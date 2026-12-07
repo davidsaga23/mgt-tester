@@ -1,0 +1,5 @@
+# Server secrets: created by hand on the cPanel host, never committed or deployed.
+api/config.php
+
+# Local tooling
+.claude/

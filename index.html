@@ -886,6 +886,40 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .mana-karsten-row .k-status{font-size:.72rem}
 .mana-karsten-row .k-ok{color:#30d158}
 .mana-karsten-row .k-low{color:#ff453a}
+/* COMBO & SYNERGY (Phase 4.2) */
+.combo-panel{position:fixed;inset:0;z-index:900;background:var(--bg);overflow-y:auto;transform:translateX(100%);transition:transform .3s ease;padding:16px 16px 80px}
+.combo-panel.open{transform:translateX(0)}
+.combo-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.combo-head h3{margin:0;font-size:1.1rem;color:var(--gold)}
+.combo-tabs{display:flex;gap:6px;margin-bottom:14px}
+.combo-tab{padding:6px 12px;border-radius:16px;font-size:.78rem;background:var(--bg2);color:var(--text-muted);cursor:pointer;border:1px solid var(--border)}
+.combo-tab.active{background:var(--purple);color:#fff;border-color:var(--purple)}
+.combo-tab .badge{display:inline-block;min-width:16px;padding:0 5px;margin-left:4px;border-radius:10px;font-size:.68rem;font-weight:700;background:rgba(255,255,255,.2);text-align:center}
+.combo-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px}
+.combo-card-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.combo-card-title{font-weight:600;font-size:.88rem;color:var(--text)}
+.combo-card-id{font-size:.68rem;color:var(--text-muted);font-family:var(--mono)}
+.combo-cards-row{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px}
+.combo-chip{padding:3px 8px;border-radius:12px;font-size:.72rem;background:var(--bg3);color:var(--text)}
+.combo-chip.in-deck{background:rgba(48,209,88,.15);color:#30d158;border:1px solid rgba(48,209,88,.3)}
+.combo-chip.missing{background:rgba(255,69,58,.12);color:#ff453a;border:1px solid rgba(255,69,58,.3)}
+.combo-section{margin-bottom:6px}
+.combo-section-label{font-size:.68rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:3px}
+.combo-section-text{font-size:.78rem;color:var(--text);line-height:1.4}
+.combo-results-tags{display:flex;flex-wrap:wrap;gap:4px}
+.combo-result-tag{padding:2px 8px;border-radius:10px;font-size:.7rem;background:rgba(175,130,255,.15);color:var(--purple);border:1px solid rgba(175,130,255,.3)}
+.combo-missing-note{margin-top:8px;padding:8px 10px;background:rgba(255,214,10,.08);border:1px solid rgba(255,214,10,.2);border-radius:8px;font-size:.76rem;color:var(--gold)}
+.combo-missing-note strong{font-weight:600}
+.combo-empty{text-align:center;padding:40px 20px;color:var(--text-muted);font-size:.88rem}
+.combo-empty .icon{font-size:2rem;margin-bottom:8px}
+.combo-loading{text-align:center;padding:40px 20px;color:var(--text-muted)}
+.combo-loading .spinner{display:inline-block;width:24px;height:24px;border:2px solid var(--border);border-top-color:var(--purple);border-radius:50%;animation:spin 1s linear infinite}
+.combo-synergy{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px}
+.combo-synergy-head{font-weight:600;font-size:.85rem;color:var(--text);margin-bottom:4px}
+.combo-synergy-desc{font-size:.78rem;color:var(--text-muted);line-height:1.4}
+.combo-synergy-cards{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.combo-link{color:var(--purple);text-decoration:none;font-size:.72rem}
+.combo-link:hover{text-decoration:underline}
 .ftu-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;animation:fadeIn .3s ease}
 .ftu-overlay.hidden{display:none}
 .ftu-container{width:90%;max-width:380px;max-height:85vh;overflow-y:auto;text-align:center}
@@ -982,6 +1016,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
         <button class="btn-sm" id="historyBtn" onclick="toggleHistory()">📜 History</button>
         <button class="btn-sm" id="powerBtn" onclick="togglePowerPanel()">⚡ Power</button>
         <button class="btn-sm" id="manaBtn" onclick="toggleManaPanel()">🌊 Mana</button>
+        <button class="btn-sm" id="comboBtn" onclick="toggleComboPanel()">🔗 Combos</button>
         <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share deck</button>
         <button class="btn-sm" id="copyLinkBtn" onclick="copyDeckLink()">Copy Deck URL</button>
         <button class="btn-sm" id="shareUrlBtn" onclick="shareDeckUrl()" style="display:none">Share URL…</button>
@@ -996,6 +1031,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
     <div id="historyPanel" class="history-panel"></div>
     <div id="powerPanel" class="power-panel"></div>
     <div id="manaPanel" class="mana-panel"></div>
+    <div id="comboPanel" class="combo-panel"></div>
     <div id="importPanel" class="import-panel" style="display:none">
       <p class="section-subtitle">Paste a decklist, one card per line like <code>1 Sol Ring</code>. Mark your commander with <code>*CMDR*</code> or list it under a <code>// Commander</code> line. Set codes like <code>(C24) 123</code> are ignored.</p>
       <input type="text" id="importName" placeholder="Deck name" autocomplete="off">
@@ -6313,6 +6349,395 @@ function generateManaSuggestions(analysis) {
   }
 
   return suggestions.slice(0, 6); // cap at 6 suggestions
+}
+
+// ==================== COMBO & SYNERGY (Phase 4.2) ====================
+const COMBO_CACHE_KEY = 'mtg_combo_cache_v1';
+const COMBO_STALE_MS = 12 * 3600 * 1000; // 12h
+let comboData = null; // { included:[], almostIncluded:[], fetchedAt }
+let comboTab = 'included'; // 'included' | 'almost' | 'synergy'
+let comboLoading = false;
+
+function getComboCache(deckId) {
+  try {
+    const raw = localStorage.getItem(COMBO_CACHE_KEY);
+    if (!raw) return null;
+    const cache = JSON.parse(raw);
+    const entry = cache[deckId];
+    if (!entry) return null;
+    if (Date.now() - entry.fetchedAt > COMBO_STALE_MS) return null;
+    return entry;
+  } catch { return null; }
+}
+
+function setComboCache(deckId, data) {
+  try {
+    let cache = {};
+    try { cache = JSON.parse(localStorage.getItem(COMBO_CACHE_KEY) || '{}'); } catch {}
+    cache[deckId] = { ...data, fetchedAt: Date.now() };
+    // Keep only 10 most recent
+    const keys = Object.keys(cache);
+    if (keys.length > 10) {
+      keys.sort((a, b) => (cache[a].fetchedAt || 0) - (cache[b].fetchedAt || 0));
+      keys.slice(0, keys.length - 10).forEach(k => delete cache[k]);
+    }
+    localStorage.setItem(COMBO_CACHE_KEY, JSON.stringify(cache));
+  } catch {}
+}
+
+async function fetchCombos(deck) {
+  if (!deck || !deck.cards || deck.cards.length === 0) return { included: [], almostIncluded: [] };
+
+  const commanders = deck.cards.filter(c => c.isCommander).map(c => c.name);
+  const mainCards = deck.cards.filter(c => !c.isCommander).map(c => ({ card: c.name, quantity: c.qty || 1 }));
+
+  // Also include commanders in the main list so the API can match them in combos
+  const allCards = [
+    ...commanders.map(n => ({ card: n, quantity: 1 })),
+    ...mainCards
+  ];
+
+  const url = 'https://backend.commanderspellbook.com/find-my-combos/';
+  const body = {
+    commanders: commanders,
+    main: allCards
+  };
+
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json'
+    },
+    body: JSON.stringify(body)
+  });
+
+  if (!resp.ok) throw new Error(`Commander Spellbook API returned ${resp.status}`);
+
+  const json = await resp.json();
+  return {
+    included: json.results?.included || json.included || [],
+    almostIncluded: json.results?.almostIncluded || json.almostIncluded || []
+  };
+}
+
+function toggleComboPanel() {
+  const panel = document.getElementById('comboPanel');
+  const isOpen = panel.classList.contains('open');
+  // Close other panels
+  document.querySelectorAll('.power-panel.open, .mana-panel.open').forEach(p => p.classList.remove('open'));
+  if (isOpen) {
+    panel.classList.remove('open');
+  } else {
+    panel.classList.add('open');
+    const deck = activeDeck();
+    if (!deck) { renderComboPanel(); return; }
+    const cached = getComboCache(deck.id);
+    if (cached) {
+      comboData = cached;
+      renderComboPanel();
+    } else {
+      loadCombos();
+    }
+  }
+}
+
+async function loadCombos() {
+  const deck = activeDeck();
+  if (!deck) return;
+  comboLoading = true;
+  comboData = null;
+  renderComboPanel();
+  try {
+    const result = await fetchCombos(deck);
+    comboData = result;
+    setComboCache(deck.id, result);
+  } catch (err) {
+    console.error('Combo fetch error:', err);
+    comboData = { included: [], almostIncluded: [], error: err.message };
+  }
+  comboLoading = false;
+  renderComboPanel();
+}
+
+function parseComboVariant(v) {
+  // Commander Spellbook API returns variants with uses[], produces[], description, etc.
+  // Handle both old and new API shapes
+  const cards = (v.uses || v.cards || []).map(c => {
+    if (typeof c === 'string') return { name: c };
+    return { name: c.card?.name || c.name || c.card || 'Unknown', zoneLocations: c.zoneLocations || '' };
+  });
+  const prerequisites = v.otherPrerequisites || v.prerequisites || v.prereqs || '';
+  const description = v.description || v.steps || '';
+  const produces = v.produces || v.results || [];
+  const id = v.id || v.variant || '';
+  const identity = v.identity || v.colorIdentity || '';
+  const spellbookUrl = id ? `https://commanderspellbook.com/combo/${id}` : '';
+  return { cards, prerequisites, description, produces, id, identity, spellbookUrl };
+}
+
+function renderComboPanel() {
+  const panel = document.getElementById('comboPanel');
+  const deck = activeDeck();
+  if (!deck) {
+    panel.innerHTML = '<div class="combo-empty"><div class="icon">🔗</div>No deck selected</div>';
+    return;
+  }
+
+  if (comboLoading) {
+    panel.innerHTML = `
+      <div class="combo-head"><h3>🔗 Combo Finder</h3><button class="btn-sm" onclick="toggleComboPanel()">Close</button></div>
+      <div class="combo-loading"><div class="spinner"></div><p>Scanning Commander Spellbook for combos…</p><p style="font-size:.72rem;color:var(--text-muted)">Checking ${deck.cards.length} cards</p></div>`;
+    return;
+  }
+
+  if (!comboData) {
+    panel.innerHTML = `
+      <div class="combo-head"><h3>🔗 Combo Finder</h3><button class="btn-sm" onclick="toggleComboPanel()">Close</button></div>
+      <div class="combo-empty"><div class="icon">🔗</div><p>Tap "Scan" to find combos in your deck</p><button class="btn-sm btn-primary" onclick="loadCombos()">Scan for Combos</button></div>`;
+    return;
+  }
+
+  if (comboData.error) {
+    panel.innerHTML = `
+      <div class="combo-head"><h3>🔗 Combo Finder</h3><button class="btn-sm" onclick="toggleComboPanel()">Close</button></div>
+      <div class="combo-empty"><div class="icon">⚠️</div><p>Couldn't reach Commander Spellbook</p><p style="font-size:.76rem">${escapeHtml(comboData.error)}</p><button class="btn-sm btn-primary" onclick="loadCombos()">Retry</button></div>`;
+    return;
+  }
+
+  const deckCardNames = new Set(deck.cards.map(c => c.name.toLowerCase()));
+  const included = comboData.included || [];
+  const almost = comboData.almostIncluded || [];
+
+  // Build synergy detections from deck itself
+  const synergies = detectSynergies(deck);
+
+  let html = `<div class="combo-head"><h3>🔗 Combo Finder</h3><div><button class="btn-sm" onclick="loadCombos()" title="Rescan">↻</button> <button class="btn-sm" onclick="toggleComboPanel()">Close</button></div></div>`;
+
+  // Tabs
+  html += `<div class="combo-tabs">`;
+  html += `<div class="combo-tab${comboTab === 'included' ? ' active' : ''}" onclick="comboTab='included';renderComboPanel()">Complete<span class="badge">${included.length}</span></div>`;
+  html += `<div class="combo-tab${comboTab === 'almost' ? ' active' : ''}" onclick="comboTab='almost';renderComboPanel()">Near Miss<span class="badge">${almost.length}</span></div>`;
+  html += `<div class="combo-tab${comboTab === 'synergy' ? ' active' : ''}" onclick="comboTab='synergy';renderComboPanel()">Synergies<span class="badge">${synergies.length}</span></div>`;
+  html += `</div>`;
+
+  if (comboTab === 'included') {
+    if (included.length === 0) {
+      html += '<div class="combo-empty"><div class="icon">✨</div>No complete combos found in this deck.<br><span style="font-size:.76rem;color:var(--text-muted)">Check the Near Miss tab for combos you\'re close to completing.</span></div>';
+    } else {
+      html += included.slice(0, 25).map(v => renderComboCard(v, deckCardNames, false)).join('');
+      if (included.length > 25) html += `<p style="text-align:center;color:var(--text-muted);font-size:.78rem">…and ${included.length - 25} more combos</p>`;
+    }
+  } else if (comboTab === 'almost') {
+    if (almost.length === 0) {
+      html += '<div class="combo-empty"><div class="icon">🧩</div>No near-miss combos found.<br><span style="font-size:.76rem;color:var(--text-muted)">Your deck doesn\'t have cards close to forming known combos.</span></div>';
+    } else {
+      // Sort by fewest missing cards first
+      const sorted = [...almost].sort((a, b) => {
+        const aMissing = countMissing(a, deckCardNames);
+        const bMissing = countMissing(b, deckCardNames);
+        return aMissing - bMissing;
+      });
+      html += sorted.slice(0, 20).map(v => renderComboCard(v, deckCardNames, true)).join('');
+      if (sorted.length > 20) html += `<p style="text-align:center;color:var(--text-muted);font-size:.78rem">…and ${sorted.length - 20} more near misses</p>`;
+    }
+  } else {
+    if (synergies.length === 0) {
+      html += '<div class="combo-empty"><div class="icon">🤝</div>Add more cards to detect synergies.</div>';
+    } else {
+      html += synergies.map(s => `
+        <div class="combo-synergy">
+          <div class="combo-synergy-head">${escapeHtml(s.name)}</div>
+          <div class="combo-synergy-desc">${escapeHtml(s.desc)}</div>
+          <div class="combo-synergy-cards">${s.cards.map(c => `<span class="combo-chip in-deck">${escapeHtml(c)}</span>`).join('')}</div>
+        </div>`).join('');
+    }
+  }
+
+  html += `<p style="text-align:center;margin-top:12px"><a class="combo-link" href="https://commanderspellbook.com/" target="_blank" rel="noopener">Powered by Commander Spellbook ↗</a></p>`;
+  panel.innerHTML = html;
+}
+
+function countMissing(variant, deckCardNames) {
+  const parsed = parseComboVariant(variant);
+  return parsed.cards.filter(c => !deckCardNames.has(c.name.toLowerCase())).length;
+}
+
+function renderComboCard(variant, deckCardNames, showMissing) {
+  const c = parseComboVariant(variant);
+  const inDeck = c.cards.filter(x => deckCardNames.has(x.name.toLowerCase()));
+  const missing = c.cards.filter(x => !deckCardNames.has(x.name.toLowerCase()));
+
+  let html = `<div class="combo-card">`;
+  html += `<div class="combo-card-head"><span class="combo-card-title">${c.cards.length}-Card Combo</span>`;
+  if (c.spellbookUrl) html += `<a class="combo-link" href="${c.spellbookUrl}" target="_blank" rel="noopener">View ↗</a>`;
+  html += `</div>`;
+
+  // Card chips
+  html += `<div class="combo-cards-row">`;
+  c.cards.forEach(card => {
+    const inD = deckCardNames.has(card.name.toLowerCase());
+    html += `<span class="combo-chip ${inD ? 'in-deck' : 'missing'}">${inD ? '✓' : '✕'} ${escapeHtml(card.name)}</span>`;
+  });
+  html += `</div>`;
+
+  // Prerequisites
+  if (c.prerequisites && c.prerequisites.trim()) {
+    html += `<div class="combo-section"><div class="combo-section-label">Prerequisites</div><div class="combo-section-text">${escapeHtml(c.prerequisites)}</div></div>`;
+  }
+
+  // Steps
+  if (c.description && c.description.trim()) {
+    const stepsText = c.description.length > 200 ? c.description.substring(0, 200) + '…' : c.description;
+    html += `<div class="combo-section"><div class="combo-section-label">Steps</div><div class="combo-section-text">${escapeHtml(stepsText)}</div></div>`;
+  }
+
+  // Results/Produces
+  if (c.produces && c.produces.length > 0) {
+    const results = c.produces.map(p => typeof p === 'string' ? p : (p.name || p.feature || JSON.stringify(p)));
+    html += `<div class="combo-section"><div class="combo-section-label">Result</div><div class="combo-results-tags">${results.map(r => `<span class="combo-result-tag">${escapeHtml(r)}</span>`).join('')}</div></div>`;
+  }
+
+  // Missing card callout for near misses
+  if (showMissing && missing.length > 0) {
+    html += `<div class="combo-missing-note"><strong>Missing ${missing.length} card${missing.length > 1 ? 's' : ''}:</strong> ${missing.map(m => escapeHtml(m.name)).join(', ')}</div>`;
+  }
+
+  html += `</div>`;
+  return html;
+}
+
+// ==================== SYNERGY DETECTION (Phase 4.2) ====================
+function detectSynergies(deck) {
+  if (!deck || !deck.cards || deck.cards.length < 2) return [];
+  const synergies = [];
+  const cards = deck.cards;
+  const names = cards.map(c => c.name);
+  const nameSet = new Set(names.map(n => n.toLowerCase()));
+
+  // Build data: group by type, keyword presence
+  const byType = {};
+  const withKeywords = {};
+  const creatures = [];
+  const artifacts = [];
+  const enchantments = [];
+
+  cards.forEach(c => {
+    const cached = cachedCard(c.name);
+    if (!cached) return;
+    const oracle = (cached.oracle_text || '').toLowerCase();
+    const typeLine = (cached.type_line || c.type || '').toLowerCase();
+
+    if (typeLine.includes('creature')) creatures.push(c.name);
+    if (typeLine.includes('artifact')) artifacts.push(c.name);
+    if (typeLine.includes('enchantment')) enchantments.push(c.name);
+
+    // Track subtypes
+    const subtypes = typeLine.split('—').pop();
+    if (subtypes) {
+      subtypes.trim().split(/\s+/).forEach(st => {
+        const sub = st.trim().toLowerCase();
+        if (sub && sub.length > 1) {
+          if (!byType[sub]) byType[sub] = [];
+          byType[sub].push(c.name);
+        }
+      });
+    }
+
+    // Track keywords
+    const keywordPatterns = ['sacrifice', 'draw a card', 'gain life', 'lose life', 'deals damage', 'destroy', 'exile', 'counter', 'return.*graveyard', 'enters the battlefield', 'dies', 'token', 'counter on', '+1/+1 counter', 'mill', 'discard'];
+    keywordPatterns.forEach(kw => {
+      if (oracle.match(new RegExp(kw))) {
+        if (!withKeywords[kw]) withKeywords[kw] = [];
+        withKeywords[kw].push(c.name);
+      }
+    });
+  });
+
+  // Tribal synergy: 5+ creatures of same type
+  Object.entries(byType).forEach(([type, cards]) => {
+    if (cards.length >= 5 && type !== 'creature') {
+      synergies.push({
+        name: `${type.charAt(0).toUpperCase() + type.slice(1)} Tribal (${cards.length})`,
+        desc: `You have ${cards.length} ${type}s, enough for a tribal strategy. Cards that buff or reference ${type}s will be extra powerful.`,
+        cards: cards.slice(0, 8)
+      });
+    }
+  });
+
+  // Aristocrats: sacrifice + dies triggers
+  const sacCards = withKeywords['sacrifice'] || [];
+  const diesCards = withKeywords['dies'] || [];
+  if (sacCards.length >= 2 && diesCards.length >= 2) {
+    const allAristo = [...new Set([...sacCards, ...diesCards])];
+    synergies.push({
+      name: `Aristocrats Engine (${allAristo.length})`,
+      desc: 'You have sacrifice outlets and death triggers, forming an aristocrats-style value engine.',
+      cards: allAristo.slice(0, 8)
+    });
+  }
+
+  // ETB synergy: enters the battlefield
+  const etbCards = withKeywords['enters the battlefield'] || [];
+  if (etbCards.length >= 4) {
+    synergies.push({
+      name: `ETB Value (${etbCards.length})`,
+      desc: 'Multiple cards with enter-the-battlefield effects. Blink/flicker effects would amplify these.',
+      cards: etbCards.slice(0, 8)
+    });
+  }
+
+  // Token synergy
+  const tokenCards = withKeywords['token'] || [];
+  if (tokenCards.length >= 4) {
+    synergies.push({
+      name: `Token Generation (${tokenCards.length})`,
+      desc: 'Several cards create or reference tokens. Cards that buff all creatures or give anthems will scale well here.',
+      cards: tokenCards.slice(0, 8)
+    });
+  }
+
+  // +1/+1 counter synergy
+  const counterCards = withKeywords['+1/+1 counter'] || [];
+  if (counterCards.length >= 3) {
+    synergies.push({
+      name: `+1/+1 Counter Theme (${counterCards.length})`,
+      desc: 'Multiple cards interact with +1/+1 counters. Proliferate and counter-doubling effects would be strong additions.',
+      cards: counterCards.slice(0, 8)
+    });
+  }
+
+  // Graveyard recursion
+  const gravCards = withKeywords['return.*graveyard'] || [];
+  if (gravCards.length >= 3) {
+    synergies.push({
+      name: `Graveyard Recursion (${gravCards.length})`,
+      desc: 'Cards that return from or interact with the graveyard. Self-mill and dredge effects would feed this engine.',
+      cards: gravCards.slice(0, 8)
+    });
+  }
+
+  // Mill synergy
+  const millCards = withKeywords['mill'] || [];
+  if (millCards.length >= 3) {
+    synergies.push({
+      name: `Mill Strategy (${millCards.length})`,
+      desc: 'Cards that mill opponents or yourself. Can be a win condition or fuel graveyard strategies.',
+      cards: millCards.slice(0, 8)
+    });
+  }
+
+  // Draw engine
+  const drawCards = withKeywords['draw a card'] || [];
+  if (drawCards.length >= 5) {
+    synergies.push({
+      name: `Draw Engine (${drawCards.length})`,
+      desc: 'You have strong card draw density. This keeps your hand full and finds your key pieces.',
+      cards: drawCards.slice(0, 8)
+    });
+  }
+
+  return synergies;
 }
 
 // ==================== PODS / PLAYGROUPS (Phase 3.1) ====================

@@ -920,6 +920,53 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .combo-synergy-cards{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .combo-link{color:var(--purple);text-decoration:none;font-size:.72rem}
 .combo-link:hover{text-decoration:underline}
+/* AI DECK SUGGESTIONS (Phase 4.3) */
+.suggest-panel{position:fixed;inset:0;z-index:900;background:var(--bg);overflow-y:auto;transform:translateX(100%);transition:transform .3s ease;padding:16px 16px 80px}
+.suggest-panel.open{transform:translateX(0)}
+.suggest-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.suggest-head h3{margin:0;font-size:1.1rem;color:var(--gold)}
+.suggest-tabs{display:flex;gap:6px;margin-bottom:14px}
+.suggest-tab{padding:6px 12px;border-radius:16px;font-size:.78rem;background:var(--bg2);color:var(--text-muted);cursor:pointer;border:1px solid var(--border)}
+.suggest-tab.active{background:var(--gold);color:#000;border-color:var(--gold)}
+.suggest-tab .badge{display:inline-block;min-width:16px;padding:0 5px;margin-left:4px;border-radius:10px;font-size:.68rem;font-weight:700;background:rgba(0,0,0,.2);text-align:center}
+.suggest-category{margin-bottom:16px}
+.suggest-category-title{font-size:.82rem;font-weight:700;color:var(--gold);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px}
+.suggest-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px}
+.suggest-card-img{width:42px;height:58px;border-radius:4px;object-fit:cover;flex-shrink:0;background:var(--bg3)}
+.suggest-card-info{flex:1;min-width:0}
+.suggest-card-name{font-weight:600;font-size:.84rem;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.suggest-card-type{font-size:.7rem;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.suggest-card-meta{display:flex;gap:8px;margin-top:3px;font-size:.7rem;color:var(--text-muted)}
+.suggest-card-price{color:#30d158;font-weight:600}
+.suggest-card-rank{color:var(--purple-light)}
+.suggest-card-actions{flex-shrink:0;display:flex;gap:4px}
+.suggest-add-btn{padding:4px 10px;border-radius:8px;font-size:.72rem;background:var(--gold);color:#000;border:none;cursor:pointer;font-weight:600}
+.suggest-add-btn:active{opacity:.7}
+.suggest-upgrade{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px}
+.suggest-upgrade-current{font-size:.82rem;color:var(--text);margin-bottom:6px}
+.suggest-upgrade-current .label{font-size:.68rem;text-transform:uppercase;letter-spacing:.5px;color:var(--text-muted);font-weight:600;display:block;margin-bottom:2px}
+.suggest-upgrade-reason{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.68rem;margin-bottom:8px}
+.suggest-upgrade-reason.expensive{background:rgba(255,69,58,.12);color:#ff453a;border:1px solid rgba(255,69,58,.3)}
+.suggest-upgrade-reason.unpopular{background:rgba(255,214,10,.1);color:var(--gold);border:1px solid rgba(255,214,10,.25)}
+.suggest-alt{display:flex;align-items:center;gap:8px;padding:6px 8px;background:var(--bg3);border-radius:8px;margin-bottom:4px}
+.suggest-alt-info{flex:1;min-width:0}
+.suggest-alt-name{font-size:.8rem;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.suggest-alt-meta{font-size:.68rem;color:var(--text-muted)}
+.suggest-swap-btn{padding:3px 8px;border-radius:8px;font-size:.7rem;background:var(--purple);color:#fff;border:none;cursor:pointer;font-weight:600}
+.suggest-swap-btn:active{opacity:.7}
+.suggest-cmdr{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;display:flex;gap:10px}
+.suggest-cmdr-img{width:60px;height:84px;border-radius:6px;object-fit:cover;flex-shrink:0;background:var(--bg3)}
+.suggest-cmdr-info{flex:1}
+.suggest-cmdr-name{font-weight:700;font-size:.9rem;color:var(--text)}
+.suggest-cmdr-type{font-size:.72rem;color:var(--text-muted);margin-bottom:4px}
+.suggest-cmdr-match{font-size:.76rem;color:#30d158;font-weight:600;margin-bottom:2px}
+.suggest-cmdr-colors{display:flex;gap:3px;margin-top:4px}
+.suggest-mana-pip{width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:.6rem;font-weight:700;color:#fff}
+.suggest-empty{text-align:center;padding:40px 20px;color:var(--text-muted);font-size:.88rem}
+.suggest-empty .icon{font-size:2rem;margin-bottom:8px}
+.suggest-loading{text-align:center;padding:40px 20px;color:var(--text-muted)}
+.suggest-loading .spinner{display:inline-block;width:24px;height:24px;border:2px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin 1s linear infinite}
+.suggest-note{font-size:.72rem;color:var(--text-muted);text-align:center;margin-top:12px;padding:8px;background:var(--bg2);border-radius:8px}
 .ftu-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;animation:fadeIn .3s ease}
 .ftu-overlay.hidden{display:none}
 .ftu-container{width:90%;max-width:380px;max-height:85vh;overflow-y:auto;text-align:center}
@@ -1017,6 +1064,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
         <button class="btn-sm" id="powerBtn" onclick="togglePowerPanel()">⚡ Power</button>
         <button class="btn-sm" id="manaBtn" onclick="toggleManaPanel()">🌊 Mana</button>
         <button class="btn-sm" id="comboBtn" onclick="toggleComboPanel()">🔗 Combos</button>
+        <button class="btn-sm" id="suggestBtn" onclick="toggleSuggestPanel()">💡 Suggest</button>
         <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share deck</button>
         <button class="btn-sm" id="copyLinkBtn" onclick="copyDeckLink()">Copy Deck URL</button>
         <button class="btn-sm" id="shareUrlBtn" onclick="shareDeckUrl()" style="display:none">Share URL…</button>
@@ -1032,6 +1080,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
     <div id="powerPanel" class="power-panel"></div>
     <div id="manaPanel" class="mana-panel"></div>
     <div id="comboPanel" class="combo-panel"></div>
+    <div id="suggestPanel" class="suggest-panel"></div>
     <div id="importPanel" class="import-panel" style="display:none">
       <p class="section-subtitle">Paste a decklist, one card per line like <code>1 Sol Ring</code>. Mark your commander with <code>*CMDR*</code> or list it under a <code>// Commander</code> line. Set codes like <code>(C24) 123</code> are ignored.</p>
       <input type="text" id="importName" placeholder="Deck name" autocomplete="off">
@@ -6738,6 +6787,418 @@ function detectSynergies(deck) {
   }
 
   return synergies;
+}
+
+// ==================== AI DECK SUGGESTIONS (Phase 4.3) ====================
+const SUGGEST_CACHE_KEY = 'mtg_suggest_cache_v1';
+const SUGGEST_STALE_MS = 24 * 3600 * 1000; // 24h
+
+let suggestData = null;
+let suggestTab = 'top'; // 'top' | 'upgrades' | 'commanders'
+let suggestLoading = false;
+let suggestPanelOpen = false;
+
+function getSuggestCache(deckId) {
+  try {
+    const all = JSON.parse(localStorage.getItem(SUGGEST_CACHE_KEY) || '{}');
+    const entry = all[deckId];
+    if (entry && Date.now() - entry.ts < SUGGEST_STALE_MS) return entry.data;
+  } catch(e) {}
+  return null;
+}
+
+function setSuggestCache(deckId, data) {
+  try {
+    const all = JSON.parse(localStorage.getItem(SUGGEST_CACHE_KEY) || '{}');
+    const keys = Object.keys(all);
+    if (keys.length > 8) delete all[keys[0]];
+    all[deckId] = { data, ts: Date.now() };
+    localStorage.setItem(SUGGEST_CACHE_KEY, JSON.stringify(all));
+  } catch(e) {}
+}
+
+function toggleSuggestPanel() {
+  suggestPanelOpen = !suggestPanelOpen;
+  const panel = document.getElementById('suggestPanel');
+  if (suggestPanelOpen) {
+    const deck = activeDeck();
+    if (!deck) return;
+    const cached = getSuggestCache(deck.id);
+    if (cached) {
+      suggestData = cached;
+      renderSuggestPanel();
+    } else {
+      suggestData = null;
+      renderSuggestPanel();
+      loadSuggestions();
+    }
+    panel.classList.add('open');
+  } else {
+    panel.classList.remove('open');
+  }
+}
+
+async function loadSuggestions() {
+  const deck = activeDeck();
+  if (!deck) return;
+  suggestLoading = true;
+  renderSuggestPanel();
+  try {
+    const [topCards, upgrades, commanders] = await Promise.all([
+      fetchTopCards(deck),
+      findUpgrades(deck),
+      suggestCommanders(deck)
+    ]);
+    suggestData = { topCards, upgrades, commanders };
+    setSuggestCache(deck.id, suggestData);
+  } catch(e) {
+    console.error('Suggest error:', e);
+    suggestData = { topCards: [], upgrades: [], commanders: [] };
+  }
+  suggestLoading = false;
+  renderSuggestPanel();
+}
+
+async function scryfallSearch(query, limit = 10) {
+  const url = `https://api.scryfall.com/cards/search?q=${encodeURIComponent(query)}&order=edhrec&dir=asc&page=1`;
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) return [];
+    const data = await resp.json();
+    return (data.data || []).slice(0, limit);
+  } catch(e) { return []; }
+}
+
+function getCommanderColorIdentity(deck) {
+  const commander = deck.cards.find(c => c.isCommander);
+  if (!commander) return { name: null, colors: [], idStr: 'c' };
+  const cached = cachedCard(commander.name);
+  const ci = cached?.color_identity || [];
+  return { name: commander.name, colors: ci, idStr: ci.length ? ci.join('').toLowerCase() : 'c' };
+}
+
+function getDeckCardNames(deck) {
+  return new Set(deck.cards.map(c => c.name.toLowerCase()));
+}
+
+function mapScryfallCard(c) {
+  return {
+    name: c.name,
+    type_line: c.type_line || '',
+    mana_cost: c.mana_cost || '',
+    cmc: c.cmc || 0,
+    price: c.prices?.usd || c.prices?.usd_foil || null,
+    edhrec_rank: c.edhrec_rank || 99999,
+    image: c.image_uris?.small || c.card_faces?.[0]?.image_uris?.small || '',
+    oracle_text: c.oracle_text || c.card_faces?.map(f => f.oracle_text).join('\n') || '',
+    scryfall_uri: c.scryfall_uri || ''
+  };
+}
+
+// --- TOP CARDS TAB ---
+async function fetchTopCards(deck) {
+  const { colors, idStr, name: cmdrName } = getCommanderColorIdentity(deck);
+  if (!cmdrName) return [];
+  const deckNames = getDeckCardNames(deck);
+  const categories = [
+    { label: 'Creatures', q: `f:commander id<=${idStr} t:creature -t:basic -is:funny` },
+    { label: 'Instants & Sorceries', q: `f:commander id<=${idStr} (t:instant or t:sorcery) -is:funny` },
+    { label: 'Artifacts & Enchantments', q: `f:commander id<=${idStr} (t:artifact or t:enchantment) -t:creature -is:funny` },
+    { label: 'Lands', q: `f:commander id<=${idStr} t:land -t:basic -is:funny` }
+  ];
+
+  const results = [];
+  for (let i = 0; i < categories.length; i++) {
+    const cards = await scryfallSearch(categories[i].q, 25);
+    const filtered = cards
+      .filter(c => !deckNames.has(c.name.toLowerCase()))
+      .slice(0, 8)
+      .map(mapScryfallCard);
+    results.push({ category: categories[i].label, cards: filtered });
+    if (i < categories.length - 1) await new Promise(r => setTimeout(r, 120));
+  }
+  return results;
+}
+
+// --- UPGRADES TAB ---
+async function findUpgrades(deck) {
+  const { idStr } = getCommanderColorIdentity(deck);
+  const deckNames = getDeckCardNames(deck);
+  const candidates = [];
+
+  for (const card of deck.cards) {
+    if (card.isCommander || card.isBasic) continue;
+    const cc = cachedCard(card.name);
+    if (!cc) continue;
+    const rank = cc.edhrec_rank || 99999;
+    const price = parseFloat(cc.price_usd) || 0;
+    if (price > 8) {
+      candidates.push({ name: card.name, type_line: cc.type_line || card.type, cmc: cc.cmc || 0, price, edhrec_rank: rank, reason: 'expensive', mana_cost: cc.mana_cost || '' });
+    } else if (rank > 8000) {
+      candidates.push({ name: card.name, type_line: cc.type_line || card.type, cmc: cc.cmc || 0, price, edhrec_rank: rank, reason: 'unpopular', mana_cost: cc.mana_cost || '' });
+    }
+  }
+
+  candidates.sort((a, b) => {
+    if (a.reason === 'expensive' && b.reason !== 'expensive') return -1;
+    if (b.reason === 'expensive' && a.reason !== 'expensive') return 1;
+    return a.reason === 'expensive' ? b.price - a.price : a.edhrec_rank - b.edhrec_rank;
+  });
+
+  const top = candidates.slice(0, 6);
+  const upgrades = [];
+
+  for (let i = 0; i < top.length; i++) {
+    const card = top[i];
+    const mainType = (card.type_line.split('—')[0] || '').trim().split(/\s+/).pop().toLowerCase();
+    if (!mainType || mainType === 'card') continue;
+    let q;
+    if (card.reason === 'expensive') {
+      q = `f:commander id<=${idStr} t:${mainType} cmc<=${card.cmc + 1} usd<${Math.max(card.price * 0.5, 1).toFixed(0)} -is:funny`;
+    } else {
+      q = `f:commander id<=${idStr} t:${mainType} cmc<=${card.cmc + 1} -is:funny`;
+    }
+    const results = await scryfallSearch(q, 15);
+    const alts = results
+      .filter(c => !deckNames.has(c.name.toLowerCase()) && c.name.toLowerCase() !== card.name.toLowerCase())
+      .slice(0, 3)
+      .map(mapScryfallCard);
+    if (alts.length) upgrades.push({ current: card, alternatives: alts });
+    if (i < top.length - 1) await new Promise(r => setTimeout(r, 120));
+  }
+  return upgrades;
+}
+
+// --- COMMANDERS TAB ---
+async function suggestCommanders(deck) {
+  const inventory = state.inventory || [];
+  const deckCards = deck.cards || [];
+  const allCards = [...new Set([...inventory.map(c => c.name), ...deckCards.map(c => c.name)])];
+  if (allCards.length < 5) return [];
+
+  // Count color representation in collection
+  const colorCounts = { W: 0, U: 0, B: 0, R: 0, G: 0 };
+  for (const name of allCards) {
+    const cc = cachedCard(name);
+    if (!cc?.color_identity) continue;
+    cc.color_identity.forEach(c => { if (colorCounts[c] !== undefined) colorCounts[c]++; });
+  }
+
+  // Find top 2 color combinations
+  const sorted = Object.entries(colorCounts).sort((a, b) => b[1] - a[1]);
+  const topColors = sorted.filter(([, count]) => count > 0).slice(0, 3).map(([c]) => c);
+  if (!topColors.length) return [];
+  const idStr = topColors.join('').toLowerCase();
+
+  // Search for popular commanders in those colors
+  const q = `f:commander t:legendary t:creature id=${idStr} is:commander -is:funny`;
+  const results = await scryfallSearch(q, 20);
+
+  const currentCmdr = deck.cards.find(c => c.isCommander)?.name?.toLowerCase();
+  const commanders = results
+    .filter(c => c.name.toLowerCase() !== currentCmdr)
+    .slice(0, 8)
+    .map(c => {
+      const ci = c.color_identity || [];
+      // Count how many owned cards fit this commander's color identity
+      let matchCount = 0;
+      for (const name of allCards) {
+        const cc = cachedCard(name);
+        if (!cc?.color_identity) continue;
+        if (cc.color_identity.every(col => ci.includes(col))) matchCount++;
+      }
+      return { ...mapScryfallCard(c), color_identity: ci, matchCount };
+    })
+    .sort((a, b) => b.matchCount - a.matchCount);
+
+  return commanders;
+}
+
+// --- RENDER ---
+function renderSuggestPanel() {
+  const panel = document.getElementById('suggestPanel');
+  if (!panel) return;
+  const deck = activeDeck();
+
+  let html = `<div class="suggest-head"><h3>💡 AI Suggestions</h3><button class="btn-sm" onclick="toggleSuggestPanel()">✕</button></div>`;
+
+  if (suggestLoading) {
+    html += `<div class="suggest-loading"><div class="spinner"></div><p>Analyzing deck and searching for suggestions…</p></div>`;
+    panel.innerHTML = html;
+    return;
+  }
+
+  if (!suggestData) {
+    html += `<div class="suggest-empty"><div class="icon">💡</div><p>Loading suggestions…</p></div>`;
+    panel.innerHTML = html;
+    return;
+  }
+
+  const topCount = suggestData.topCards?.reduce((s, cat) => s + cat.cards.length, 0) || 0;
+  const upgradeCount = suggestData.upgrades?.length || 0;
+  const cmdrCount = suggestData.commanders?.length || 0;
+
+  html += `<div class="suggest-tabs">`;
+  html += `<div class="suggest-tab ${suggestTab === 'top' ? 'active' : ''}" onclick="suggestTab='top';renderSuggestPanel()">Top Cards<span class="badge">${topCount}</span></div>`;
+  html += `<div class="suggest-tab ${suggestTab === 'upgrades' ? 'active' : ''}" onclick="suggestTab='upgrades';renderSuggestPanel()">Upgrades<span class="badge">${upgradeCount}</span></div>`;
+  html += `<div class="suggest-tab ${suggestTab === 'commanders' ? 'active' : ''}" onclick="suggestTab='commanders';renderSuggestPanel()">Commanders<span class="badge">${cmdrCount}</span></div>`;
+  html += `</div>`;
+
+  if (suggestTab === 'top') {
+    html += renderTopCardsTab(suggestData.topCards, deck);
+  } else if (suggestTab === 'upgrades') {
+    html += renderUpgradesTab(suggestData.upgrades);
+  } else {
+    html += renderCommandersTab(suggestData.commanders);
+  }
+
+  html += `<div class="suggest-note">Suggestions based on EDHREC popularity rankings via Scryfall. Refresh by closing and reopening after 24h cache expires.</div>`;
+  html += `<p style="text-align:center;margin-top:8px"><button class="btn-sm" onclick="suggestData=null;localStorage.removeItem('${SUGGEST_CACHE_KEY}');loadSuggestions()">🔄 Refresh</button></p>`;
+
+  panel.innerHTML = html;
+}
+
+function renderTopCardsTab(topCards, deck) {
+  if (!topCards || !topCards.length) return `<div class="suggest-empty"><div class="icon">🔍</div><p>No commander found. Add a commander to get suggestions.</p></div>`;
+  let html = '';
+  for (const cat of topCards) {
+    if (!cat.cards.length) continue;
+    html += `<div class="suggest-category"><div class="suggest-category-title">${escapeHtml(cat.category)}</div>`;
+    for (const card of cat.cards) {
+      html += renderSuggestCard(card);
+    }
+    html += `</div>`;
+  }
+  if (!html) return `<div class="suggest-empty"><div class="icon">✨</div><p>Your deck already has all the top picks!</p></div>`;
+  return html;
+}
+
+function renderSuggestCard(card) {
+  const priceStr = card.price ? `$${parseFloat(card.price).toFixed(2)}` : '';
+  const rankStr = card.edhrec_rank < 99999 ? `#${card.edhrec_rank}` : '';
+  const imgHtml = card.image ? `<img class="suggest-card-img" src="${card.image}" alt="" loading="lazy">` : `<div class="suggest-card-img"></div>`;
+  const safeName = escapeHtml(card.name).replace(/'/g, "\\'");
+  return `<div class="suggest-card">
+    ${imgHtml}
+    <div class="suggest-card-info">
+      <div class="suggest-card-name">${escapeHtml(card.name)}</div>
+      <div class="suggest-card-type">${escapeHtml(card.type_line)}</div>
+      <div class="suggest-card-meta">
+        ${priceStr ? `<span class="suggest-card-price">${priceStr}</span>` : ''}
+        ${rankStr ? `<span class="suggest-card-rank">EDHREC ${rankStr}</span>` : ''}
+        ${card.mana_cost ? `<span>${formatManaCost(card.mana_cost)}</span>` : ''}
+      </div>
+    </div>
+    <div class="suggest-card-actions">
+      <button class="suggest-add-btn" onclick="suggestAddCard('${safeName}')">+ Add</button>
+    </div>
+  </div>`;
+}
+
+function formatManaCost(cost) {
+  if (!cost) return '';
+  return cost.replace(/\{([^}]+)\}/g, (_, s) => {
+    const sym = s.replace('/', '');
+    return `<span style="font-size:.7rem">{${sym}}</span>`;
+  });
+}
+
+function renderUpgradesTab(upgrades) {
+  if (!upgrades || !upgrades.length) return `<div class="suggest-empty"><div class="icon">👍</div><p>No clear upgrades found. Your deck looks solid!</p></div>`;
+  let html = '';
+  for (const up of upgrades) {
+    const reasonLabel = up.current.reason === 'expensive' ? 'High price' : 'Low popularity';
+    const reasonClass = up.current.reason === 'expensive' ? 'expensive' : 'unpopular';
+    html += `<div class="suggest-upgrade">`;
+    html += `<div class="suggest-upgrade-current"><span class="label">Current card</span>${escapeHtml(up.current.name)} · ${up.current.price ? '$' + up.current.price.toFixed(2) : 'no price'}</div>`;
+    html += `<span class="suggest-upgrade-reason ${reasonClass}">${reasonLabel}</span>`;
+    for (const alt of up.alternatives) {
+      const altPrice = alt.price ? '$' + parseFloat(alt.price).toFixed(2) : '—';
+      const rankStr = alt.edhrec_rank < 99999 ? `EDHREC #${alt.edhrec_rank}` : '';
+      const safeName = escapeHtml(alt.name).replace(/'/g, "\\'");
+      const safeOld = escapeHtml(up.current.name).replace(/'/g, "\\'");
+      html += `<div class="suggest-alt">
+        <div class="suggest-alt-info">
+          <div class="suggest-alt-name">${escapeHtml(alt.name)}</div>
+          <div class="suggest-alt-meta">${altPrice} ${rankStr ? '· ' + rankStr : ''}</div>
+        </div>
+        <button class="suggest-swap-btn" onclick="suggestSwapCard('${safeOld}','${safeName}')">Swap</button>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+  return html;
+}
+
+function renderCommandersTab(commanders) {
+  if (!commanders || !commanders.length) return `<div class="suggest-empty"><div class="icon">👑</div><p>Add more cards to your inventory or deck to get commander suggestions.</p></div>`;
+  const COLOR_HEX_MAP = { W: '#F9FAF4', U: '#0E68AB', B: '#150B00', R: '#D3202A', G: '#00733E' };
+  let html = `<p style="font-size:.78rem;color:var(--text-muted);margin-bottom:12px">Commanders that match the most cards in your collection and current deck:</p>`;
+  for (const cmdr of commanders) {
+    const imgHtml = cmdr.image ? `<img class="suggest-cmdr-img" src="${cmdr.image}" alt="" loading="lazy">` : `<div class="suggest-cmdr-img"></div>`;
+    const pips = (cmdr.color_identity || []).map(c =>
+      `<span class="suggest-mana-pip" style="background:${COLOR_HEX_MAP[c] || '#888'};${c === 'W' ? 'color:#333;border:1px solid #ccc' : ''}">${c}</span>`
+    ).join('');
+    html += `<div class="suggest-cmdr">
+      ${imgHtml}
+      <div class="suggest-cmdr-info">
+        <div class="suggest-cmdr-name">${escapeHtml(cmdr.name)}</div>
+        <div class="suggest-cmdr-type">${escapeHtml(cmdr.type_line)}</div>
+        <div class="suggest-cmdr-match">${cmdr.matchCount} cards match</div>
+        <div class="suggest-cmdr-colors">${pips}</div>
+        ${cmdr.price ? `<div style="font-size:.7rem;color:var(--text-muted);margin-top:2px">$${parseFloat(cmdr.price).toFixed(2)}</div>` : ''}
+      </div>
+    </div>`;
+  }
+  return html;
+}
+
+// --- ACTIONS ---
+function suggestAddCard(name) {
+  const deck = activeDeck();
+  if (!deck) return;
+  if (deck.cards.find(c => c.name.toLowerCase() === name.toLowerCase())) {
+    showToast('Already in deck');
+    return;
+  }
+  deck.cards.push({ name, qty: 1, type: '', subtype: '', isCommander: false, isBasic: false, paid: 0, category: '' });
+  saveDeck();
+  renderAll();
+  showToast(`Added ${name}`);
+  // Update suggestions to reflect the change
+  const cached = getSuggestCache(deck.id);
+  if (cached && cached.topCards) {
+    for (const cat of cached.topCards) {
+      cat.cards = cat.cards.filter(c => c.name.toLowerCase() !== name.toLowerCase());
+    }
+    setSuggestCache(deck.id, cached);
+    suggestData = cached;
+    renderSuggestPanel();
+  }
+}
+
+function suggestSwapCard(oldName, newName) {
+  const deck = activeDeck();
+  if (!deck) return;
+  const idx = deck.cards.findIndex(c => c.name.toLowerCase() === oldName.toLowerCase());
+  if (idx === -1) { showToast('Card not found in deck'); return; }
+  if (deck.cards.find(c => c.name.toLowerCase() === newName.toLowerCase())) {
+    showToast('Already in deck');
+    return;
+  }
+  deck.cards.splice(idx, 1);
+  deck.cards.push({ name: newName, qty: 1, type: '', subtype: '', isCommander: false, isBasic: false, paid: 0, category: '' });
+  saveDeck();
+  renderAll();
+  showToast(`Swapped ${oldName} → ${newName}`);
+  // Clear cache so upgrades recalculate
+  try {
+    const all = JSON.parse(localStorage.getItem(SUGGEST_CACHE_KEY) || '{}');
+    delete all[deck.id];
+    localStorage.setItem(SUGGEST_CACHE_KEY, JSON.stringify(all));
+  } catch(e) {}
+  suggestData = null;
+  loadSuggestions();
 }
 
 // ==================== PODS / PLAYGROUPS (Phase 3.1) ====================

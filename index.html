@@ -256,6 +256,36 @@ select option{background:var(--bg2);color:var(--text)}
 .stat-box .stat-num{font-size:1.6rem;font-weight:700;letter-spacing:-.03em;color:var(--text);font-variant-numeric:tabular-nums;line-height:1.1}
 .stat-box .stat-desc{font-size:.62rem;font-weight:600;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em;margin-top:4px}
 
+/* DECK CHARTS */
+.deck-charts{margin-bottom:20px}
+.deck-charts-toggle{display:flex;align-items:center;gap:8px;padding:10px 0;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.deck-charts-toggle .toggle-icon{font-size:.7rem;color:var(--text-muted);transition:transform .2s var(--ease)}
+.deck-charts-toggle.open .toggle-icon{transform:rotate(90deg)}
+.deck-charts-toggle h3{font-size:.82rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em}
+.deck-charts-body{display:none;gap:12px;flex-direction:column}
+.deck-charts-toggle.open + .deck-charts-body{display:flex}
+.chart-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--card-radius);padding:14px 16px 12px;overflow:hidden}
+.chart-card h4{font-size:.72rem;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px}
+.mana-curve{display:flex;align-items:flex-end;gap:4px;height:100px;padding-bottom:22px;position:relative}
+.mana-bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;position:relative;height:100%}
+.mana-bar{width:100%;border-radius:4px 4px 2px 2px;background:var(--purple);min-height:0;transition:height .3s var(--ease);position:absolute;bottom:22px}
+.mana-bar-count{position:absolute;bottom:22px;font-size:.65rem;font-weight:700;color:var(--text);transform:translateY(-6px);opacity:0;transition:opacity .2s}
+.mana-bar-wrap:hover .mana-bar-count,.mana-bar-count.show{opacity:1}
+.mana-bar-label{position:absolute;bottom:0;font-size:.7rem;font-weight:600;color:var(--text-dim);text-align:center}
+.type-breakdown{display:flex;flex-direction:column;gap:6px}
+.type-row{display:flex;align-items:center;gap:8px}
+.type-row-label{font-size:.72rem;font-weight:600;color:var(--text-muted);width:84px;text-align:right;flex-shrink:0}
+.type-row-bar-wrap{flex:1;height:16px;background:var(--surface-2);border-radius:8px;overflow:hidden;position:relative}
+.type-row-bar{height:100%;border-radius:8px;transition:width .4s var(--ease);min-width:0}
+.type-row-count{font-size:.7rem;font-weight:700;color:var(--text);width:28px;text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums}
+.color-pips{display:flex;gap:6px;flex-wrap:wrap}
+.color-pip{display:flex;align-items:center;gap:5px;background:var(--surface-2);border-radius:var(--pill);padding:5px 10px 5px 7px}
+.color-pip-dot{width:14px;height:14px;border-radius:50%;border:1.5px solid rgba(255,255,255,.15);flex-shrink:0}
+.color-pip-count{font-size:.72rem;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.color-pip-label{font-size:.66rem;color:var(--text-dim);font-weight:600}
+.avg-cmc{font-size:.72rem;color:var(--text-muted);margin-top:8px;text-align:center}
+.avg-cmc strong{color:var(--gold);font-weight:700;font-size:.85rem}
+
 /* COMMANDER HERO */
 .commander-feature{position:relative;display:flex;gap:20px;align-items:center;background:linear-gradient(135deg,rgba(124,92,255,.18),rgba(124,92,255,.04) 45%,rgba(232,192,106,.08));border:1px solid rgba(124,92,255,.35);border-radius:var(--r-lg);padding:18px 20px;margin-bottom:20px;overflow:hidden}
 .commander-feature::before{content:'';position:absolute;inset:-40%;background:radial-gradient(circle at 20% 50%,rgba(232,192,106,.18),transparent 35%);pointer-events:none}
@@ -622,6 +652,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
       </div>
     </div>
     <div class="deck-stats" id="deckStats"></div>
+    <div class="deck-charts" id="deckCharts"></div>
     <div class="search-bar">
       <input type="text" id="deckSearchInput" placeholder="Find a card in this deck..." autocomplete="off">
       <button class="clear-btn" onclick="clearDeckSearch()">&times;</button>
@@ -2346,6 +2377,128 @@ function renderDeckTab() {
   </div>`;
 
   document.getElementById('deckContent').innerHTML = html;
+  renderDeckCharts();
+}
+
+// ==================== DECK CHARTS ====================
+const CHART_COLORS = {
+  W: '#f0e6d2', U: '#0e68ab', B: '#3d3229', R: '#d3202a', G: '#00733e',
+  C: '#9a9a9a', multi: 'linear-gradient(135deg, #e8c06a, #7c5cff)'
+};
+const TYPE_COLORS = {
+  creature: '#30d158', planeswalker: '#e8c06a', instant: '#0a84ff',
+  sorcery: '#ff453a', enchantment: '#a78bfa', artifact: '#9a9ab0',
+  battle: '#ff6b35', land: '#6c6c84', unknown: '#4a4a5a'
+};
+
+function renderDeckCharts() {
+  const el = document.getElementById('deckCharts');
+  if (!el) return;
+  const deck = currentDeck;
+  if (!deck || deck.length < 2) { el.innerHTML = ''; return; }
+
+  // Check if charts were toggled open
+  const wasOpen = el.querySelector('.deck-charts-toggle.open') !== null;
+
+  // Gather mana curve data (exclude lands)
+  const nonLands = deck.filter(c => c.type !== 'land');
+  const buckets = [0, 0, 0, 0, 0, 0, 0, 0]; // 0,1,2,3,4,5,6,7+
+  let cmcTotal = 0, cmcCount = 0, needsLoad = false;
+  for (const c of nonLands) {
+    const rec = cachedCard(c.name);
+    if (!rec) { needsLoad = true; continue; }
+    const mv = typeof rec.cmc === 'number' ? Math.round(rec.cmc) : null;
+    if (mv === null) continue;
+    const qty = c.qty || 1;
+    buckets[Math.min(mv, 7)] += qty;
+    cmcTotal += rec.cmc * qty;
+    cmcCount += qty;
+  }
+
+  // Load missing card details
+  if (needsLoad) ensureCardDetails(nonLands);
+
+  const maxBucket = Math.max(...buckets, 1);
+  const avgCmc = cmcCount > 0 ? (cmcTotal / cmcCount).toFixed(2) : '—';
+
+  // Type breakdown
+  const typeData = [];
+  for (const t of TYPE_GROUPS) {
+    const count = cardCount(deck.filter(c => c.type === t.key));
+    if (count > 0) typeData.push({ key: t.key, label: t.label, count });
+  }
+  const maxType = Math.max(...typeData.map(t => t.count), 1);
+
+  // Color identity
+  const colorCounts = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0, multi: 0 };
+  for (const c of deck) {
+    const rec = cachedCard(c.name);
+    if (!rec) continue;
+    const ci = (rec.color_identity && rec.color_identity.length ? rec.color_identity : rec.colors) || [];
+    const qty = c.qty || 1;
+    if (ci.length === 0) colorCounts.C += qty;
+    else if (ci.length >= 2) colorCounts.multi += qty;
+    else colorCounts[ci[0]] += qty;
+  }
+
+  // Build HTML
+  let html = `
+    <div class="deck-charts-toggle${wasOpen ? ' open' : ''}" onclick="this.classList.toggle('open')">
+      <span class="toggle-icon">▶</span>
+      <h3>Deck Analytics</h3>
+    </div>
+    <div class="deck-charts-body">
+      <div class="chart-card">
+        <h4>Mana Curve</h4>
+        <div class="mana-curve">
+          ${buckets.map((count, i) => {
+            const pct = maxBucket > 0 ? (count / maxBucket * 100) : 0;
+            const h = Math.max(pct * 0.78, count > 0 ? 4 : 0);
+            return `<div class="mana-bar-wrap">
+              <div class="mana-bar" style="height:${h}px"></div>
+              <span class="mana-bar-count${count > 0 ? ' show' : ''}" style="bottom:${h + 22}px">${count}</span>
+              <span class="mana-bar-label">${i >= 7 ? '7+' : i}</span>
+            </div>`;
+          }).join('')}
+        </div>
+        <div class="avg-cmc">Average mana value: <strong>${avgCmc}</strong></div>
+      </div>
+      <div class="chart-card">
+        <h4>Card Types</h4>
+        <div class="type-breakdown">
+          ${typeData.map(t => `<div class="type-row">
+            <span class="type-row-label">${t.label}</span>
+            <div class="type-row-bar-wrap">
+              <div class="type-row-bar" style="width:${(t.count / maxType * 100)}%;background:${TYPE_COLORS[t.key] || 'var(--purple)'}"></div>
+            </div>
+            <span class="type-row-count">${t.count}</span>
+          </div>`).join('')}
+        </div>
+      </div>
+      <div class="chart-card">
+        <h4>Color Identity</h4>
+        <div class="color-pips">
+          ${Object.entries(colorCounts).filter(([, v]) => v > 0).map(([k, v]) => {
+            const names = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless', multi: 'Multi' };
+            const bg = CHART_COLORS[k];
+            const dotStyle = k === 'multi'
+              ? `background:linear-gradient(135deg, #e8c06a, #7c5cff);border-color:rgba(255,255,255,.25)`
+              : `background:${bg};border-color:${k === 'W' ? 'rgba(0,0,0,.2)' : 'rgba(255,255,255,.15)'}`;
+            return `<div class="color-pip">
+              <span class="color-pip-dot" style="${dotStyle}"></span>
+              <span class="color-pip-count">${v}</span>
+              <span class="color-pip-label">${names[k]}</span>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>`;
+
+  el.innerHTML = html;
+
+  // Hide charts when searching
+  const searching = !!(document.getElementById('deckSearchInput')?.value || '').trim();
+  el.style.display = searching ? 'none' : '';
 }
 
 function cardGridItem(card, showRemove) {

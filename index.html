@@ -151,6 +151,10 @@ select option{background:var(--bg2);color:var(--text)}
 .card-item .card-label{padding:8px 10px 9px;font-size:.72rem;line-height:1.25}
 .card-item .card-label .card-name{color:var(--text);font-weight:600;letter-spacing:-.01em}
 .card-item .card-label .card-type{color:var(--text-dim);font-size:.64rem;text-transform:capitalize;margin-top:1px}
+.card-item .card-label .card-price{font-size:.62rem;color:var(--gold);font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.card-item .card-label .card-price .card-roi{font-weight:400;margin-left:4px}
+.card-item .card-label .card-price .card-roi.gain{color:#30d158}
+.card-item .card-label .card-price .card-roi.loss{color:#ff453a}
 .card-item .card-qty{position:absolute;top:6px;right:6px;background:rgba(10,10,16,.75);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;border:1px solid var(--line-2);border-radius:var(--pill);min-width:22px;height:22px;padding:0 7px;display:flex;align-items:center;justify-content:center;font-size:.66rem;font-weight:700}
 .card-item .remove-btn{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:rgba(255,69,58,.95);color:#fff;border:none;border-radius:var(--pill);padding:5px 12px;font-size:.7rem;font-weight:700;cursor:pointer;display:none;align-items:center;justify-content:center;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.5);transition:var(--transition)}
 .card-item .remove-btn:hover{background:var(--danger);transform:translateX(-50%) scale(1.05)}
@@ -373,6 +377,18 @@ select option{background:var(--bg2);color:var(--text)}
 .stat-box.stat-action{cursor:pointer}
 .stat-box.stat-action:hover{background:var(--surface-2)}
 .stat-box .stat-num.money{font-size:1.25rem}
+.stat-box .roi-badge{display:inline-block;font-size:.58rem;font-weight:700;padding:1px 5px;border-radius:4px;margin-top:3px;letter-spacing:0}
+.stat-box .roi-badge.gain{background:rgba(48,209,88,.15);color:#30d158}
+.stat-box .roi-badge.loss{background:rgba(255,69,58,.15);color:#ff453a}
+.stat-box .roi-badge.neutral{background:rgba(255,255,255,.08);color:var(--text-dim)}
+.price-movers{margin-top:8px}
+.price-movers h5{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-dim);margin:0 0 6px}
+.price-mover-row{display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line);font-size:.72rem}
+.price-mover-row:last-child{border-bottom:none}
+.price-mover-name{color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.price-mover-val{font-weight:700;font-variant-numeric:tabular-nums;margin-left:8px;white-space:nowrap}
+.price-mover-val.gain{color:#30d158}
+.price-mover-val.loss{color:#ff453a}
 
 /* COMPARE DECKS */
 .compare-pickers{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:end;margin-bottom:12px}
@@ -520,9 +536,10 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
   .commander-feature img{width:168px}
   .modal-card-img{max-width:220px}
   .wish-actions{flex-direction:column}
-  .deck-stats{grid-template-columns:repeat(4,1fr);gap:6px}
+  .deck-stats{grid-template-columns:repeat(3,1fr);gap:6px}
   .stat-box{padding:10px 4px 8px}
   .stat-box .stat-num{font-size:1.25rem}
+  .stat-box .stat-num.money{font-size:1rem}
   .stat-box .stat-desc{font-size:.54rem}
 }
 
@@ -2291,6 +2308,16 @@ function renderDeckTab() {
     ? (cardsPaid(deck.cards) > 0 ? 'Box + singles' : 'Precon box')
     : (invested > 0 ? 'Singles added' : 'Set deck cost');
 
+  const { total: deckMarket, unpriced } = marketValue(currentDeck);
+  let roiBadge = '';
+  if (invested > 0 && deckMarket > 0) {
+    const diff = deckMarket - invested;
+    const pct = ((diff / invested) * 100).toFixed(0);
+    const cls = diff > 0 ? 'gain' : diff < 0 ? 'loss' : 'neutral';
+    const sign = diff > 0 ? '+' : '';
+    roiBadge = `<div class="roi-badge ${cls}">${sign}${pct}% ROI</div>`;
+  }
+
   const stats = document.getElementById('deckStats');
   stats.innerHTML = `
     <div class="stat-box"><div class="stat-num">${totalCards}</div><div class="stat-desc">Total Cards</div></div>
@@ -2300,6 +2327,11 @@ function renderDeckTab() {
     <div class="stat-box stat-action" onclick="setDeckCost()" title="What you paid for this deck">
       <div class="stat-num money">${invested > 0 ? money(invested) : '—'}</div>
       <div class="stat-desc">${investedDesc}</div>
+    </div>
+    <div class="stat-box" title="Current market value from Scryfall prices">
+      <div class="stat-num money">${deckMarket > 0 ? money(deckMarket) : '—'}</div>
+      <div class="stat-desc">Market Value${unpriced > 0 ? ` (${unpriced} ?)` : ''}</div>
+      ${roiBadge}
     </div>
   `;
 
@@ -2492,6 +2524,7 @@ function renderDeckCharts() {
           }).join('')}
         </div>
       </div>
+      ${renderPriceBreakdownChart(deck)}
     </div>`;
 
   el.innerHTML = html;
@@ -2501,11 +2534,94 @@ function renderDeckCharts() {
   el.style.display = searching ? 'none' : '';
 }
 
+function renderPriceBreakdownChart(deck) {
+  const { total: mv, unpriced } = marketValue(deck);
+  if (mv <= 0) return '';
+
+  // Build price list with ROI per card
+  const priced = [];
+  for (const c of deck) {
+    const mp = marketPrice(c.name);
+    if (mp === null) continue;
+    const qty = c.qty || 1;
+    const totalMp = mp * qty;
+    const paid = typeof c.paid === 'number' ? c.paid * qty : null;
+    const diff = paid !== null ? totalMp - paid : null;
+    priced.push({ name: c.name, mp: totalMp, paid, diff, qty });
+  }
+
+  // Sort by market price descending for top-value cards
+  const byValue = [...priced].sort((a, b) => b.mp - a.mp).slice(0, 5);
+
+  // Cards with biggest gains and losses (only if paid data exists)
+  const withROI = priced.filter(c => c.diff !== null && Math.abs(c.diff) >= 0.10);
+  const gainers = [...withROI].filter(c => c.diff > 0).sort((a, b) => b.diff - a.diff).slice(0, 3);
+  const losers = [...withROI].filter(c => c.diff < 0).sort((a, b) => a.diff - b.diff).slice(0, 3);
+
+  let html = `<div class="chart-card"><h4>Price Breakdown</h4>`;
+  html += `<div style="font-size:.72rem;color:var(--text-dim);margin-bottom:10px">
+    Total market: <strong style="color:var(--gold)">${money(mv)}</strong>${unpriced > 0 ? ` · ${unpriced} card${unpriced > 1 ? 's' : ''} unpriced` : ''}
+  </div>`;
+
+  // Most valuable cards
+  if (byValue.length) {
+    html += `<div class="price-movers"><h5>Most Valuable</h5>`;
+    for (const c of byValue) {
+      html += `<div class="price-mover-row">
+        <span class="price-mover-name">${escapeHtml(c.name)}${c.qty > 1 ? ' ×' + c.qty : ''}</span>
+        <span class="price-mover-val">${money(c.mp)}</span>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+
+  // Gainers
+  if (gainers.length) {
+    html += `<div class="price-movers"><h5>Top Gainers</h5>`;
+    for (const c of gainers) {
+      html += `<div class="price-mover-row">
+        <span class="price-mover-name">${escapeHtml(c.name)}</span>
+        <span class="price-mover-val gain">+${money(c.diff)}</span>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+
+  // Losers
+  if (losers.length) {
+    html += `<div class="price-movers"><h5>Losing Value</h5>`;
+    for (const c of losers) {
+      html += `<div class="price-mover-row">
+        <span class="price-mover-name">${escapeHtml(c.name)}</span>
+        <span class="price-mover-val loss">${money(c.diff)}</span>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+
+  html += `</div>`;
+  return html;
+}
+
 function cardGridItem(card, showRemove) {
   const qtyBadge = card.qty > 1 ? `<div class="card-qty">${card.qty}</div>` : '';
   const removeBtn = showRemove && !card.isBasic && !card.isCommander
     ? `<button class="remove-btn" onclick="event.stopPropagation();removeFromDeck('${escapeStr(card.name)}')" title="Move to inventory">↓ Inventory</button>`
     : '';
+  const mp = marketPrice(card.name);
+  let priceLabel = '';
+  if (mp !== null) {
+    let roiSpan = '';
+    if (typeof card.paid === 'number' && card.paid > 0) {
+      const diff = mp - card.paid;
+      if (Math.abs(diff) >= 0.10) {
+        const cls = diff > 0 ? 'gain' : 'loss';
+        const sign = diff > 0 ? '+' : '';
+        roiSpan = `<span class="card-roi ${cls}">${sign}${money(diff)}</span>`;
+      }
+    }
+    priceLabel = `<div class="card-price">${money(mp)}${roiSpan}</div>`;
+  }
   return `<div class="card-item" data-nav="deck" data-card="${escapeHtml(card.name)}" onclick="showCard('${escapeStr(card.name)}','deck')">
     ${qtyBadge}
     <div class="card-img-wrap">
@@ -2515,6 +2631,7 @@ function cardGridItem(card, showRemove) {
     <div class="card-label">
       <div class="card-name">${escapeHtml(card.name)}</div>
       <div class="card-type">${escapeHtml(card.type)}</div>
+      ${priceLabel}
     </div>
   </div>`;
 }

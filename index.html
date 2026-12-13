@@ -264,6 +264,40 @@ select option{background:var(--bg2);color:var(--text)}
 .cat-chart-row .cat-chart-bar-wrap{flex:1;height:16px;background:var(--surface-2);border-radius:8px;overflow:hidden}
 .cat-chart-row .cat-chart-bar{height:100%;border-radius:8px;transition:width .3s var(--ease)}
 .cat-chart-row .cat-chart-count{font-size:.68rem;font-weight:600;color:var(--text-dim);min-width:24px;text-align:right}
+/* Phase 2.2: Budget-Aware Deck Building */
+.owned-tag{position:absolute;top:4px;left:4px;font-size:.55rem;font-weight:700;padding:2px 5px;border-radius:4px;text-transform:uppercase;letter-spacing:.03em;z-index:2;line-height:1.1}
+.owned-tag.in-deck{background:var(--purple);color:#fff}
+.owned-tag.in-inv{background:var(--gold);color:#000}
+.owned-tag.in-wish{background:var(--surface-2);color:var(--text-dim);border:1px solid var(--line)}
+.collection-toggle{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:.76rem;color:var(--text-dim)}
+.collection-toggle input[type="checkbox"]{accent-color:var(--purple);width:16px;height:16px;cursor:pointer}
+.collection-toggle label{cursor:pointer;user-select:none}
+.collection-toggle .coll-count{font-size:.65rem;color:var(--text-muted)}
+.shop-panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin:12px 0;overflow:hidden}
+.shop-header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;cursor:pointer;user-select:none}
+.shop-header h3{font-size:.82rem;font-weight:700;margin:0;color:var(--text)}
+.shop-header .shop-total{font-size:.88rem;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums}
+.shop-header .shop-arrow{font-size:.7rem;color:var(--text-dim);transition:transform .2s var(--ease)}
+.shop-header .shop-arrow.open{transform:rotate(180deg)}
+.shop-body{padding:0 14px 12px;display:none}
+.shop-body.open{display:block}
+.shop-item{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line-2)}
+.shop-item:last-child{border-bottom:none}
+.shop-item img{width:32px;aspect-ratio:488/680;border-radius:4px;object-fit:cover;background:var(--bg3);cursor:pointer;flex-shrink:0}
+.shop-item .shop-name{flex:1;font-size:.76rem;font-weight:600;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shop-item .shop-qty{font-size:.65rem;color:var(--text-dim);white-space:nowrap}
+.shop-item .shop-price{font-size:.76rem;font-weight:700;color:var(--gold);min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.shop-item .shop-wish{background:none;border:none;font-size:.68rem;color:var(--purple);cursor:pointer;padding:2px 6px;border-radius:4px;white-space:nowrap}
+.shop-item .shop-wish:hover{background:var(--surface-2)}
+.shop-empty{font-size:.76rem;color:var(--text-muted);padding:8px 0;text-align:center}
+.budget-alt-section{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.budget-alt-section h4{font-size:.78rem;font-weight:700;color:var(--text);margin:0 0 8px}
+.budget-alt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px}
+.budget-alt-card{text-align:center;cursor:pointer;border-radius:8px;padding:4px;transition:var(--transition)}
+.budget-alt-card:hover{background:var(--surface-2)}
+.budget-alt-card img{width:100%;aspect-ratio:488/680;border-radius:6px;object-fit:cover;background:var(--bg3)}
+.budget-alt-card .alt-name{font-size:.62rem;font-weight:600;color:var(--text);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.budget-alt-card .alt-price{font-size:.6rem;color:var(--gold);font-weight:700}
 .modal-nav{position:fixed;top:50%;transform:translateY(-50%);z-index:210;width:46px;height:66px;border:1px solid var(--line-2);border-radius:14px;background:rgba(20,20,30,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--text);font-size:2rem;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;transition:var(--transition)}
 .modal-nav:hover{background:var(--purple);border-color:transparent}
 .modal-nav:disabled{opacity:.25;cursor:default;background:rgba(20,20,30,.6);border-color:var(--line-2)}
@@ -849,6 +883,11 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
       <span class="filter-chip" data-color="R">Red</span>
       <span class="filter-chip" data-color="G">Green</span>
       <span class="filter-chip" data-color="C">Colorless</span>
+    </div>
+    <div class="collection-toggle" id="collectionToggle" style="display:none">
+      <input type="checkbox" id="ownedOnlyCheck" onchange="refilterSearch()">
+      <label for="ownedOnlyCheck">Only cards I own</label>
+      <span class="coll-count" id="ownedCount"></span>
     </div>
     <div id="searchResults" class="search-results"></div>
   </div>
@@ -2507,6 +2546,9 @@ function renderDeckTab() {
   }
   stats.appendChild(deckCountEl);
 
+  // Shopping list: cards in deck but not in inventory
+  renderShoppingList(stats);
+
   const commander = currentDeck.find(c => c.isCommander);
   const cmdEl = document.getElementById('commanderFeature');
   const searching = !!(document.getElementById('deckSearchInput')?.value || '').trim();
@@ -2651,6 +2693,90 @@ const TYPE_COLORS = {
   sorcery: '#ff453a', enchantment: '#a78bfa', artifact: '#9a9ab0',
   battle: '#ff6b35', land: '#6c6c84', unknown: '#4a4a5a'
 };
+
+// ==================== PHASE 2.2: BUDGET-AWARE ====================
+function renderShoppingList(container) {
+  if (!currentDeck.length) return;
+  const missing = [];
+  for (const card of currentDeck) {
+    const invEntry = currentInventory.find(c => c.name === card.name);
+    const ownedQty = invEntry ? invEntry.qty : 0;
+    const needed = card.qty - ownedQty;
+    if (needed > 0) {
+      const cached = cachedCard(card.name);
+      const price = cached?.price_usd ? parseFloat(cached.price_usd) : 0;
+      missing.push({ name: card.name, qty: needed, price, hasPrice: !!cached?.price_usd });
+    }
+  }
+  if (!missing.length) return;
+  const totalCost = missing.reduce((s, c) => s + c.price * c.qty, 0);
+  const unpriced = missing.filter(c => !c.hasPrice).length;
+  const panel = document.createElement('div');
+  panel.className = 'shop-panel';
+  panel.innerHTML = `
+    <div class="shop-header" onclick="this.querySelector('.shop-arrow').classList.toggle('open');this.nextElementSibling.classList.toggle('open')">
+      <h3>🛒 Shopping List (${missing.length} card${missing.length === 1 ? '' : 's'})</h3>
+      <span class="shop-total">${totalCost > 0 ? money(totalCost) : '—'}${unpriced ? ` +${unpriced}?` : ''}</span>
+      <span class="shop-arrow">▼</span>
+    </div>
+    <div class="shop-body">
+      ${missing.map(c => `<div class="shop-item">
+        <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onclick="showCard('${escapeStr(c.name)}','deck')">
+        <span class="shop-name">${escapeHtml(c.name)}</span>
+        ${c.qty > 1 ? `<span class="shop-qty">×${c.qty}</span>` : ''}
+        <span class="shop-price">${c.hasPrice ? money(c.price * c.qty) : '?'}</span>
+        ${!state.wishlist.find(w => w.name === c.name) ? `<button class="shop-wish" onclick="event.stopPropagation();addToWishlist('${escapeStr(c.name)}')">+ Wish</button>` : '<span class="shop-qty">on wishlist</span>'}
+      </div>`).join('')}
+      ${missing.length > 0 ? `<div style="text-align:right;padding-top:8px;font-size:.72rem;color:var(--text-dim)">Total needed: ${money(totalCost)}${unpriced ? ` (${unpriced} unpriced)` : ''}</div>` : ''}
+    </div>`;
+  container.appendChild(panel);
+}
+
+let lastSearchCards = [];
+function refilterSearch() {
+  if (!lastSearchCards.length) return;
+  const ownedOnly = document.getElementById('ownedOnlyCheck')?.checked;
+  let cards = lastSearchCards;
+  if (ownedOnly) {
+    cards = cards.filter(c => currentInventory.find(inv => inv.name === c.name));
+  }
+  _renderSearchGrid(cards, lastSearchCards.length);
+}
+
+function _renderSearchGrid(cards, totalCount) {
+  const results = document.getElementById('searchResults');
+  const deck = activeDeck();
+  if (!cards.length) {
+    results.innerHTML = '<div class="empty-state"><p>No matching cards. Try unchecking "Only cards I own".</p></div>';
+    return;
+  }
+  results.innerHTML = `<div class="search-status">${cards.length}${cards.length < totalCount ? ' of ' + totalCount : ''} result${cards.length === 1 ? '' : 's'}</div>
+    <div class="card-grid">
+      ${cards.map(c => {
+        let badge = '';
+        if (deck) {
+          const inDeck = currentDeck.find(d => d.name === c.name);
+          if (inDeck) badge = `<span class="owned-tag in-deck">In Deck</span>`;
+        }
+        if (!badge) {
+          const inInv = currentInventory.find(inv => inv.name === c.name);
+          if (inInv) badge = `<span class="owned-tag in-inv">Owned${inInv.qty > 1 ? ' ×' + inInv.qty : ''}</span>`;
+        }
+        if (!badge) {
+          const inWish = state.wishlist.find(w => w.name === c.name);
+          if (inWish) badge = `<span class="owned-tag in-wish">Wishlist</span>`;
+        }
+        return `<div class="card-item" style="position:relative" data-nav="search" data-card="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','search')">
+          ${badge}
+          <img src="${c.image_small || cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy">
+          <div class="card-label">
+            <div class="card-name">${escapeHtml(c.name)}</div>
+            <div class="card-type">${escapeHtml(c.type_line || '')}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
 
 function renderDeckCharts() {
   const el = document.getElementById('deckCharts');
@@ -3289,19 +3415,25 @@ async function searchCards(query) {
 function renderSearchResults(cards, status) {
   const results = document.getElementById('searchResults');
   if (!cards.length) {
+    lastSearchCards = [];
     results.innerHTML = '<div class="empty-state"><p>No cards found. Try a different search term.</p></div>';
     return;
   }
-  results.innerHTML = `<div class="search-status">${escapeHtml(status || `${cards.length} results`)}</div>
-    <div class="card-grid">
-      ${cards.map(c => `<div class="card-item" data-nav="search" data-card="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','search')">
-          <img src="${c.image_small || cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy">
-          <div class="card-label">
-            <div class="card-name">${escapeHtml(c.name)}</div>
-            <div class="card-type">${escapeHtml(c.type_line || '')}</div>
-          </div>
-        </div>`).join('')}
-    </div>`;
+  lastSearchCards = cards;
+  // Show collection toggle when user has inventory
+  const toggle = document.getElementById('collectionToggle');
+  if (toggle) toggle.style.display = currentInventory.length > 0 ? 'flex' : 'none';
+  const ownedCount = document.getElementById('ownedCount');
+  if (ownedCount && currentInventory.length > 0) {
+    const matched = cards.filter(c => currentInventory.find(inv => inv.name === c.name)).length;
+    ownedCount.textContent = `(${matched} owned)`;
+  }
+  const ownedOnly = document.getElementById('ownedOnlyCheck')?.checked;
+  let filtered = cards;
+  if (ownedOnly) {
+    filtered = cards.filter(c => currentInventory.find(inv => inv.name === c.name));
+  }
+  _renderSearchGrid(filtered, cards.length);
 }
 
 function clearSearch() {
@@ -4254,7 +4386,7 @@ function modalStep(dir) {
 async function showCard(name, context, keepNav) {
   openModal();
   closeSwapPicker();
-  _rulingsLoaded = ''; _printingsLoaded = '';
+  _rulingsLoaded = ''; _printingsLoaded = ''; _budgetAltsLoaded = '';
   if (!keepNav) { modalNav.context = context; buildModalNav(name, context); } else { updateModalNav(); }
   document.getElementById('cardModal').scrollTop = 0;
   document.getElementById('modalImg').src = cardImageUrl(name, 'normal');
@@ -4377,7 +4509,16 @@ function renderModalExtra(card) {
     <div class="modal-section-body"><div id="printingsBody"><div style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">Loading…</div></div></div>
   </div>`;
 
-  // 4. External links
+  // 4. Budget alternatives (for cards above $5)
+  const cardPrice = card.price_usd ? parseFloat(card.price_usd) : 0;
+  if (cardPrice >= 5 && card.type_line) {
+    html += `<div class="modal-section">
+      <button class="modal-section-toggle" onclick="this.classList.toggle('open');loadBudgetAlts(this,'${escapeStr(card.name)}','${escapeStr(card.type_line)}',${cardPrice})">Budget Alternatives <span class="chevron">▾</span></button>
+      <div class="modal-section-body"><div id="budgetAltsBody"><div style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">Loading…</div></div></div>
+    </div>`;
+  }
+
+  // 5. External links
   const links = [];
   if (card.scryfall_uri) links.push(`<a href="${escapeHtml(card.scryfall_uri)}" target="_blank" rel="noopener">Scryfall ↗</a>`);
   if (card.edhrec_uri) links.push(`<a href="${escapeHtml(card.edhrec_uri)}" target="_blank" rel="noopener">EDHREC ↗</a>`);
@@ -4443,6 +4584,41 @@ async function loadPrintings(btn, cardName) {
     _printingsLoaded = cardName;
   } catch (e) {
     body.innerHTML = '<div style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">Could not load printings.</div>';
+  }
+}
+
+let _budgetAltsLoaded = '';
+async function loadBudgetAlts(btn, cardName, typeLine, maxPrice) {
+  if (!btn.classList.contains('open')) return;
+  if (_budgetAltsLoaded === cardName) return;
+  const body = document.getElementById('budgetAltsBody');
+  if (!body) return;
+  body.innerHTML = '<div style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">Searching for cheaper alternatives…</div>';
+  try {
+    // Search for cards of the same main type, commander-legal, cheaper
+    const mainType = typeLine.split('—')[0].split('//')[0].trim().toLowerCase().replace(/legendary\s*/i, '').trim().split(' ').pop();
+    const budget = Math.min(maxPrice * 0.5, maxPrice - 1).toFixed(2);
+    const q = encodeURIComponent(`t:${mainType} f:commander usd<=${budget} -!"${cardName}"`);
+    const data = await fetchJson(`${SCRYFALL_API}/cards/search?q=${q}&order=usd&dir=asc&unique=cards`);
+    if (document.getElementById('modalName').textContent !== cardName) return;
+    const alts = (data.data || []).slice(0, 8);
+    if (!alts.length) {
+      body.innerHTML = '<div style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">No cheaper alternatives found in this type.</div>';
+    } else {
+      body.innerHTML = `<div style="font-size:.68rem;color:var(--text-dim);margin-bottom:6px">Similar ${mainType}s under ${money(parseFloat(budget))}</div>
+        <div class="budget-alt-grid">${alts.map(a => {
+          const img = a.image_uris?.small || (a.card_faces?.[0]?.image_uris?.small) || '';
+          const price = a.prices?.usd || a.prices?.usd_foil || '?';
+          return `<div class="budget-alt-card" onclick="closeModal();setTimeout(()=>showCard('${escapeStr(a.name)}','search'),200)">
+            <img src="${escapeHtml(img)}" alt="${escapeHtml(a.name)}" loading="lazy">
+            <div class="alt-name">${escapeHtml(a.name)}</div>
+            <div class="alt-price">${price !== '?' ? '$' + price : '?'}</div>
+          </div>`;
+        }).join('')}</div>`;
+    }
+    _budgetAltsLoaded = cardName;
+  } catch (e) {
+    body.innerHTML = '<div style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">Could not load alternatives.</div>';
   }
 }
 

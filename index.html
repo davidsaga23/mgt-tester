@@ -835,6 +835,57 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .power-cal-row:last-child{border-bottom:none}
 .power-cal-bar{height:6px;background:var(--bg4);border-radius:3px;margin-top:4px;overflow:hidden}
 .power-cal-bar-fill{height:100%;border-radius:3px;background:var(--purple);transition:width .3s ease}
+/* MANA BASE ANALYSIS (Phase 4.1) */
+.mana-panel{display:none;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;margin:8px 0}
+.mana-panel.open{display:block}
+.mana-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.mana-section{margin-bottom:16px}
+.mana-section h4{font-size:.82rem;color:var(--text-muted);margin:0 0 8px;display:flex;align-items:center;gap:6px}
+.mana-land-meter{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.mana-land-ring{position:relative;width:80px;height:80px;flex-shrink:0}
+.mana-land-ring svg{width:80px;height:80px;transform:rotate(-90deg)}
+.mana-land-ring .ring-bg{fill:none;stroke:var(--bg4);stroke-width:6}
+.mana-land-ring .ring-fill{fill:none;stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset .6s ease}
+.mana-land-ring .ring-label{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:1.3rem;font-weight:700;line-height:1}
+.mana-land-ring .ring-sub{font-size:.6rem;color:var(--text-muted);font-weight:400}
+.mana-land-info{flex:1;font-size:.8rem}
+.mana-land-info .ideal{color:var(--text-muted);margin-bottom:4px}
+.mana-land-info .verdict{font-weight:600;margin-bottom:2px}
+.mana-land-info .verdict.good{color:#30d158}
+.mana-land-info .verdict.warn{color:#ff9f0a}
+.mana-land-info .verdict.bad{color:#ff453a}
+.mana-color-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}
+.mana-color-row:last-child{border-bottom:none}
+.mana-pip{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0}
+.mana-pip.W{background:#f9faf4;color:#33302d}
+.mana-pip.U{background:#0e68ab;color:#fff}
+.mana-pip.B{background:#150b00;color:#cbc2bf;border:1px solid #444}
+.mana-pip.R{background:#d3202a;color:#fff}
+.mana-pip.G{background:#00733e;color:#fff}
+.mana-pip.C{background:#ccc2c0;color:#33302d}
+.mana-color-bar-wrap{flex:1;height:8px;background:var(--bg4);border-radius:4px;overflow:hidden}
+.mana-color-bar{height:100%;border-radius:4px;transition:width .4s ease}
+.mana-color-nums{font-size:.72rem;color:var(--text-dim);white-space:nowrap;min-width:60px;text-align:right}
+.mana-issue{background:var(--bg3);border-radius:8px;padding:10px 12px;margin-bottom:8px;display:flex;gap:8px;align-items:flex-start;font-size:.8rem}
+.mana-issue .issue-icon{font-size:1.1rem;flex-shrink:0}
+.mana-issue .issue-text{flex:1}
+.mana-issue .issue-title{font-weight:600;margin-bottom:2px}
+.mana-issue .issue-desc{color:var(--text-muted);font-size:.75rem}
+.mana-sug-list{display:flex;flex-direction:column;gap:6px}
+.mana-sug{background:var(--bg3);border-radius:8px;padding:8px 10px;font-size:.78rem;display:flex;justify-content:space-between;align-items:center}
+.mana-sug .sug-name{font-weight:600}
+.mana-sug .sug-reason{color:var(--text-muted);font-size:.72rem}
+.mana-sug .sug-price{color:var(--gold);font-size:.72rem;white-space:nowrap}
+.mana-curve-mini{display:flex;align-items:flex-end;gap:2px;height:40px;margin:8px 0}
+.mana-curve-mini .bar{flex:1;background:var(--purple);border-radius:2px 2px 0 0;min-height:2px;position:relative}
+.mana-curve-mini .bar-label{position:absolute;bottom:-14px;left:50%;transform:translateX(-50%);font-size:.55rem;color:var(--text-dim)}
+.mana-karsten{font-size:.78rem;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-top:8px}
+.mana-karsten-row{display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid var(--border)}
+.mana-karsten-row:last-child{border-bottom:none}
+.mana-karsten-row.header{background:var(--bg3);font-weight:600;font-size:.72rem;color:var(--text-muted)}
+.mana-karsten-row .k-status{font-size:.72rem}
+.mana-karsten-row .k-ok{color:#30d158}
+.mana-karsten-row .k-low{color:#ff453a}
 .ftu-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;animation:fadeIn .3s ease}
 .ftu-overlay.hidden{display:none}
 .ftu-container{width:90%;max-width:380px;max-height:85vh;overflow-y:auto;text-align:center}
@@ -930,6 +981,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
         <button class="btn-sm" id="strategyBtn" onclick="toggleStrategy()">Strategy</button>
         <button class="btn-sm" id="historyBtn" onclick="toggleHistory()">📜 History</button>
         <button class="btn-sm" id="powerBtn" onclick="togglePowerPanel()">⚡ Power</button>
+        <button class="btn-sm" id="manaBtn" onclick="toggleManaPanel()">🌊 Mana</button>
         <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share deck</button>
         <button class="btn-sm" id="copyLinkBtn" onclick="copyDeckLink()">Copy Deck URL</button>
         <button class="btn-sm" id="shareUrlBtn" onclick="shareDeckUrl()" style="display:none">Share URL…</button>
@@ -943,6 +995,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
     </div>
     <div id="historyPanel" class="history-panel"></div>
     <div id="powerPanel" class="power-panel"></div>
+    <div id="manaPanel" class="mana-panel"></div>
     <div id="importPanel" class="import-panel" style="display:none">
       <p class="section-subtitle">Paste a decklist, one card per line like <code>1 Sol Ring</code>. Mark your commander with <code>*CMDR*</code> or list it under a <code>// Commander</code> line. Set codes like <code>(C24) 123</code> are ignored.</p>
       <input type="text" id="importName" placeholder="Deck name" autocomplete="off">
@@ -5866,6 +5919,400 @@ async function deletePowerRating(id) {
   } catch (e) {
     showToast('Error: ' + e.message);
   }
+}
+
+// ==================== MANA BASE ANALYSIS (Phase 4.1) ====================
+
+const MANA_COLORS = ['W','U','B','R','G'];
+const COLOR_NAMES = { W:'White', U:'Blue', B:'Black', R:'Red', G:'Green', C:'Colorless' };
+const COLOR_HEX = { W:'#f9faf4', U:'#0e68ab', B:'#444', R:'#d3202a', G:'#00733e', C:'#cbc2c0' };
+
+// Frank Karsten's guidelines adapted for Commander (99+1 card deck)
+// Sources needed to reliably cast a spell by the turn its CMC suggests
+// 1 pip by T3 ≈ 15 sources, 2 pips by T4 ≈ 20, 3 pips by T5 ≈ 24
+const KARSTEN_THRESHOLDS = { 1: 15, 2: 20, 3: 24, 4: 27 };
+
+// Recommended land count based on average mana value and ramp count
+function idealLandCount(avgCmc, rampCount) {
+  // Base: 36 lands for a 3.0 avg CMC deck, adjust ±2 per 0.5 CMC
+  let base;
+  if (avgCmc < 2.0) base = 31;
+  else if (avgCmc < 2.5) base = 33;
+  else if (avgCmc < 3.0) base = 35;
+  else if (avgCmc < 3.5) base = 37;
+  else if (avgCmc < 4.0) base = 39;
+  else base = 41;
+  // Each ramp spell ≈ half a land (diminishing returns past 10)
+  const rampDiscount = Math.min(rampCount, 10) * 0.5 + Math.max(0, rampCount - 10) * 0.25;
+  return Math.round(base - rampDiscount);
+}
+
+// Detect if a card is a ramp piece (land-fetching, mana-producing permanent, ritual)
+function isRamp(card) {
+  const cc = cachedCard(card.name);
+  const typeLine = (cc?.type_line || card.type || '').toLowerCase();
+  const oracleText = (cc?.oracle_text || '').toLowerCase();
+  if (typeLine.includes('land')) return false; // lands aren't ramp
+  // Mana dork: creature that taps for mana
+  if (oracleText.includes('add {') || oracleText.includes('add one mana') || oracleText.includes('adds one mana')) return true;
+  // Land search
+  if (oracleText.includes('search your library') && oracleText.includes('land')) return true;
+  // Mana rocks: artifact with "add" in oracle text
+  if (typeLine.includes('artifact') && (oracleText.includes('add {') || oracleText.includes('add one mana'))) return true;
+  // Known ramp by name
+  const rampNames = new Set(['sol ring','mana crypt','mana vault','arcane signet','commander\'s sphere',
+    'chromatic lantern','fellwar stone','mind stone','thought vessel','worn powerstone',
+    'thran dynamo','gilded lotus','lotus petal','dark ritual','cabal ritual',
+    'cultivate','kodama\'s reach','rampant growth','farseek','nature\'s lore',
+    'three visits','sakura-tribe elder','birds of paradise','llanowar elves',
+    'elvish mystic','fyndhorn elves','wild growth','utopia sprawl','dryad of the ilysian grove',
+    'signets','talismans']);
+  if (rampNames.has(card.name.toLowerCase())) return true;
+  return false;
+}
+
+// Count color pips in a mana cost string like {2}{W}{W}{U}
+function countPips(manaCost) {
+  if (!manaCost) return {};
+  const pips = {};
+  const matches = manaCost.match(/\{([WUBRGC])\}/gi) || [];
+  for (const m of matches) {
+    const c = m.replace(/[{}]/g, '').toUpperCase();
+    pips[c] = (pips[c] || 0) + 1;
+  }
+  return pips;
+}
+
+// Count how many colored sources a land provides
+function landColorSources(card) {
+  const cc = cachedCard(card.name);
+  if (!cc) {
+    // Fallback: basic land detection from name
+    const basics = { plains:'W', island:'U', swamp:'B', mountain:'R', forest:'G' };
+    for (const [n, c] of Object.entries(basics)) {
+      if (card.name.toLowerCase().includes(n)) return [c];
+    }
+    return [];
+  }
+  // Use produced_mana if available
+  if (cc.produced_mana && cc.produced_mana.length > 0) {
+    return cc.produced_mana.filter(c => MANA_COLORS.includes(c));
+  }
+  // Fallback: color_identity of the land
+  if (cc.color_identity) return cc.color_identity.filter(c => MANA_COLORS.includes(c));
+  return [];
+}
+
+function analyzeManaBase() {
+  const deck = activeDeck();
+  if (!deck) return null;
+
+  const cards = deck.cards || [];
+  const lands = [];
+  const nonlands = [];
+  const rampCards = [];
+  const pipDemand = { W:0, U:0, B:0, R:0, G:0 };
+  const maxPipDemand = { W:0, U:0, B:0, R:0, G:0 }; // max pips on a single card
+  const colorSources = { W:0, U:0, B:0, R:0, G:0 };
+  let totalCmc = 0;
+  let nonlandCount = 0;
+
+  for (const card of cards) {
+    const cc = cachedCard(card.name);
+    const typeLine = (cc?.type_line || card.type || '').toLowerCase();
+    const qty = card.qty || 1;
+
+    if (typeLine.includes('land') || (card.type || '').toLowerCase().includes('land')) {
+      lands.push(card);
+      // Count color sources this land provides
+      const sources = landColorSources(card);
+      for (const c of sources) {
+        colorSources[c] = (colorSources[c] || 0) + qty;
+      }
+    } else {
+      nonlands.push(card);
+      const cmc = cc?.cmc ?? 0;
+      totalCmc += cmc * qty;
+      nonlandCount += qty;
+
+      // Count pip demand
+      const pips = countPips(cc?.mana_cost);
+      for (const [c, n] of Object.entries(pips)) {
+        if (MANA_COLORS.includes(c)) {
+          pipDemand[c] += n * qty;
+          maxPipDemand[c] = Math.max(maxPipDemand[c], n);
+        }
+      }
+    }
+
+    // Check for ramp
+    if (isRamp(card)) {
+      rampCards.push(card);
+      // Ramp cards also provide color sources (mana dorks, signets, etc.)
+      const cc2 = cachedCard(card.name);
+      if (cc2?.produced_mana) {
+        for (const c of cc2.produced_mana) {
+          if (MANA_COLORS.includes(c)) {
+            colorSources[c] = (colorSources[c] || 0) + qty;
+          }
+        }
+      }
+    }
+  }
+
+  const landCount = lands.reduce((s, c) => s + (c.qty || 1), 0);
+  const avgCmc = nonlandCount > 0 ? totalCmc / nonlandCount : 0;
+  const rampCount = rampCards.reduce((s, c) => s + (c.qty || 1), 0);
+  const ideal = idealLandCount(avgCmc, rampCount);
+
+  // Determine commander colors
+  const commander = cards.find(c => c.isCommander);
+  const cmdColors = commander ? (cachedCard(commander.name)?.color_identity || []) : [];
+
+  // Build issues list
+  const issues = [];
+  const diff = landCount - ideal;
+  if (diff < -3) {
+    issues.push({ icon:'🚨', title:`${Math.abs(diff)} lands below recommended`, desc:`You have ${landCount} lands but ${ideal} is recommended for avg CMC ${avgCmc.toFixed(1)} with ${rampCount} ramp pieces. You'll likely miss land drops.`, severity:'bad' });
+  } else if (diff < -1) {
+    issues.push({ icon:'⚠️', title:`${Math.abs(diff)} land(s) below recommended`, desc:`Close to ideal (${ideal}), but slightly lean. Consider cutting a high-CMC spell for a land.`, severity:'warn' });
+  } else if (diff > 4) {
+    issues.push({ icon:'⚠️', title:`${diff} lands above recommended`, desc:`You have ${landCount} lands but only need ~${ideal}. You may flood out. Consider cutting lands for spells.`, severity:'warn' });
+  }
+
+  // Check color sources vs Karsten thresholds
+  for (const c of cmdColors) {
+    if (!MANA_COLORS.includes(c)) continue;
+    const maxPip = maxPipDemand[c] || 0;
+    if (maxPip === 0) continue;
+    const needed = KARSTEN_THRESHOLDS[Math.min(maxPip, 4)] || 15;
+    const have = colorSources[c] || 0;
+    if (have < needed * 0.7) {
+      issues.push({ icon:'🚨', title:`Critically low ${COLOR_NAMES[c]} sources`, desc:`You have ${have} ${COLOR_NAMES[c]} sources but need ~${needed} to reliably cast ${'{'.repeat(maxPip)}${c}${'}'.repeat(maxPip)} spells. Add ${COLOR_NAMES[c]}-producing lands.`, severity:'bad' });
+    } else if (have < needed) {
+      issues.push({ icon:'⚠️', title:`Low ${COLOR_NAMES[c]} sources`, desc:`${have}/${needed} ${COLOR_NAMES[c]} sources for your ${'{'.repeat(maxPip)}${c}${'}'.repeat(maxPip)} spells. Consider adding 1-2 more.`, severity:'warn' });
+    }
+  }
+
+  // Check for too many colorless utility lands in multicolor decks
+  if (cmdColors.length >= 3) {
+    const colorlessLands = lands.filter(l => {
+      const sources = landColorSources(l);
+      return sources.length === 0;
+    });
+    const clCount = colorlessLands.reduce((s, c) => s + (c.qty || 1), 0);
+    if (clCount > 3) {
+      issues.push({ icon:'⚠️', title:`${clCount} colorless-only lands in ${cmdColors.length}-color deck`, desc:`Utility lands like Command Tower alternatives are great, but too many colorless lands in a 3+ color deck hurts consistency.`, severity:'warn' });
+    }
+  }
+
+  // Check for no ramp
+  if (rampCount === 0 && avgCmc > 2.0) {
+    issues.push({ icon:'🚨', title:'No ramp detected', desc:`Your deck has avg CMC ${avgCmc.toFixed(1)} but no ramp spells. Commander games punish slow starts—add Sol Ring, signets, or land ramp.`, severity:'bad' });
+  } else if (rampCount < 6 && avgCmc > 2.5) {
+    issues.push({ icon:'⚠️', title:`Only ${rampCount} ramp pieces`, desc:`For avg CMC ${avgCmc.toFixed(1)}, aim for 8-12 ramp pieces to consistently accelerate.`, severity:'warn' });
+  }
+
+  // Build land type breakdown
+  const landTypes = { basic:0, dual:0, fetch:0, utility:0, mdfc:0, other:0 };
+  for (const l of lands) {
+    const cc = cachedCard(l.name);
+    const tl = (cc?.type_line || '').toLowerCase();
+    const qty = l.qty || 1;
+    if (tl.includes('basic')) landTypes.basic += qty;
+    else if (tl.match(/plains|island|swamp|mountain|forest/) && !tl.includes('basic')) landTypes.dual += qty;
+    else if ((cc?.oracle_text || '').toLowerCase().includes('search your library') && tl.includes('land')) landTypes.fetch += qty;
+    else landTypes.other += qty;
+  }
+
+  // Build CMC distribution for mini curve
+  const cmcDist = {};
+  for (const card of nonlands) {
+    const cc = cachedCard(card.name);
+    const cmc = Math.min(cc?.cmc ?? 0, 7);
+    const bucket = cmc >= 7 ? '7+' : String(Math.floor(cmc));
+    cmcDist[bucket] = (cmcDist[bucket] || 0) + (card.qty || 1);
+  }
+
+  return {
+    landCount, ideal, avgCmc, rampCount, diff,
+    pipDemand, maxPipDemand, colorSources, cmdColors,
+    issues, landTypes, cmcDist, rampCards, lands, nonlands
+  };
+}
+
+let manaPanelOpen = false;
+
+function toggleManaPanel() {
+  manaPanelOpen = !manaPanelOpen;
+  const panel = document.getElementById('manaPanel');
+  if (manaPanelOpen) {
+    panel.classList.add('open');
+    renderManaPanel();
+  } else {
+    panel.classList.remove('open');
+  }
+}
+
+function renderManaPanel() {
+  const panel = document.getElementById('manaPanel');
+  const analysis = analyzeManaBase();
+  if (!analysis) { panel.innerHTML = '<p style="color:var(--text-muted)">No deck selected</p>'; return; }
+
+  const { landCount, ideal, avgCmc, rampCount, diff, pipDemand, maxPipDemand, colorSources, cmdColors, issues, landTypes, cmcDist } = analysis;
+
+  // Ring color based on land count vs ideal
+  let ringColor = '#30d158';
+  if (Math.abs(diff) > 3) ringColor = '#ff453a';
+  else if (Math.abs(diff) > 1) ringColor = '#ff9f0a';
+  const circumference = 2 * Math.PI * 34;
+  const pct = Math.min(landCount / Math.max(ideal, 1), 1.3);
+  const offset = circumference * (1 - Math.min(pct, 1));
+
+  let verdictClass = 'good', verdictText = '✓ Well balanced';
+  if (diff < -3) { verdictClass = 'bad'; verdictText = '✗ Too few lands'; }
+  else if (diff < -1) { verdictClass = 'warn'; verdictText = '~ Slightly lean'; }
+  else if (diff > 4) { verdictClass = 'warn'; verdictText = '~ May flood'; }
+
+  let html = `<div class="mana-head"><strong>🌊 Mana Base Analysis</strong><button class="btn-sm" onclick="toggleManaPanel()">Close</button></div>`;
+
+  // Land count meter
+  html += `<div class="mana-section"><h4>📊 Land Count</h4>
+    <div class="mana-land-meter">
+      <div class="mana-land-ring">
+        <svg viewBox="0 0 76 76"><circle class="ring-bg" cx="38" cy="38" r="34"/><circle class="ring-fill" cx="38" cy="38" r="34" stroke="${ringColor}" stroke-dasharray="${circumference}" stroke-dashoffset="${offset}"/></svg>
+        <div class="ring-label">${landCount}<span class="ring-sub">lands</span></div>
+      </div>
+      <div class="mana-land-info">
+        <div class="ideal">Recommended: ${ideal} lands</div>
+        <div class="verdict ${verdictClass}">${verdictText}</div>
+        <div style="font-size:.72rem;color:var(--text-dim)">Avg CMC: ${avgCmc.toFixed(2)} · Ramp: ${rampCount} pieces</div>
+      </div>
+    </div>
+  </div>`;
+
+  // CMC mini curve
+  html += `<div class="mana-section"><h4>📈 Mana Curve (nonland)</h4><div class="mana-curve-mini">`;
+  const maxBucket = Math.max(...Object.values(cmcDist), 1);
+  for (let i = 0; i <= 7; i++) {
+    const key = i === 7 ? '7+' : String(i);
+    const val = cmcDist[key] || 0;
+    const h = (val / maxBucket) * 100;
+    html += `<div class="bar" style="height:${Math.max(h, 3)}%" title="${key}: ${val} cards"><span class="bar-label">${key}</span></div>`;
+  }
+  html += `</div></div>`;
+
+  // Color sources analysis
+  if (cmdColors.length > 0) {
+    html += `<div class="mana-section"><h4>🎨 Color Sources</h4>`;
+    const relevantColors = cmdColors.filter(c => MANA_COLORS.includes(c));
+    for (const c of relevantColors) {
+      const have = colorSources[c] || 0;
+      const maxPip = maxPipDemand[c] || 1;
+      const needed = KARSTEN_THRESHOLDS[Math.min(maxPip, 4)] || 15;
+      const pct = Math.min(have / needed * 100, 100);
+      const barColor = have >= needed ? '#30d158' : have >= needed * 0.7 ? '#ff9f0a' : '#ff453a';
+      html += `<div class="mana-color-row">
+        <div class="mana-pip ${c}">${c}</div>
+        <div class="mana-color-bar-wrap"><div class="mana-color-bar" style="width:${pct}%;background:${barColor}"></div></div>
+        <div class="mana-color-nums">${have}/${needed} src</div>
+      </div>`;
+    }
+
+    // Karsten table
+    html += `<div class="mana-karsten"><div class="mana-karsten-row header"><span>Color</span><span>Max pips</span><span>Need</span><span>Have</span><span>Status</span></div>`;
+    for (const c of relevantColors) {
+      const have = colorSources[c] || 0;
+      const maxPip = maxPipDemand[c] || 0;
+      if (maxPip === 0) continue;
+      const needed = KARSTEN_THRESHOLDS[Math.min(maxPip, 4)] || 15;
+      const ok = have >= needed;
+      html += `<div class="mana-karsten-row">
+        <span>${COLOR_NAMES[c]}</span><span>${'●'.repeat(maxPip)}</span><span>${needed}</span><span>${have}</span>
+        <span class="k-status ${ok ? 'k-ok' : 'k-low'}">${ok ? '✓' : '✗ need ' + (needed - have) + ' more'}</span>
+      </div>`;
+    }
+    html += `</div></div>`;
+  }
+
+  // Issues
+  if (issues.length > 0) {
+    html += `<div class="mana-section"><h4>⚠️ Issues Found (${issues.length})</h4>`;
+    for (const iss of issues) {
+      html += `<div class="mana-issue"><span class="issue-icon">${iss.icon}</span><div class="issue-text"><div class="issue-title">${escapeHtml(iss.title)}</div><div class="issue-desc">${escapeHtml(iss.desc)}</div></div></div>`;
+    }
+    html += `</div>`;
+  } else {
+    html += `<div class="mana-section"><div class="mana-issue"><span class="issue-icon">✅</span><div class="issue-text"><div class="issue-title">No major issues detected</div><div class="issue-desc">Your mana base looks solid for this deck's curve and color requirements.</div></div></div></div>`;
+  }
+
+  // Land type breakdown
+  html += `<div class="mana-section"><h4>🏔️ Land Breakdown</h4><div class="mana-sug-list">`;
+  const lt = analysis.landTypes;
+  if (lt.basic) html += `<div class="mana-sug"><span class="sug-name">Basic lands</span><span class="sug-reason">${lt.basic}</span></div>`;
+  if (lt.dual) html += `<div class="mana-sug"><span class="sug-name">Dual/typed lands</span><span class="sug-reason">${lt.dual}</span></div>`;
+  if (lt.fetch) html += `<div class="mana-sug"><span class="sug-name">Fetch lands</span><span class="sug-reason">${lt.fetch}</span></div>`;
+  if (lt.other) html += `<div class="mana-sug"><span class="sug-name">Other (utility, tap, etc.)</span><span class="sug-reason">${lt.other}</span></div>`;
+  html += `</div></div>`;
+
+  // Suggestions
+  html += `<div class="mana-section"><h4>💡 Suggestions</h4><div class="mana-sug-list">`;
+  const suggestions = generateManaSuggestions(analysis);
+  if (suggestions.length === 0) {
+    html += `<div class="mana-sug"><span class="sug-name">Looking good!</span><span class="sug-reason">No immediate improvements needed.</span></div>`;
+  }
+  for (const s of suggestions) {
+    html += `<div class="mana-sug"><div><span class="sug-name">${escapeHtml(s.name)}</span><div class="sug-reason">${escapeHtml(s.reason)}</div></div>${s.price ? `<span class="sug-price">$${s.price}</span>` : ''}</div>`;
+  }
+  html += `</div></div>`;
+
+  panel.innerHTML = html;
+}
+
+function generateManaSuggestions(analysis) {
+  const { cmdColors, colorSources, maxPipDemand, rampCount, avgCmc, landCount, ideal } = analysis;
+  const suggestions = [];
+
+  // Suggest ramp if low
+  if (rampCount < 6 && avgCmc > 2.0) {
+    suggestions.push({ name: 'Sol Ring', reason: 'The best ramp card in Commander. Auto-include in every deck.', price: '2.50' });
+    suggestions.push({ name: 'Arcane Signet', reason: 'Produces any color in your commander\'s identity for just 2 mana.', price: '1.50' });
+  }
+
+  // Suggest color fixing for 3+ color decks
+  if (cmdColors.length >= 3) {
+    suggestions.push({ name: 'Command Tower', reason: `Produces any of your ${cmdColors.length} colors. Free include.`, price: '0.25' });
+    suggestions.push({ name: 'Exotic Orchard', reason: 'Taps for whatever your opponents can produce, great in multiplayer.', price: '0.30' });
+  }
+
+  // Suggest lands for weak colors
+  for (const c of cmdColors) {
+    if (!MANA_COLORS.includes(c)) continue;
+    const have = colorSources[c] || 0;
+    const maxPip = maxPipDemand[c] || 0;
+    const needed = KARSTEN_THRESHOLDS[Math.min(maxPip, 4)] || 15;
+    if (have < needed && maxPip > 0) {
+      const colorName = COLOR_NAMES[c];
+      // Suggest budget duals based on color
+      if (c === 'W') suggestions.push({ name: 'Plains (or more W duals)', reason: `Add ${needed - have} more White sources to hit threshold.`, price: null });
+      else if (c === 'U') suggestions.push({ name: 'Island (or more U duals)', reason: `Add ${needed - have} more Blue sources to hit threshold.`, price: null });
+      else if (c === 'B') suggestions.push({ name: 'Swamp (or more B duals)', reason: `Add ${needed - have} more Black sources to hit threshold.`, price: null });
+      else if (c === 'R') suggestions.push({ name: 'Mountain (or more R duals)', reason: `Add ${needed - have} more Red sources to hit threshold.`, price: null });
+      else if (c === 'G') suggestions.push({ name: 'Forest (or more G duals)', reason: `Add ${needed - have} more Green sources to hit threshold.`, price: null });
+    }
+  }
+
+  // If too many lands, suggest cuts
+  if (landCount - ideal > 3) {
+    suggestions.push({ name: 'Cut utility lands', reason: `You're ${landCount - ideal} lands over recommended. Cut colorless utility lands first.`, price: null });
+  }
+
+  // If too few lands, suggest adds
+  if (ideal - landCount > 2) {
+    suggestions.push({ name: 'Add more lands', reason: `You need ~${ideal - landCount} more lands. Add basics matching your weakest color.`, price: null });
+  }
+
+  return suggestions.slice(0, 6); // cap at 6 suggestions
 }
 
 // ==================== PODS / PLAYGROUPS (Phase 3.1) ====================

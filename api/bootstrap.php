@@ -264,6 +264,24 @@ function ensure_schema(PDO $pdo): void
         UNIQUE KEY uq_poll_user (poll_id, user_id),
         INDEX pr_poll (poll_id)
     )' . $suffix);
+
+    // ---- deck evolution timeline (Phase 3.2)
+    $pdo->exec('CREATE TABLE IF NOT EXISTS deck_versions (
+        id          INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id     INT UNSIGNED NOT NULL,
+        deck_id     VARCHAR(64)  NOT NULL,
+        version_num INT UNSIGNED NOT NULL DEFAULT 1,
+        deck_name   VARCHAR(120) NOT NULL DEFAULT "Deck",
+        card_count  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+        cards_added TEXT         DEFAULT NULL,
+        cards_removed TEXT       DEFAULT NULL,
+        snapshot    LONGTEXT     NOT NULL,
+        notes       VARCHAR(500) DEFAULT NULL,
+        created_at  DATETIME     NOT NULL,
+        UNIQUE KEY uq_deck_ver (user_id, deck_id, version_num),
+        INDEX dv_deck (user_id, deck_id),
+        INDEX dv_created (created_at)
+    )' . $suffix);
 }
 
 /** Add a column to an existing table when it isn't there yet. True when it was added now. */

@@ -199,6 +199,36 @@ select option{background:var(--bg2);color:var(--text)}
 .btn-secondary{background:var(--surface-2);color:var(--text);border:1px solid var(--line)!important}
 .btn-secondary:hover{background:var(--surface-3)}
 .modal-meta a{font-size:.75rem}
+.modal-extra{padding:0 20px 14px}
+.modal-section{margin-top:10px}
+.modal-section-toggle{display:flex;align-items:center;justify-content:space-between;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer;color:var(--text);font-size:.78rem;font-weight:600;letter-spacing:.02em;transition:var(--transition)}
+.modal-section-toggle:hover{background:var(--surface-2)}
+.modal-section-toggle .chevron{font-size:.7rem;color:var(--text-dim);transition:transform .2s var(--ease)}
+.modal-section-toggle.open .chevron{transform:rotate(180deg)}
+.modal-section-body{display:none;padding:8px 0 0;animation:fadeIn .25s var(--ease)}
+.modal-section-toggle.open+.modal-section-body{display:block}
+.legality-grid{display:flex;flex-wrap:wrap;gap:4px}
+.legality-badge{font-size:.62rem;font-weight:700;padding:3px 7px;border-radius:6px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.legality-badge.legal{background:rgba(48,209,88,.15);color:#30d158}
+.legality-badge.not_legal{background:rgba(255,255,255,.06);color:var(--text-dim)}
+.legality-badge.banned{background:rgba(255,69,58,.15);color:#ff453a}
+.legality-badge.restricted{background:rgba(255,214,10,.15);color:#ffd60a}
+.rulings-list{list-style:none;padding:0;margin:0}
+.rulings-list li{font-size:.78rem;line-height:1.5;padding:8px 0;border-bottom:1px solid var(--line);color:var(--text)}
+.rulings-list li:last-child{border-bottom:none}
+.rulings-list .ruling-date{font-size:.65rem;color:var(--text-dim);display:block;margin-bottom:2px}
+.rulings-list .ruling-empty{color:var(--text-dim);font-style:italic}
+.printings-grid{display:flex;flex-wrap:wrap;gap:6px}
+.printing-chip{display:inline-flex;align-items:center;gap:4px;font-size:.68rem;padding:4px 8px;border-radius:8px;background:var(--surface);border:1px solid var(--line);color:var(--text);cursor:pointer;transition:var(--transition);text-decoration:none}
+.printing-chip:hover{background:var(--surface-2);border-color:var(--purple)}
+.printing-chip img{width:14px;height:14px;vertical-align:middle}
+.printing-chip .rarity-common{color:var(--text-dim)}
+.printing-chip .rarity-uncommon{color:#a8a8a8}
+.printing-chip .rarity-rare{color:#ffd700}
+.printing-chip .rarity-mythic{color:#ff6b35}
+.modal-links{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.modal-links a{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:600;padding:6px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--line);color:var(--text);text-decoration:none;transition:var(--transition)}
+.modal-links a:hover{background:var(--surface-2);border-color:var(--purple)}
 .modal-nav{position:fixed;top:50%;transform:translateY(-50%);z-index:210;width:46px;height:66px;border:1px solid var(--line-2);border-radius:14px;background:rgba(20,20,30,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--text);font-size:2rem;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;transition:var(--transition)}
 .modal-nav:hover{background:var(--purple);border-color:transparent}
 .modal-nav:disabled{opacity:.25;cursor:default;background:rgba(20,20,30,.6);border-color:var(--line-2)}
@@ -859,6 +889,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
       <div class="modal-oracle" id="modalOracle"></div>
       <div class="modal-meta" id="modalMeta"></div>
     </div>
+    <div class="modal-extra" id="modalExtra"></div>
     <div class="modal-actions" id="modalActions"></div>
     <div class="swap-panel" id="swapPanel" style="display:none">
       <div class="swap-head"><span>Swap <strong id="swapOutName"></strong> for a card from your inventory</span><button class="btn-sm" onclick="closeSwapPicker()">Back</button></div>
@@ -1247,6 +1278,7 @@ function normalizeScryfall(c) {
   const imgs = c.image_uris || face.image_uris || {};
   return {
     name: c.name,
+    id: c.id,
     type_line: c.type_line || face.type_line || '',
     oracle_text: c.oracle_text || faces.map(f => f.oracle_text).filter(Boolean).join('\n//\n'),
     mana_cost: c.mana_cost || face.mana_cost || '',
@@ -1259,7 +1291,12 @@ function normalizeScryfall(c) {
     image_small: imgs.small || '',
     image_normal: imgs.normal || '',
     set: c.set, set_name: c.set_name, rarity: c.rarity,
+    collector_number: c.collector_number,
     scryfall_uri: c.scryfall_uri,
+    prints_search_uri: c.prints_search_uri,
+    rulings_uri: c.rulings_uri,
+    edhrec_uri: c.related_uris ? c.related_uris.edhrec : null,
+    legalities: c.legalities || {},
     legal_commander: c.legalities ? c.legalities.commander : undefined
   };
 }
@@ -3985,9 +4022,11 @@ function modalStep(dir) {
 async function showCard(name, context, keepNav) {
   openModal();
   closeSwapPicker();
+  _rulingsLoaded = ''; _printingsLoaded = '';
   if (!keepNav) { modalNav.context = context; buildModalNav(name, context); } else { updateModalNav(); }
   document.getElementById('cardModal').scrollTop = 0;
   document.getElementById('modalImg').src = cardImageUrl(name, 'normal');
+  document.getElementById('modalExtra').innerHTML = '';
   document.getElementById('modalName').textContent = name;
   document.getElementById('modalType').textContent = 'Loading...';
   document.getElementById('modalOracle').textContent = '';
@@ -4039,9 +4078,11 @@ async function showCard(name, context, keepNav) {
     if (card.price_usd) meta.push(escapeHtml(`$${card.price_usd}`));
     const owned = inDeck || inInv;
     if (owned && typeof owned.paid === 'number') meta.push(escapeHtml(`paid ${money(owned.paid)}`));
-    if (card.legal_commander && card.legal_commander !== 'legal') meta.push(escapeHtml(`Commander: ${card.legal_commander.replace('_', ' ')}`));
-    if (card.scryfall_uri) meta.push(`<a href="${escapeHtml(card.scryfall_uri)}" target="_blank" rel="noopener">Scryfall ↗</a>`);
+    if (card.set_name) meta.push(escapeHtml(`${card.set_name}${card.rarity ? ' · ' + card.rarity : ''}`));
     document.getElementById('modalMeta').innerHTML = meta.join(' · ');
+
+    // Phase 1.3: Render extra sections (legality, rulings, printings, links)
+    renderModalExtra(card);
 
     // Self-heal entries that were saved without a type.
     let changed = false;
@@ -4056,6 +4097,110 @@ async function showCard(name, context, keepNav) {
 function showCardDetail(name) { return showCard(name, 'deck'); }
 function showScryfallCard(name) { return showCard(name, 'search'); }
 function showInvCardDetail(name) { return showCard(name, 'inventory'); }
+
+// ==================== CARD DETAIL EXTRAS (Phase 1.3) ====================
+const LEGALITY_FORMATS = ['commander','standard','modern','pioneer','legacy','vintage','pauper','brawl','historic','alchemy'];
+const LEGALITY_LABELS = {commander:'Commander',standard:'Standard',modern:'Modern',pioneer:'Pioneer',legacy:'Legacy',vintage:'Vintage',pauper:'Pauper',brawl:'Brawl',historic:'Historic',alchemy:'Alchemy'};
+
+function renderModalExtra(card) {
+  const el = document.getElementById('modalExtra');
+  if (!el) return;
+  let html = '';
+
+  // 1. Format legality badges
+  if (card.legalities && Object.keys(card.legalities).length) {
+    const badges = LEGALITY_FORMATS.map(fmt => {
+      const status = card.legalities[fmt] || 'not_legal';
+      return `<span class="legality-badge ${status}">${LEGALITY_LABELS[fmt] || fmt}</span>`;
+    }).join('');
+    html += `<div class="modal-section">
+      <button class="modal-section-toggle" onclick="this.classList.toggle('open')">Format Legality <span class="chevron">▾</span></button>
+      <div class="modal-section-body"><div class="legality-grid">${badges}</div></div>
+    </div>`;
+  }
+
+  // 2. Rulings (lazy-loaded on expand)
+  if (card.id) {
+    html += `<div class="modal-section">
+      <button class="modal-section-toggle" onclick="this.classList.toggle('open');loadRulings(this,'${escapeStr(card.id)}','${escapeStr(card.name)}')">Rulings <span class="chevron">▾</span></button>
+      <div class="modal-section-body"><div id="rulingsBody"><div class="ruling-empty" style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">Loading…</div></div></div>
+    </div>`;
+  }
+
+  // 3. All printings (lazy-loaded on expand)
+  html += `<div class="modal-section">
+    <button class="modal-section-toggle" onclick="this.classList.toggle('open');loadPrintings(this,'${escapeStr(card.name)}')">All Printings <span class="chevron">▾</span></button>
+    <div class="modal-section-body"><div id="printingsBody"><div style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">Loading…</div></div></div>
+  </div>`;
+
+  // 4. External links
+  const links = [];
+  if (card.scryfall_uri) links.push(`<a href="${escapeHtml(card.scryfall_uri)}" target="_blank" rel="noopener">Scryfall ↗</a>`);
+  if (card.edhrec_uri) links.push(`<a href="${escapeHtml(card.edhrec_uri)}" target="_blank" rel="noopener">EDHREC ↗</a>`);
+  const edhrec_fallback = `https://edhrec.com/cards/${card.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+$/,'')}`;
+  if (!card.edhrec_uri) links.push(`<a href="${escapeHtml(edhrec_fallback)}" target="_blank" rel="noopener">EDHREC ↗</a>`);
+  if (links.length) html += `<div class="modal-links">${links.join('')}</div>`;
+
+  el.innerHTML = html;
+}
+
+let _rulingsLoaded = '';
+async function loadRulings(btn, scryfallId, cardName) {
+  if (!btn.classList.contains('open')) return; // collapsing
+  if (_rulingsLoaded === cardName) return; // already loaded for this card
+  const body = document.getElementById('rulingsBody');
+  if (!body) return;
+  body.innerHTML = '<div style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">Loading…</div>';
+  try {
+    const url = `${SCRYFALL_API}/cards/${encodeURIComponent(scryfallId)}/rulings`;
+    const data = await fetchJson(url);
+    if (document.getElementById('modalName').textContent !== cardName) return;
+    const rulings = data.data || [];
+    if (!rulings.length) {
+      body.innerHTML = '<div class="ruling-empty" style="padding:8px 0;font-size:.78rem">No rulings found for this card.</div>';
+    } else {
+      body.innerHTML = `<ul class="rulings-list">${rulings.map(r =>
+        `<li><span class="ruling-date">${escapeHtml(r.published_at || '')}</span>${escapeHtml(r.comment || '')}</li>`
+      ).join('')}</ul>`;
+    }
+    _rulingsLoaded = cardName;
+  } catch (e) {
+    body.innerHTML = '<div class="ruling-empty" style="padding:8px 0;font-size:.78rem">Could not load rulings.</div>';
+  }
+}
+
+let _printingsLoaded = '';
+async function loadPrintings(btn, cardName) {
+  if (!btn.classList.contains('open')) return;
+  if (_printingsLoaded === cardName) return;
+  const body = document.getElementById('printingsBody');
+  if (!body) return;
+  body.innerHTML = '<div style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">Loading…</div>';
+  try {
+    const q = encodeURIComponent(`!"${cardName}" unique:prints`);
+    const data = await fetchJson(`${SCRYFALL_API}/cards/search?q=${q}&order=released&dir=desc`);
+    if (document.getElementById('modalName').textContent !== cardName) return;
+    const prints = data.data || [];
+    if (!prints.length) {
+      body.innerHTML = '<div style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">No printings found.</div>';
+    } else {
+      body.innerHTML = `<div class="printings-grid">${prints.map(p => {
+        const setIcon = `https://svgs.scryfall.io/sets/${p.set}.svg`;
+        const rarCls = 'rarity-' + (p.rarity || 'common');
+        const price = p.prices && (p.prices.usd || p.prices.usd_foil);
+        const priceStr = price ? ` · $${price}` : '';
+        const link = p.scryfall_uri || '#';
+        return `<a class="printing-chip" href="${escapeHtml(link)}" target="_blank" rel="noopener" title="${escapeHtml(p.set_name || '')} #${escapeHtml(p.collector_number || '')}">
+          <img src="${escapeHtml(setIcon)}" alt="" onerror="this.style.display='none'">
+          <span class="${rarCls}">${escapeHtml(p.set_name || p.set || '?')}</span>${priceStr}
+        </a>`;
+      }).join('')}</div>`;
+    }
+    _printingsLoaded = cardName;
+  } catch (e) {
+    body.innerHTML = '<div style="padding:8px 0;font-size:.78rem;color:var(--text-dim)">Could not load printings.</div>';
+  }
+}
 
 // ==================== SWAP PICKER ====================
 let swapOut = null;

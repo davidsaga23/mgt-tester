@@ -588,6 +588,34 @@ select option{background:var(--bg2);color:var(--text)}
 .scan-info .scan-name{font-size:.9rem;font-weight:600;color:var(--text);letter-spacing:-.01em}
 .scan-info .scan-status{font-size:.72rem;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .scan-item.failed .scan-status{color:#ff6b61;white-space:normal}
+/* Phase 2.3 — scan polish */
+.scan-progress{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--card-radius);margin-bottom:12px}
+.scan-progress-bar{flex:1;height:6px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.scan-progress-bar .fill{height:100%;background:var(--gold);border-radius:3px;transition:width .3s ease}
+.scan-progress-label{font-size:.78rem;font-weight:600;color:var(--text);white-space:nowrap}
+.scan-progress-sub{font-size:.7rem;color:var(--text-dim);white-space:nowrap}
+.scan-align-guide{background:var(--surface);border:1px solid var(--line);border-radius:var(--card-radius);padding:16px;margin-bottom:14px;text-align:center}
+.scan-align-guide svg{max-width:220px;margin:0 auto 10px}
+.scan-align-guide p{font-size:.78rem;color:var(--text-muted);margin:4px 0;line-height:1.4}
+.scan-autoadd{display:flex;align-items:center;gap:6px;font-size:.76rem;color:var(--text-muted);padding:2px 0}
+.scan-autoadd input[type="checkbox"]{accent-color:var(--gold)}
+.scan-autoadd label{cursor:pointer}
+.scan-confidence{display:inline-block;padding:1px 6px;border-radius:8px;font-size:.64rem;font-weight:700;text-transform:uppercase;letter-spacing:.03em}
+.scan-confidence.high{background:#22c55e22;color:#22c55e}
+.scan-confidence.medium{background:#eab30822;color:#eab308}
+.scan-confidence.low{background:#ef444422;color:#ef4444}
+.scan-correct-btn{background:transparent;border:1px solid var(--line);color:var(--text-muted);font-size:.7rem;padding:2px 8px;border-radius:var(--pill);cursor:pointer;white-space:nowrap}
+.scan-correct-btn:hover{background:var(--surface-2);color:var(--text)}
+.scan-correct-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:1200;display:flex;align-items:center;justify-content:center}
+.scan-correct-panel{background:var(--surface);border-radius:var(--card-radius);padding:20px;width:min(380px,90vw);max-height:80vh;overflow-y:auto}
+.scan-correct-panel h3{font-size:.95rem;margin-bottom:10px}
+.scan-correct-panel input{width:100%;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:.88rem;margin-bottom:8px;outline:none}
+.scan-correct-results{display:flex;flex-direction:column;gap:4px;max-height:300px;overflow-y:auto}
+.scan-correct-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer}
+.scan-correct-row:hover{background:var(--surface-2)}
+.scan-correct-row img{width:36px;aspect-ratio:488/680;object-fit:cover;border-radius:3px;background:var(--bg3)}
+.scan-correct-row .name{flex:1;font-size:.84rem;font-weight:600}
+.scan-correct-row .type{font-size:.7rem;color:var(--text-dim)}
 .scan-info select{margin-top:5px;max-width:100%;padding:5px 8px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:.76rem}
 .scan-check{width:20px;height:20px;accent-color:var(--success);flex-shrink:0}
 .scan-item .wish-actions{flex-shrink:0}
@@ -826,8 +854,20 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
         <button class="btn-sm btn-primary" onclick="addBasicLands()">Add to deck</button>
       </div>
     </div>
+    <div class="scan-align-guide" id="scanAlignGuide" style="display:none">
+      <svg viewBox="0 0 200 140" xmlns="http://www.w3.org/2000/svg">
+        <rect x="10" y="10" width="180" height="120" rx="8" fill="none" stroke="var(--gold)" stroke-width="2" stroke-dasharray="6 4" opacity=".7"/>
+        <rect x="52" y="30" width="45" height="63" rx="4" fill="none" stroke="var(--text-muted)" stroke-width="1.5" opacity=".6"/>
+        <rect x="103" y="30" width="45" height="63" rx="4" fill="none" stroke="var(--text-muted)" stroke-width="1.5" opacity=".6"/>
+        <text x="100" y="115" text-anchor="middle" fill="var(--text-dim)" font-size="9" font-weight="600">Keep cards inside the frame</text>
+      </svg>
+      <p><strong>Tip:</strong> Hold the phone flat above the cards. Fill the frame, avoid shadows and glare.</p>
+      <p>Works best with 1 to 9 cards per photo, face up, no overlap.</p>
+    </div>
+    <div id="scanProgress" style="display:none"></div>
     <div class="scan-actions" id="scanActions"></div>
     <div id="scanList"></div>
+    <div id="scanCorrectOverlay" style="display:none"></div>
   </div>
 
   <!-- COMPARE DECKS TAB -->
@@ -3620,34 +3660,74 @@ async function addScanPhotos(files) {
 async function runScanQueue() {
   if (scanQueueRunning) return;
   scanQueueRunning = true;
+  const pendingItems = scanItems.filter(i => i.status === 'pending');
+  const totalBatch = pendingItems.length;
+  let processed = 0;
   try {
     while (apiStatus.identify) {
       const item = scanItems.find(i => i.status === 'pending');
       if (!item) break;
       item.status = 'identifying';
       item.error = '';
+      processed++;
+      renderScanProgress(processed, totalBatch);
       renderScanTab();
       try {
         const j = await identifyBlob(item.blob);
         (j.cards || []).forEach(cacheCard);
-        item.found = (j.cards || []).map(c => ({ name: c.name, on: true }));
+        item.found = (j.cards || []).map(c => ({ name: c.name, on: true, confidence: 'high' }));
         item.candidates = j.candidates || [];
+        // Map confidence from candidates to found items
+        item.found.forEach(f => {
+          const cand = (item.candidates || []).find(c => c.resolved === f.name || c.name === f.name);
+          if (cand && cand.confidence) f.confidence = cand.confidence;
+        });
         item.status = item.found.length ? 'done' : 'failed';
         item.error = item.found.length ? '' : (item.candidates.length ? `Couldn't match "${item.candidates[0].name}" to a known card` : 'No card recognized in this photo');
       } catch (e) {
         item.status = 'failed';
         item.error = e.message;
         await scanPersist(item);
-        if (e.status === 401 || e.status === 429 || e.status === 503) break; // no point hammering the server
+        if (e.status === 401 || e.status === 429 || e.status === 503) break;
         continue;
       }
       await scanPersist(item);
+      // Auto-add: if enabled, immediately add high-confidence found cards
+      if (scanAutoAdd && item.status === 'done') {
+        const highConf = item.found.filter(f => f.on && f.confidence === 'high');
+        if (highConf.length) {
+          const rows = highConf.map((f, idx) => ({ id: `${item.id}|${idx}`, itemId: item.id, idx, name: f.name }));
+          scanCommitAdd(scanTarget, rows, {});
+          // Mark auto-added items as off so they aren't re-added
+          highConf.forEach(f => { f.on = false; });
+          await scanPersist(item);
+          showToast(`Auto-added ${rows.length} card${rows.length === 1 ? '' : 's'}`);
+        }
+      }
       renderScanTab();
     }
   } finally {
     scanQueueRunning = false;
+    hideScanProgress();
     renderScanTab();
   }
+}
+
+function renderScanProgress(current, total) {
+  const el = document.getElementById('scanProgress');
+  if (!el || total < 2) { hideScanProgress(); return; }
+  const pct = Math.round((current / total) * 100);
+  el.style.display = 'block';
+  el.innerHTML = `<div class="scan-progress">
+    <div class="scan-progress-label">Photo ${current} of ${total}</div>
+    <div class="scan-progress-bar"><div class="fill" style="width:${pct}%"></div></div>
+    <div class="scan-progress-sub">${pct}%</div>
+  </div>`;
+}
+
+function hideScanProgress() {
+  const el = document.getElementById('scanProgress');
+  if (el) { el.style.display = 'none'; el.innerHTML = ''; }
 }
 
 function scanPhotoUrl(item) {
@@ -3676,15 +3756,20 @@ function renderScanTab() {
   const working = scanItems.filter(i => i.status === 'identifying').length;
   const failed = scanItems.filter(i => i.status === 'failed').length;
 
+  // Show alignment guide when actively scanning
+  const alignGuide = document.getElementById('scanAlignGuide');
+  if (alignGuide) alignGuide.style.display = (pending || working) ? 'block' : 'none';
+
   let a = '';
-  if (foundTotal) {
+  if (foundTotal || scanItems.length) {
     const targetLabel = scanTarget === 'deck' ? activeDeck().name : scanTarget === 'wishlist' ? 'Wishlist' : 'Inventory';
     a += `<span class="scan-target">
       <button class="${scanTarget === 'deck' ? 'active' : ''}" onclick="setScanTarget('deck')">${escapeHtml(activeDeck().name)}</button>
       <button class="${scanTarget === 'inventory' ? 'active' : ''}" onclick="setScanTarget('inventory')">Inventory</button>
       <button class="${scanTarget === 'wishlist' ? 'active' : ''}" onclick="setScanTarget('wishlist')">Wishlist</button>
     </span>`;
-    a += `<button class="btn-sm btn-primary" onclick="scanAddSelected(scanTarget)"${selected.length ? '' : ' disabled'}>Add ${selected.length} to ${escapeHtml(targetLabel)}</button>`;
+    if (foundTotal) a += `<button class="btn-sm btn-primary" onclick="scanAddSelected(scanTarget)"${selected.length ? '' : ' disabled'}>Add ${selected.length} to ${escapeHtml(targetLabel)}</button>`;
+    a += `<span class="scan-autoadd"><input type="checkbox" id="scanAutoAddCheck"${scanAutoAdd ? ' checked' : ''} onchange="toggleScanAutoAdd(this.checked)"><label for="scanAutoAddCheck">Auto-add high-confidence</label></span>`;
   }
   if (failed || (pending && !scanQueueRunning)) a += `<button class="btn-sm" onclick="scanRetry()">Identify ${failed ? 'failed' : 'pending'} (${failed || pending})</button>`;
   a += `<button class="btn-sm btn-sm-danger" onclick="scanClear()">Clear all</button>`;
@@ -3699,6 +3784,12 @@ function renderScanTab() {
   list.innerHTML = scanItems.slice().reverse().map(scanItemHtml).join('');
 }
 
+function scanConfBadge(conf) {
+  if (!conf || conf === 'high') return '<span class="scan-confidence high">✓ High</span>';
+  if (conf === 'medium') return '<span class="scan-confidence medium">~ Medium</span>';
+  return '<span class="scan-confidence low">? Low</span>';
+}
+
 function scanItemHtml(i) {
   const statusText = { pending: 'Waiting to identify', identifying: 'Identifying…', done: '', failed: i.error || 'Failed' }[i.status] || '';
   let body;
@@ -3708,11 +3799,13 @@ function scanItemHtml(i) {
       <div class="scan-status">${n} card${n === 1 ? '' : 's'} found${(i.candidates || []).length > n ? ` · ${(i.candidates || []).length - n} unmatched` : ''}</div>
       ${i.found.map((f, idx) => {
         const rec = cachedCard(f.name);
-        const cand = (i.candidates || []).find(c => c.resolved === f.name) || {};
+        const conf = f.confidence || 'high';
+        const showCorrect = conf !== 'high';
         return `<label class="scan-found${f.on ? '' : ' off'}">
           <input type="checkbox" class="scan-check"${f.on ? ' checked' : ''} onchange="scanToggleCard('${i.id}', ${idx}, this.checked)">
           <img src="${cardImageUrl(f.name, 'small')}" data-img="${escapeHtml(f.name)}" onerror="imgRetry(this)" alt="" onclick="event.preventDefault();showCard('${escapeStr(f.name)}','search')">
-          <span class="scan-found-name">${escapeHtml(f.name)} <span class="scan-found-type">${escapeHtml(rec ? rec.type_line : '')}${cand.confidence && cand.confidence !== 'high' ? ` · ${cand.confidence} confidence` : ''}</span></span>
+          <span class="scan-found-name">${escapeHtml(f.name)} <span class="scan-found-type">${escapeHtml(rec ? rec.type_line : '')} ${scanConfBadge(conf)}</span></span>
+          ${showCorrect ? `<button type="button" class="scan-correct-btn" onclick="event.preventDefault();event.stopPropagation();openScanCorrect('${i.id}', ${idx})" title="Search for the right card">Correct</button>` : ''}
           <button type="button" class="drop" onclick="event.preventDefault();scanDropCard('${i.id}', ${idx})" title="Not this card">✕</button>
         </label>`;
       }).join('')}
@@ -3734,7 +3827,9 @@ function scanItemHtml(i) {
 }
 
 let scanTarget = 'inventory';
+let scanAutoAdd = false;
 function setScanTarget(t) { scanTarget = t; renderScanTab(); }
+function toggleScanAutoAdd(on) { scanAutoAdd = !!on; renderScanTab(); }
 
 function scanSelectedRows() {
   const rows = [];
@@ -3773,6 +3868,69 @@ function startDeckScan() {
   toggleScanGuide(true);
   renderScanTab();
   window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// Correct a scan match — open a mini Scryfall search to pick the right card
+let _scanCorrectItemId = null, _scanCorrectIdx = null;
+function openScanCorrect(itemId, idx) {
+  _scanCorrectItemId = itemId;
+  _scanCorrectIdx = idx;
+  const item = scanItems.find(x => x.id === itemId);
+  if (!item || !item.found[idx]) return;
+  const overlay = document.getElementById('scanCorrectOverlay');
+  overlay.style.display = 'flex';
+  overlay.innerHTML = `<div class="scan-correct-panel">
+    <h3>Correct this match</h3>
+    <p style="font-size:.78rem;color:var(--text-muted);margin-bottom:10px">Currently: <strong>${escapeHtml(item.found[idx].name)}</strong></p>
+    <input type="text" id="scanCorrectInput" placeholder="Search for the right card…" oninput="scanCorrectSearch(this.value)" autocomplete="off" autocapitalize="off">
+    <div class="scan-correct-results" id="scanCorrectResults"></div>
+    <div style="text-align:right;margin-top:10px"><button class="btn-sm" onclick="closeScanCorrect()">Cancel</button></div>
+  </div>`;
+  setTimeout(() => document.getElementById('scanCorrectInput')?.focus(), 100);
+  overlay.onclick = e => { if (e.target === overlay) closeScanCorrect(); };
+}
+
+function closeScanCorrect() {
+  document.getElementById('scanCorrectOverlay').style.display = 'none';
+  _scanCorrectItemId = null;
+  _scanCorrectIdx = null;
+}
+
+let _scanCorrectTimer = null;
+function scanCorrectSearch(q) {
+  clearTimeout(_scanCorrectTimer);
+  if (q.length < 2) { document.getElementById('scanCorrectResults').innerHTML = ''; return; }
+  _scanCorrectTimer = setTimeout(async () => {
+    try {
+      const res = await fetch(`https://api.scryfall.com/cards/search?q=${encodeURIComponent(q)}+legal%3Acommander&unique=cards&order=name`);
+      if (!res.ok) { document.getElementById('scanCorrectResults').innerHTML = '<p style="font-size:.78rem;color:var(--text-dim)">No results</p>'; return; }
+      const data = await res.json();
+      const cards = (data.data || []).slice(0, 8);
+      document.getElementById('scanCorrectResults').innerHTML = cards.map(c =>
+        `<div class="scan-correct-row" onclick="applyScanCorrection('${escapeStr(c.name)}')">
+          <img src="${c.image_uris?.small || c.card_faces?.[0]?.image_uris?.small || ''}" alt="" onerror="this.style.display='none'">
+          <span class="name">${escapeHtml(c.name)}</span>
+          <span class="type">${escapeHtml(c.type_line || '')}</span>
+        </div>`
+      ).join('');
+      // Cache these cards
+      cards.forEach(cacheCard);
+    } catch (e) {
+      document.getElementById('scanCorrectResults').innerHTML = '<p style="font-size:.78rem;color:var(--text-dim)">Search error</p>';
+    }
+  }, 350);
+}
+
+async function applyScanCorrection(name) {
+  const item = scanItems.find(x => x.id === _scanCorrectItemId);
+  if (!item || !item.found[_scanCorrectIdx]) { closeScanCorrect(); return; }
+  item.found[_scanCorrectIdx].name = name;
+  item.found[_scanCorrectIdx].confidence = 'high';
+  item.found[_scanCorrectIdx].on = true;
+  await scanPersist(item);
+  closeScanCorrect();
+  renderScanTab();
+  showToast(`Corrected to ${name}`);
 }
 
 async function addBasicLands() {

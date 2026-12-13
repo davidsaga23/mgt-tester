@@ -655,6 +655,78 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .modal-meta .mana-cost img.mana{width:1.25em;height:1.25em;vertical-align:-0.3em}
 .modal-oracle img.mana{width:1.1em;height:1.1em}
 
+/* PODS / PLAYGROUPS */
+.pods-empty{text-align:center;padding:40px 16px;color:var(--text-muted)}
+.pods-empty .pods-empty-icon{font-size:3rem;margin-bottom:12px}
+.pods-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.pod-cards{display:flex;flex-direction:column;gap:12px}
+.pod-card{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--card-radius);padding:16px;cursor:pointer;transition:var(--transition)}
+.pod-card:hover{border-color:var(--purple);transform:translateY(-1px)}
+.pod-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.pod-card-name{font-weight:700;font-size:1.05rem;color:var(--text)}
+.pod-card-code{font-family:var(--mono);font-size:.72rem;color:var(--gold);background:rgba(232,192,106,.12);padding:2px 8px;border-radius:var(--pill)}
+.pod-card-meta{display:flex;gap:16px;font-size:.78rem;color:var(--text-muted)}
+.pod-card-meta span{display:flex;align-items:center;gap:4px}
+.pod-detail-back{display:inline-flex;align-items:center;gap:6px;color:var(--purple-light);font-size:.85rem;font-weight:600;cursor:pointer;margin-bottom:12px;background:none;border:none}
+.pod-detail-back:hover{text-decoration:underline}
+.pod-detail-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.pod-detail-title{font-size:1.4rem;font-weight:700}
+.pod-detail-code{font-family:var(--mono);font-size:.82rem;color:var(--gold);cursor:pointer}
+.pod-section{margin-bottom:24px}
+.pod-section-title{font-size:1rem;font-weight:700;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.pod-members{display:flex;flex-wrap:wrap;gap:8px}
+.pod-member{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--pill);padding:6px 14px;font-size:.82rem;display:flex;align-items:center;gap:6px}
+.pod-member .member-role{font-size:.65rem;color:var(--gold);font-weight:700;text-transform:uppercase}
+.pod-game-list{display:flex;flex-direction:column;gap:10px}
+.pod-game{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--card-radius);padding:14px}
+.pod-game-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:.8rem;color:var(--text-muted)}
+.pod-game-date{font-weight:600;color:var(--text)}
+.pod-game-players{display:flex;flex-direction:column;gap:4px}
+.pod-game-player{display:flex;align-items:center;gap:8px;font-size:.82rem;padding:3px 0}
+.pod-game-player .place-badge{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0}
+.pod-game-player .place-badge.p1{background:linear-gradient(135deg,#f1cf7c,#c9a24a);color:#1a1200}
+.pod-game-player .place-badge.p2{background:var(--surface-3);color:var(--text-muted)}
+.pod-game-player .place-badge.p3{background:var(--surface-2);color:var(--text-dim)}
+.pod-game-player .place-badge.p4{background:var(--surface);color:var(--text-dim)}
+.pod-game-player .player-info{flex:1;min-width:0}
+.pod-game-player .player-name{font-weight:600}
+.pod-game-player .player-deck{color:var(--text-muted);font-size:.75rem}
+.pod-stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:16px}
+.pod-stat-box{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--card-radius);padding:14px 10px;text-align:center}
+.pod-stat-num{font-size:1.4rem;font-weight:700;color:var(--purple-light)}
+.pod-stat-label{font-size:.7rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
+.pod-winrate-list{display:flex;flex-direction:column;gap:6px}
+.pod-winrate-row{display:flex;align-items:center;gap:10px;font-size:.82rem}
+.pod-winrate-bar{flex:1;height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.pod-winrate-fill{height:100%;background:linear-gradient(90deg,var(--purple),var(--gold));border-radius:4px;transition:width .4s var(--ease)}
+.pod-winrate-pct{font-family:var(--mono);font-size:.78rem;color:var(--gold);min-width:40px;text-align:right}
+.pod-poll{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--card-radius);padding:16px}
+.pod-poll-msg{font-weight:600;margin-bottom:12px;font-size:.95rem}
+.pod-poll-expires{font-size:.72rem;color:var(--text-dim);margin-bottom:12px}
+.pod-poll-btns{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.pod-poll-btns .btn-sm.poll-active{outline:2px solid var(--purple-light);outline-offset:1px}
+.pod-poll-responses{display:flex;flex-direction:column;gap:4px}
+.pod-poll-resp{display:flex;align-items:center;gap:8px;font-size:.82rem;padding:4px 0}
+.pod-poll-resp .poll-status{font-weight:700;min-width:48px}
+.pod-poll-resp .poll-status.s-in{color:var(--success)}
+.pod-poll-resp .poll-status.s-out{color:var(--text-dim)}
+.pod-poll-resp .poll-status.s-maybe{color:var(--gold)}
+.game-form{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--card-radius);padding:16px;margin-bottom:16px}
+.game-form label{display:block;font-size:.8rem;font-weight:600;margin-bottom:4px;color:var(--text-muted)}
+.game-form input,.game-form select,.game-form textarea{width:100%;margin-bottom:10px}
+.game-form-players{display:flex;flex-direction:column;gap:10px}
+.game-form-player{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;position:relative}
+.game-form-player .player-num{font-weight:700;font-size:.82rem;color:var(--purple-light);margin-bottom:8px}
+.game-form-player .remove-player{position:absolute;top:8px;right:8px;background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:1rem}
+.gf-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gf-row input,.gf-row select{margin-bottom:0}
+.pod-cmdr-list{display:flex;flex-wrap:wrap;gap:6px}
+.pod-cmdr-chip{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--pill);padding:4px 12px;font-size:.78rem;display:flex;align-items:center;gap:6px}
+.pod-cmdr-chip .cmdr-count{font-family:var(--mono);color:var(--gold);font-size:.72rem}
+.pod-month-chart{display:flex;align-items:flex-end;gap:4px;height:80px;margin-top:8px}
+.pod-month-bar{flex:1;background:linear-gradient(to top,var(--purple-deep),var(--purple));border-radius:4px 4px 0 0;min-width:0;position:relative;transition:height .4s var(--ease)}
+.pod-month-label{text-align:center;font-size:.6rem;color:var(--text-dim);margin-top:4px}
+
 /* RESPONSIVE */
 @media(max-width:480px){
   .card-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
@@ -759,6 +831,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
   <button class="more-item" data-tab="keywords"><span class="tab-ico">📖</span>Keywords</button>
   <button class="more-item" data-tab="rules"><span class="tab-ico">📜</span>Rules</button>
   <button class="more-item" data-tab="wishlist" id="wishTab"><span class="tab-ico">⭐</span>Wishlist<span class="inv-badge wish-badge" id="wishCount">0</span></button>
+  <button class="more-item" data-tab="pods"><span class="tab-ico">👥</span>Pods</button>
 </div>
 
 <main>
@@ -968,6 +1041,12 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
   <div id="tab-rules" class="tab-content">
     <h2 class="section-title">Commander Quick Reference</h2>
     <div id="rulesContent"></div>
+  </div>
+
+  <!-- PODS TAB -->
+  <div id="tab-pods" class="tab-content">
+    <h2 class="section-title">Playgroups</h2>
+    <div id="podsContent"></div>
   </div>
 
   <!-- STRATEGY TAB -->
@@ -3315,7 +3394,7 @@ function renderWishlistTab() {
 // ==================== NAVIGATION ====================
 function isMobileNav() { return window.matchMedia('(max-width:640px)').matches; }
 
-const MORE_TABS = { draw: 'Test Draw', keywords: 'Keywords', rules: 'Rules', wishlist: 'Wishlist' };
+const MORE_TABS = { draw: 'Test Draw', keywords: 'Keywords', rules: 'Rules', wishlist: 'Wishlist', pods: 'Pods' };
 
 function activateTab(name) {
   closeMore();
@@ -3330,6 +3409,7 @@ function activateTab(name) {
   if (name === 'wishlist') renderWishlistTab();
   if (name === 'scan') renderScanTab();
   if (name === 'compare') renderCompareTab();
+  if (name === 'pods') renderPodsTab();
 }
 
 function toggleMore() {
@@ -5086,6 +5166,469 @@ function showToast(msg) {
   toast.textContent = msg;
   toast.classList.add('show');
   setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// ==================== PODS / PLAYGROUPS (Phase 3.1) ====================
+let podsView = 'list'; // 'list' | 'detail'
+let podsGroups = [];
+let podsActiveGroup = null; // full detail object
+let podsGameForm = false;
+
+async function podsApi(action, opts = {}) {
+  return apiCall(`playgroups.php?action=${action}${opts.query || ''}`, opts);
+}
+
+async function renderPodsTab() {
+  const el = document.getElementById('podsContent');
+  if (!auth) {
+    el.innerHTML = '<div class="pods-empty"><div class="pods-empty-icon">👥</div><p>Sign in to create or join a playgroup.</p></div>';
+    return;
+  }
+  if (podsView === 'detail' && podsActiveGroup) {
+    renderPodDetail(el);
+    return;
+  }
+  podsView = 'list';
+  el.innerHTML = '<p class="section-subtitle" style="text-align:center">Loading…</p>';
+  try {
+    const j = await podsApi('list');
+    podsGroups = j.groups || [];
+  } catch (e) {
+    el.innerHTML = `<p class="section-subtitle" style="color:var(--text-dim)">Could not load playgroups: ${escapeHtml(e.message)}</p>`;
+    return;
+  }
+  renderPodsList(el);
+}
+
+function renderPodsList(el) {
+  let html = '<div class="pods-actions">';
+  html += '<button class="btn-sm btn-primary" onclick="createPodPrompt()">+ New Group</button>';
+  html += '<button class="btn-sm" onclick="joinPodPrompt()">Join by Code</button>';
+  html += '</div>';
+
+  if (!podsGroups.length) {
+    html += '<div class="pods-empty"><div class="pods-empty-icon">🎲</div>';
+    html += '<p>No playgroups yet. Create one and invite your friends!</p></div>';
+  } else {
+    html += '<div class="pod-cards">';
+    podsGroups.forEach(g => {
+      html += `<div class="pod-card" onclick="openPodDetail(${g.id})">`;
+      html += `<div class="pod-card-head"><span class="pod-card-name">${escapeHtml(g.name)}</span>`;
+      html += `<span class="pod-card-code">${escapeHtml(g.code)}</span></div>`;
+      html += `<div class="pod-card-meta">`;
+      html += `<span>👥 ${g.member_count} member${g.member_count !== 1 ? 's' : ''}</span>`;
+      html += `<span>🎮 ${g.game_count} game${g.game_count !== 1 ? 's' : ''}</span>`;
+      html += `</div></div>`;
+    });
+    html += '</div>';
+  }
+  el.innerHTML = html;
+}
+
+async function createPodPrompt() {
+  const name = prompt('Name your playgroup:');
+  if (!name || !name.trim()) return;
+  try {
+    const j = await podsApi('create', { json: { name: name.trim() } });
+    showToast(`Created "${j.group.name}"! Code: ${j.group.code}`);
+    renderPodsTab();
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
+async function joinPodPrompt() {
+  const code = prompt('Enter the 8-character group code:');
+  if (!code || !code.trim()) return;
+  try {
+    const j = await podsApi('join', { json: { code: code.trim() } });
+    showToast(`Joined "${j.group.name}"!`);
+    renderPodsTab();
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
+async function openPodDetail(id) {
+  const el = document.getElementById('podsContent');
+  el.innerHTML = '<p class="section-subtitle" style="text-align:center">Loading…</p>';
+  try {
+    const j = await podsApi('get', { query: `&id=${id}` });
+    podsActiveGroup = j;
+    podsView = 'detail';
+    podsGameForm = false;
+    renderPodDetail(el);
+  } catch (e) {
+    showToast(e.message);
+    podsView = 'list';
+    renderPodsTab();
+  }
+}
+
+function renderPodDetail(el) {
+  const g = podsActiveGroup;
+  const group = g.group;
+  const isOwner = group.created_by === auth.user.id;
+  let html = '';
+
+  // Back button
+  html += '<button class="pod-detail-back" onclick="podBackToList()">← All groups</button>';
+
+  // Header
+  html += '<div class="pod-detail-header">';
+  html += `<span class="pod-detail-title">${escapeHtml(group.name)}</span>`;
+  html += `<span class="pod-detail-code" onclick="copyPodCode('${escapeHtml(group.code)}')" title="Tap to copy invite code">📋 ${escapeHtml(group.code)}</span>`;
+  html += '</div>';
+
+  // Members
+  html += '<div class="pod-section"><div class="pod-section-title">👥 Members</div>';
+  html += '<div class="pod-members">';
+  (g.members || []).forEach(m => {
+    html += `<div class="pod-member"><span>${escapeHtml(m.display_name || m.username)}</span>`;
+    if (m.role === 'owner') html += '<span class="member-role">Owner</span>';
+    html += '</div>';
+  });
+  html += '</div></div>';
+
+  // Matchmaking poll
+  html += '<div class="pod-section"><div class="pod-section-title">🎯 Who\'s Playing?';
+  html += ` <button class="btn-sm" onclick="createPollPrompt(${group.id})" style="margin-left:auto">New Poll</button></div>`;
+  if (g.activePoll) {
+    html += renderPoll(g.activePoll);
+  } else {
+    html += '<p class="section-subtitle">No active poll. Start one to see who\'s available!</p>';
+  }
+  html += '</div>';
+
+  // Game history / log
+  html += '<div class="pod-section"><div class="pod-section-title">🎮 Recent Games';
+  html += ` <button class="btn-sm btn-primary" onclick="toggleGameForm(${group.id})" style="margin-left:auto">${podsGameForm ? 'Cancel' : '+ Log Game'}</button></div>`;
+  if (podsGameForm) {
+    html += renderGameForm(group.id, g.members);
+  }
+  if ((g.recentGames || []).length) {
+    html += '<div class="pod-game-list">';
+    g.recentGames.forEach(gm => {
+      html += renderGameCard(gm, group, g.members);
+    });
+    html += '</div>';
+    html += `<button class="btn-sm" onclick="loadAllGames(${group.id})" style="margin-top:8px">View all games</button>`;
+  } else if (!podsGameForm) {
+    html += '<p class="section-subtitle">No games logged yet. Play a game and log the result!</p>';
+  }
+  html += '</div>';
+
+  // Stats button
+  html += `<div class="pod-section"><button class="btn-sm btn-primary" onclick="loadPodStats(${group.id})" style="width:100%">📊 View Group Stats</button>`;
+  html += `<div id="podStatsContent"></div></div>`;
+
+  // Danger zone
+  html += '<div class="pod-section" style="margin-top:24px;padding-top:16px;border-top:1px solid var(--line)">';
+  html += `<button class="btn-sm" onclick="leavePod(${group.id})" style="color:var(--text-dim)">Leave group</button>`;
+  if (isOwner) {
+    html += ` <button class="btn-sm btn-sm-danger" onclick="deletePod(${group.id})">Delete group</button>`;
+  }
+  html += '</div>';
+
+  el.innerHTML = html;
+}
+
+function renderPoll(pollData) {
+  const poll = pollData.poll || pollData;
+  const responses = pollData.responses || [];
+  const expires = new Date(poll.expires_at);
+  const myResp = responses.find(r => r.user_id === auth.user.id);
+  const myStatus = myResp ? myResp.status : null;
+
+  let html = '<div class="pod-poll">';
+  html += `<div class="pod-poll-msg">${escapeHtml(poll.message || "Who's playing tonight?")}</div>`;
+  html += `<div class="pod-poll-expires">Expires ${expires.toLocaleString()}</div>`;
+  html += '<div class="pod-poll-btns">';
+  ['in', 'out', 'maybe'].forEach(s => {
+    const label = s === 'in' ? '✅ I\'m In' : s === 'out' ? '❌ Out' : '🤔 Maybe';
+    const active = myStatus === s ? ' poll-active' : '';
+    html += `<button class="btn-sm${active}" onclick="respondPoll(${poll.id},'${s}')">${label}</button>`;
+  });
+  html += '</div>';
+  if (responses.length) {
+    html += '<div class="pod-poll-responses">';
+    responses.forEach(r => {
+      const cls = r.status === 'in' ? 's-in' : r.status === 'out' ? 's-out' : 's-maybe';
+      const icon = r.status === 'in' ? '✅' : r.status === 'out' ? '❌' : '🤔';
+      html += `<div class="pod-poll-resp"><span class="poll-status ${cls}">${icon}</span>`;
+      html += `<span>${escapeHtml(r.display_name || 'Player')}</span>`;
+      if (r.note) html += `<span style="color:var(--text-dim);font-size:.72rem"> — ${escapeHtml(r.note)}</span>`;
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+  return html;
+}
+
+function renderGameCard(gm, group, members) {
+  const date = new Date(gm.played_at);
+  const canDelete = gm.logged_by === auth.user.id || group.created_by === auth.user.id;
+  let html = '<div class="pod-game">';
+  html += '<div class="pod-game-head">';
+  html += `<span class="pod-game-date">${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>`;
+  html += '<span>';
+  if (gm.duration_minutes) html += `${gm.duration_minutes} min`;
+  if (canDelete) html += ` <button class="btn-sm" onclick="deleteGame(${gm.id},${group.id})" style="font-size:.65rem;padding:2px 6px;color:var(--text-dim)">🗑</button>`;
+  html += '</span></div>';
+  html += '<div class="pod-game-players">';
+  (gm.players || []).sort((a, b) => a.placement - b.placement).forEach(p => {
+    const placeClass = p.placement <= 4 ? `p${p.placement}` : 'p4';
+    html += `<div class="pod-game-player">`;
+    html += `<span class="place-badge ${placeClass}">${p.placement === 1 ? '👑' : '#' + p.placement}</span>`;
+    html += `<span class="player-info"><span class="player-name">${escapeHtml(p.player_name)}</span>`;
+    if (p.deck_name) html += ` <span class="player-deck">${escapeHtml(p.deck_name)}${p.commander ? ' (' + escapeHtml(p.commander) + ')' : ''}</span>`;
+    html += '</span></div>';
+  });
+  html += '</div>';
+  if (gm.notes) html += `<p style="font-size:.78rem;color:var(--text-muted);margin-top:8px">${escapeHtml(gm.notes)}</p>`;
+  html += '</div>';
+  return html;
+}
+
+function renderGameForm(groupId, members) {
+  const memberOpts = members.map(m => `<option value="${m.user_id}">${escapeHtml(m.display_name || m.username)}</option>`).join('');
+  let html = '<div class="game-form" id="gameForm">';
+  html += '<label>Date Played</label>';
+  html += `<input type="date" id="gfDate" value="${new Date().toISOString().slice(0, 10)}">`;
+  html += '<label>Duration (minutes, optional)</label>';
+  html += '<input type="number" id="gfDuration" placeholder="e.g. 90" min="1" max="600">';
+  html += '<label>Notes (optional)</label>';
+  html += '<textarea id="gfNotes" rows="2" placeholder="Epic comeback, infinite combo, etc."></textarea>';
+  html += '<div style="display:flex;align-items:center;justify-content:space-between;margin:10px 0 6px">';
+  html += '<label style="margin:0">Players</label>';
+  html += '<button class="btn-sm" onclick="addGamePlayer()">+ Add Player</button></div>';
+  html += '<div class="game-form-players" id="gfPlayers">';
+  // Start with 4 player slots
+  for (let i = 0; i < 4; i++) {
+    html += gamePlayerRow(i, memberOpts);
+  }
+  html += '</div>';
+  html += `<button class="btn-sm btn-primary" onclick="submitGame(${groupId})" style="width:100%;margin-top:12px">Save Game</button>`;
+  html += '</div>';
+  return html;
+}
+
+function gamePlayerRow(idx, memberOpts) {
+  return `<div class="game-form-player" id="gfP${idx}">
+    <span class="player-num">Player ${idx + 1}</span>
+    ${idx >= 2 ? `<button class="remove-player" onclick="removeGamePlayer(${idx})">×</button>` : ''}
+    <div class="gf-row">
+      <div><label>Name</label><input type="text" id="gfPN${idx}" placeholder="Name"></div>
+      <div><label>Member?</label><select id="gfPM${idx}" onchange="gfMemberPick(${idx})"><option value="">Guest</option>${memberOpts}</select></div>
+    </div>
+    <div class="gf-row">
+      <div><label>Deck Name</label><input type="text" id="gfPD${idx}" placeholder="Deck name"></div>
+      <div><label>Commander</label><input type="text" id="gfPC${idx}" placeholder="Commander name"></div>
+    </div>
+    <div><label>Placement</label><select id="gfPP${idx}"><option value="${idx + 1}">${idx + 1}${idx === 0 ? ' (Winner)' : ''}</option>${[1,2,3,4,5,6,7,8].filter(n=>n!==idx+1).map(n=>`<option value="${n}">${n}${n===1?' (Winner)':''}</option>`).join('')}</select></div>
+  </div>`;
+}
+
+function gfMemberPick(idx) {
+  const sel = document.getElementById(`gfPM${idx}`);
+  if (sel.value) {
+    const opt = sel.options[sel.selectedIndex];
+    document.getElementById(`gfPN${idx}`).value = opt.textContent;
+  }
+}
+
+function addGamePlayer() {
+  const container = document.getElementById('gfPlayers');
+  const idx = container.children.length;
+  if (idx >= 8) { showToast('Max 8 players'); return; }
+  const members = podsActiveGroup.members || [];
+  const memberOpts = members.map(m => `<option value="${m.user_id}">${escapeHtml(m.display_name || m.username)}</option>`).join('');
+  container.insertAdjacentHTML('beforeend', gamePlayerRow(idx, memberOpts));
+}
+
+function removeGamePlayer(idx) {
+  const row = document.getElementById(`gfP${idx}`);
+  if (row) row.remove();
+}
+
+async function submitGame(groupId) {
+  const container = document.getElementById('gfPlayers');
+  const rows = container.querySelectorAll('.game-form-player');
+  const players = [];
+  rows.forEach(row => {
+    const inputs = row.querySelectorAll('input, select');
+    const name = row.querySelector('input[id^="gfPN"]')?.value?.trim();
+    const memberSel = row.querySelector('select[id^="gfPM"]')?.value;
+    const deck = row.querySelector('input[id^="gfPD"]')?.value?.trim();
+    const cmdr = row.querySelector('input[id^="gfPC"]')?.value?.trim();
+    const place = parseInt(row.querySelector('select[id^="gfPP"]')?.value || '0');
+    if (!name) return;
+    players.push({
+      player_name: name,
+      user_id: memberSel ? parseInt(memberSel) : null,
+      deck_name: deck || null,
+      commander: cmdr || null,
+      placement: place || players.length + 1
+    });
+  });
+  if (players.length < 2) { showToast('Need at least 2 players'); return; }
+
+  const payload = {
+    playgroup_id: groupId,
+    played_at: document.getElementById('gfDate').value || undefined,
+    duration_minutes: parseInt(document.getElementById('gfDuration').value) || undefined,
+    notes: document.getElementById('gfNotes').value.trim() || undefined,
+    players
+  };
+
+  try {
+    await podsApi('log_game', { json: payload });
+    showToast('Game logged!');
+    podsGameForm = false;
+    openPodDetail(groupId);
+  } catch (e) {
+    showToast(e.message);
+  }
+}
+
+function toggleGameForm(groupId) {
+  podsGameForm = !podsGameForm;
+  renderPodDetail(document.getElementById('podsContent'));
+}
+
+async function deleteGame(gameId, groupId) {
+  if (!confirm('Delete this game?')) return;
+  try {
+    await podsApi('delete_game', { json: { id: gameId } });
+    showToast('Game deleted');
+    openPodDetail(groupId);
+  } catch (e) { showToast(e.message); }
+}
+
+async function loadAllGames(groupId) {
+  const el = document.getElementById('podsContent');
+  try {
+    const j = await podsApi('games', { query: `&id=${groupId}&offset=0&limit=50` });
+    const group = podsActiveGroup.group;
+    let html = '<button class="pod-detail-back" onclick="openPodDetail(' + groupId + ')">← Back to group</button>';
+    html += `<h2 class="section-title">All Games · ${escapeHtml(group.name)}</h2>`;
+    html += `<p class="section-subtitle">${j.total} game${j.total !== 1 ? 's' : ''} logged</p>`;
+    html += '<div class="pod-game-list">';
+    (j.games || []).forEach(gm => {
+      html += renderGameCard(gm, group, podsActiveGroup.members || []);
+    });
+    html += '</div>';
+    el.innerHTML = html;
+  } catch (e) { showToast(e.message); }
+}
+
+async function loadPodStats(groupId) {
+  const target = document.getElementById('podStatsContent');
+  target.innerHTML = '<p class="section-subtitle">Loading stats…</p>';
+  try {
+    const j = await podsApi('stats', { query: `&id=${groupId}` });
+    const s = j.stats;
+    let html = '';
+
+    // Overview numbers
+    html += '<div class="pod-stats-grid" style="margin-top:12px">';
+    html += `<div class="pod-stat-box"><div class="pod-stat-num">${s.total_games}</div><div class="pod-stat-label">Total Games</div></div>`;
+    html += `<div class="pod-stat-box"><div class="pod-stat-num">${s.avg_duration ? Math.round(s.avg_duration) + 'm' : '—'}</div><div class="pod-stat-label">Avg Duration</div></div>`;
+    html += `<div class="pod-stat-box"><div class="pod-stat-num">${(s.win_rates || []).length}</div><div class="pod-stat-label">Players</div></div>`;
+    html += '</div>';
+
+    // Win rates
+    if ((s.win_rates || []).length) {
+      html += '<div class="pod-section-title" style="margin-top:16px">🏆 Win Rates</div>';
+      const maxWins = Math.max(...s.win_rates.map(w => w.wins), 1);
+      html += '<div class="pod-winrate-list">';
+      s.win_rates.forEach(w => {
+        const pct = w.total > 0 ? Math.round((w.wins / w.total) * 100) : 0;
+        const barW = Math.max(2, (w.wins / maxWins) * 100);
+        html += `<div class="pod-winrate-row"><span style="min-width:100px">${escapeHtml(w.player_name)}</span>`;
+        html += `<div class="pod-winrate-bar"><div class="pod-winrate-fill" style="width:${barW}%"></div></div>`;
+        html += `<span class="pod-winrate-pct">${pct}%</span>`;
+        html += `<span style="font-size:.7rem;color:var(--text-dim)">(${w.wins}/${w.total})</span></div>`;
+      });
+      html += '</div>';
+    }
+
+    // Top commanders
+    if ((s.top_commanders || []).length) {
+      html += '<div class="pod-section-title" style="margin-top:16px">👑 Most Played Commanders</div>';
+      html += '<div class="pod-cmdr-list">';
+      s.top_commanders.forEach(c => {
+        html += `<div class="pod-cmdr-chip"><span>${escapeHtml(c.commander)}</span><span class="cmdr-count">×${c.count}</span></div>`;
+      });
+      html += '</div>';
+    }
+
+    // Monthly chart
+    if ((s.monthly || []).length) {
+      html += '<div class="pod-section-title" style="margin-top:16px">📅 Games per Month</div>';
+      const maxG = Math.max(...s.monthly.map(m => m.count), 1);
+      html += '<div class="pod-month-chart">';
+      s.monthly.forEach(m => {
+        const h = Math.max(4, (m.count / maxG) * 72);
+        const label = m.month.slice(5); // "MM"
+        const monthNames = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const mName = monthNames[parseInt(label)] || label;
+        html += `<div style="flex:1;text-align:center"><div class="pod-month-bar" style="height:${h}px" title="${m.count} games"></div><div class="pod-month-label">${mName}</div></div>`;
+      });
+      html += '</div>';
+    }
+
+    target.innerHTML = html;
+  } catch (e) {
+    target.innerHTML = `<p style="color:var(--text-dim)">${escapeHtml(e.message)}</p>`;
+  }
+}
+
+function copyPodCode(code) {
+  navigator.clipboard.writeText(code).then(() => showToast('Invite code copied!')).catch(() => showToast(code));
+}
+
+async function createPollPrompt(groupId) {
+  const msg = prompt('Poll message:', "Who's playing tonight?");
+  if (!msg) return;
+  try {
+    await podsApi('poll_create', { json: { playgroup_id: groupId, message: msg.trim(), hours: 24 } });
+    showToast('Poll created!');
+    openPodDetail(groupId);
+  } catch (e) { showToast(e.message); }
+}
+
+async function respondPoll(pollId, status) {
+  const note = status === 'maybe' ? (prompt('Any note? (optional)') || '') : '';
+  try {
+    await podsApi('poll_respond', { json: { poll_id: pollId, status, note: note.trim() || undefined } });
+    openPodDetail(podsActiveGroup.group.id);
+  } catch (e) { showToast(e.message); }
+}
+
+function podBackToList() {
+  podsView = 'list';
+  podsActiveGroup = null;
+  renderPodsTab();
+}
+
+async function leavePod(groupId) {
+  if (!confirm('Leave this playgroup?')) return;
+  try {
+    await podsApi('leave', { json: { id: groupId } });
+    showToast('Left the group');
+    podBackToList();
+  } catch (e) { showToast(e.message); }
+}
+
+async function deletePod(groupId) {
+  if (!confirm('Delete this playgroup and ALL its game history? This cannot be undone.')) return;
+  try {
+    await podsApi('delete', { json: { id: groupId } });
+    showToast('Group deleted');
+    podBackToList();
+  } catch (e) { showToast(e.message); }
 }
 
 // ==================== PWA INSTALL (OS-AWARE) ====================

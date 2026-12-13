@@ -203,6 +203,67 @@ function ensure_schema(PDO $pdo): void
     if (ensure_column($pdo, 'users', 'is_admin', 'TINYINT(1) NOT NULL DEFAULT 0')) {
         $pdo->exec('UPDATE users SET is_admin = 1 WHERE id = (SELECT id FROM (SELECT MIN(id) AS id FROM users) AS t)');
     }
+
+    // ---- playgroup / pod management (Phase 3.1)
+    $pdo->exec('CREATE TABLE IF NOT EXISTS playgroups (
+        id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        name       VARCHAR(120) NOT NULL,
+        code       CHAR(8)      NOT NULL,
+        created_by INT UNSIGNED NOT NULL,
+        created_at DATETIME     NOT NULL,
+        UNIQUE KEY uq_pg_code (code),
+        INDEX pg_creator (created_by)
+    )' . $suffix);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS playgroup_members (
+        id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        playgroup_id INT UNSIGNED NOT NULL,
+        user_id      INT UNSIGNED NOT NULL,
+        role         VARCHAR(16)  NOT NULL DEFAULT "member",
+        joined_at    DATETIME     NOT NULL,
+        UNIQUE KEY uq_pg_member (playgroup_id, user_id),
+        INDEX pgm_user (user_id)
+    )' . $suffix);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS games (
+        id              INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        playgroup_id    INT UNSIGNED NOT NULL,
+        played_at       DATETIME     NOT NULL,
+        duration_minutes SMALLINT UNSIGNED DEFAULT NULL,
+        notes           TEXT         DEFAULT NULL,
+        logged_by       INT UNSIGNED NOT NULL,
+        created_at      DATETIME     NOT NULL,
+        INDEX game_pg (playgroup_id),
+        INDEX game_date (played_at)
+    )' . $suffix);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS game_players (
+        id          INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        game_id     INT UNSIGNED NOT NULL,
+        user_id     INT UNSIGNED DEFAULT NULL,
+        player_name VARCHAR(64)  NOT NULL,
+        deck_name   VARCHAR(120) DEFAULT NULL,
+        commander   VARCHAR(191) DEFAULT NULL,
+        placement   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        INDEX gp_game (game_id),
+        INDEX gp_user (user_id)
+    )' . $suffix);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS playgroup_polls (
+        id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        playgroup_id INT UNSIGNED NOT NULL,
+        message      VARCHAR(255) NOT NULL DEFAULT "Who is playing tonight?",
+        created_by   INT UNSIGNED NOT NULL,
+        created_at   DATETIME     NOT NULL,
+        expires_at   DATETIME     NOT NULL,
+        INDEX poll_pg (playgroup_id)
+    )' . $suffix);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS poll_responses (
+        id         INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        poll_id    INT UNSIGNED NOT NULL,
+        user_id    INT UNSIGNED NOT NULL,
+        status     VARCHAR(16)  NOT NULL DEFAULT "in",
+        note       VARCHAR(255) DEFAULT NULL,
+        responded_at DATETIME   NOT NULL,
+        UNIQUE KEY uq_poll_user (poll_id, user_id),
+        INDEX pr_poll (poll_id)
+    )' . $suffix);
 }
 
 /** Add a column to an existing table when it isn't there yet. True when it was added now. */

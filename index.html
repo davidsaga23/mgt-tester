@@ -229,6 +229,41 @@ select option{background:var(--bg2);color:var(--text)}
 .modal-links{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .modal-links a{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:600;padding:6px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--line);color:var(--text);text-decoration:none;transition:var(--transition)}
 .modal-links a:hover{background:var(--surface-2);border-color:var(--purple)}
+/* Phase 2.1: Category & Tag System */
+.view-toggle{display:flex;gap:0;border-radius:10px;overflow:hidden;border:1px solid var(--line);margin:12px 0 4px}
+.view-toggle button{flex:1;padding:8px 12px;font-size:.72rem;font-weight:600;background:var(--surface);color:var(--text-dim);border:none;cursor:pointer;transition:var(--transition);letter-spacing:.02em}
+.view-toggle button.active{background:var(--purple);color:#fff}
+.view-toggle button:not(.active):hover{background:var(--surface-2)}
+.cat-badge{display:inline-flex;align-items:center;gap:3px;font-size:.6rem;font-weight:700;padding:2px 7px;border-radius:6px;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;margin-top:2px}
+.cat-badge .cat-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.cat-group{margin-bottom:16px}
+.cat-group-header{display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--line)}
+.cat-group-header .cat-dot{width:10px;height:10px;border-radius:50%}
+.cat-group-header h3{font-size:.82rem;font-weight:700;margin:0;color:var(--text)}
+.cat-group-header .count{font-size:.68rem;color:var(--text-dim);font-weight:600}
+.cat-group-header .cat-desc{font-size:.65rem;color:var(--text-muted);font-weight:400;margin-left:auto}
+.cat-select{display:flex;align-items:center;gap:6px;padding:6px 0}
+.cat-select label{font-size:.72rem;font-weight:600;color:var(--text-dim)}
+.cat-select select{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px 10px;font-size:.74rem;cursor:pointer;appearance:auto}
+.cat-manage-panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+.cat-manage-panel h4{font-size:.78rem;font-weight:700;margin:0 0 8px;color:var(--text)}
+.cat-manage-row{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--line-2)}
+.cat-manage-row:last-child{border-bottom:none}
+.cat-manage-row .cat-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;cursor:pointer;border:2px solid transparent;transition:var(--transition)}
+.cat-manage-row .cat-dot:hover{border-color:var(--text-dim)}
+.cat-manage-row .cat-name{flex:1;font-size:.74rem;color:var(--text)}
+.cat-manage-row .cat-custom{font-size:.6rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.04em}
+.cat-manage-row button{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:.7rem;padding:2px 6px;border-radius:4px;transition:var(--transition)}
+.cat-manage-row button:hover{background:var(--surface-2);color:var(--text)}
+.cat-add-row{display:flex;gap:6px;margin-top:8px}
+.cat-add-row input{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px 10px;font-size:.74rem}
+.cat-add-row input[type="color"]{width:36px;padding:2px;cursor:pointer;border-radius:8px}
+.cat-chart-row{display:flex;align-items:center;gap:8px;padding:3px 0}
+.cat-chart-row .cat-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.cat-chart-row .cat-chart-label{font-size:.72rem;color:var(--text);min-width:70px}
+.cat-chart-row .cat-chart-bar-wrap{flex:1;height:16px;background:var(--surface-2);border-radius:8px;overflow:hidden}
+.cat-chart-row .cat-chart-bar{height:100%;border-radius:8px;transition:width .3s var(--ease)}
+.cat-chart-row .cat-chart-count{font-size:.68rem;font-weight:600;color:var(--text-dim);min-width:24px;text-align:right}
 .modal-nav{position:fixed;top:50%;transform:translateY(-50%);z-index:210;width:46px;height:66px;border:1px solid var(--line-2);border-radius:14px;background:rgba(20,20,30,.6);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:var(--text);font-size:2rem;line-height:1;cursor:pointer;display:none;align-items:center;justify-content:center;transition:var(--transition)}
 .modal-nav:hover{background:var(--purple);border-color:transparent}
 .modal-nav:disabled{opacity:.25;cursor:default;background:rgba(20,20,30,.6);border-color:var(--line-2)}
@@ -1051,6 +1086,93 @@ const TYPE_GROUPS = [
   {key:'land', label:'Lands'},
   {key:'unknown', label:'Other'}
 ];
+
+// ==================== COMMANDER CATEGORIES (Phase 2.1) ====================
+const DEFAULT_CATEGORIES = [
+  {name:'Ramp',       color:'#00733e', desc:'Mana acceleration & land fetch'},
+  {name:'Draw',       color:'#0e68ab', desc:'Card draw & card advantage'},
+  {name:'Removal',    color:'#d3202a', desc:'Single target removal'},
+  {name:'Board Wipes',color:'#ff453a', desc:'Mass removal & sweepers'},
+  {name:'Tutors',     color:'#9b59b6', desc:'Search your library'},
+  {name:'Win Cons',   color:'#ffd60a', desc:'Win conditions & finishers'},
+  {name:'Protection', color:'#f0e6d2', desc:'Counterspells, hexproof, indestructible'},
+  {name:'Lands',      color:'#8b6914', desc:'Mana base & utility lands'}
+];
+
+function deckCategories(deck) {
+  if (!deck.categories || !deck.categories.length) {
+    deck.categories = DEFAULT_CATEGORIES.map(c => ({...c, custom: false}));
+  }
+  return deck.categories;
+}
+
+function deckViewMode(deck) {
+  return deck.viewMode || 'type';
+}
+
+function setDeckViewMode(mode) {
+  activeDeck().viewMode = mode;
+  persist();
+  renderDeckTab();
+}
+
+function assignCategory(cardName, catName) {
+  const card = currentDeck.find(c => c.name === cardName);
+  if (!card) return;
+  if (catName === '') { delete card.category; }
+  else { card.category = catName; }
+  saveDeck();
+  renderDeckTab();
+}
+
+function addCustomCategory(name, color) {
+  if (!name || !name.trim()) return;
+  const deck = activeDeck();
+  const cats = deckCategories(deck);
+  if (cats.find(c => c.name.toLowerCase() === name.trim().toLowerCase())) {
+    showToast('Category already exists');
+    return;
+  }
+  cats.push({name: name.trim(), color: color || '#7c5cff', desc:'', custom: true});
+  persist();
+  renderDeckTab();
+  showToast(`Added category: ${name.trim()}`);
+}
+
+function removeCustomCategory(catName) {
+  const deck = activeDeck();
+  const cats = deckCategories(deck);
+  const idx = cats.findIndex(c => c.name === catName && c.custom);
+  if (idx === -1) { showToast("Can't remove built-in categories"); return; }
+  // Unassign all cards with this category
+  currentDeck.forEach(c => { if (c.category === catName) delete c.category; });
+  cats.splice(idx, 1);
+  saveDeck();
+  renderDeckTab();
+  showToast(`Removed category: ${catName}`);
+}
+
+function renameCategory(oldName, newName) {
+  if (!newName || !newName.trim() || newName.trim() === oldName) return;
+  const deck = activeDeck();
+  const cats = deckCategories(deck);
+  const cat = cats.find(c => c.name === oldName);
+  if (!cat) return;
+  if (cats.find(c => c.name.toLowerCase() === newName.trim().toLowerCase() && c.name !== oldName)) {
+    showToast('A category with that name already exists');
+    return;
+  }
+  currentDeck.forEach(c => { if (c.category === oldName) c.category = newName.trim(); });
+  cat.name = newName.trim();
+  saveDeck();
+  renderDeckTab();
+}
+
+function changeCategoryColor(catName, newColor) {
+  const deck = activeDeck();
+  const cat = deckCategories(deck).find(c => c.name === catName);
+  if (cat) { cat.color = newColor; persist(); renderDeckTab(); }
+}
 
 function typeFromTypeLine(typeLine) {
   const t = (typeLine || '').split('//')[0].toLowerCase();
@@ -2424,20 +2546,90 @@ function renderDeckTab() {
   const visible = applyFilters(searched, deckFilter);
   renderFilterPanel('deck', cardCount(visible), cardCount(listed), loading);
 
-  let html = '';
-  for (const t of TYPE_GROUPS) {
-    const cards = visible.filter(c => c.type === t.key);
-    if (cards.length === 0) continue;
-    html += `<div class="type-group">
-      <div class="type-group-header"><h3>${t.label}</h3><span class="count">${cardCount(cards)}</span></div>
-      <div class="card-grid">
-        ${cards.map(c => cardGridItem(c, true)).join('')}
-      </div>
-    </div>`;
+  const mode = deckViewMode(deck);
+
+  // View toggle: By Type / By Category / Manage
+  let html = `<div class="view-toggle">
+    <button class="${mode === 'type' ? 'active' : ''}" onclick="setDeckViewMode('type')">By Type</button>
+    <button class="${mode === 'category' ? 'active' : ''}" onclick="setDeckViewMode('category')">By Category</button>
+    <button class="${mode === 'manage' ? 'active' : ''}" onclick="setDeckViewMode('manage')">Manage</button>
+  </div>`;
+
+  if (mode === 'manage') {
+    // Category management panel
+    const cats = deckCategories(deck);
+    html += `<div class="cat-manage-panel"><h4>Deck Categories</h4>`;
+    for (const cat of cats) {
+      const n = escapeStr(cat.name);
+      const count = cardCount(currentDeck.filter(c => c.category === cat.name));
+      html += `<div class="cat-manage-row">
+        <input type="color" value="${cat.color}" class="cat-dot" style="width:24px;height:24px;border:none;padding:0;cursor:pointer;background:none" onchange="changeCategoryColor('${n}',this.value)" title="Change color">
+        <span class="cat-name">${escapeHtml(cat.name)} <span style="color:var(--text-dim);font-size:.62rem">(${count})</span></span>
+        ${cat.desc ? `<span class="cat-custom" style="color:var(--text-muted)">${escapeHtml(cat.desc)}</span>` : ''}
+        ${cat.custom ? `<button onclick="renameCategory('${n}',prompt('New name:','${n}'))" title="Rename">✏️</button><button onclick="removeCustomCategory('${n}')" title="Delete">🗑</button>` : '<span class="cat-custom">built-in</span>'}
+      </div>`;
+    }
+    html += `<div class="cat-add-row">
+      <input type="text" id="newCatName" placeholder="New category name…">
+      <input type="color" id="newCatColor" value="#7c5cff">
+      <button class="btn-sm btn-primary" onclick="addCustomCategory(document.getElementById('newCatName').value,document.getElementById('newCatColor').value)">Add</button>
+    </div></div>`;
+    // Still show cards in type view below the manager
+    for (const t of TYPE_GROUPS) {
+      const cards = visible.filter(c => c.type === t.key);
+      if (cards.length === 0) continue;
+      html += `<div class="type-group">
+        <div class="type-group-header"><h3>${t.label}</h3><span class="count">${cardCount(cards)}</span></div>
+        <div class="card-grid">${cards.map(c => cardGridItem(c, true)).join('')}</div>
+      </div>`;
+    }
+  } else if (mode === 'category') {
+    // Group cards by assigned category
+    const cats = deckCategories(deck);
+    for (const cat of cats) {
+      const cards = visible.filter(c => c.category === cat.name);
+      if (cards.length === 0) continue;
+      html += `<div class="cat-group">
+        <div class="cat-group-header">
+          <span class="cat-dot" style="background:${cat.color}"></span>
+          <h3>${escapeHtml(cat.name)}</h3>
+          <span class="count">${cardCount(cards)}</span>
+          ${cat.desc ? `<span class="cat-desc">${escapeHtml(cat.desc)}</span>` : ''}
+        </div>
+        <div class="card-grid">${cards.map(c => cardGridItem(c, true)).join('')}</div>
+      </div>`;
+    }
+    // Uncategorized cards
+    const uncategorized = visible.filter(c => !c.category || !cats.find(cat => cat.name === c.category));
+    if (uncategorized.length > 0) {
+      html += `<div class="cat-group">
+        <div class="cat-group-header">
+          <span class="cat-dot" style="background:var(--text-muted)"></span>
+          <h3>Uncategorized</h3>
+          <span class="count">${cardCount(uncategorized)}</span>
+          <span class="cat-desc">Assign categories from card detail</span>
+        </div>
+        <div class="card-grid">${uncategorized.map(c => cardGridItem(c, true)).join('')}</div>
+      </div>`;
+    }
+    if (!visible.length && currentDeck.length) {
+      html += `<div class="empty-state"><p>No cards match the current filter.</p></div>`;
+    }
+  } else {
+    // Default: group by type
+    for (const t of TYPE_GROUPS) {
+      const cards = visible.filter(c => c.type === t.key);
+      if (cards.length === 0) continue;
+      html += `<div class="type-group">
+        <div class="type-group-header"><h3>${t.label}</h3><span class="count">${cardCount(cards)}</span></div>
+        <div class="card-grid">${cards.map(c => cardGridItem(c, true)).join('')}</div>
+      </div>`;
+    }
   }
+
   if (!currentDeck.length) {
     html += `<div class="empty-state"><p>This deck is empty.</p><p>Add cards from the <strong>Card Search</strong> tab or move them in from your <strong>Inventory</strong>.</p></div>`;
-  } else if (!visible.length) {
+  } else if (!visible.length && mode !== 'category') {
     html += `<div class="empty-state"><p>${loading ? 'Loading card details…' : (deckSearch ? `No cards in this deck match "${escapeHtml(deckSearch)}".` : 'No cards in this deck match these filters.')}</p><p>${deckSearch ? `<button class="btn-sm" onclick="clearDeckSearch()">Clear search</button> ` : ''}${filterIsActive(deckFilter) ? `<button class="btn-sm" onclick="clearCardFilters('deck')">Clear filters</button>` : ''}</p></div>`;
   }
 
@@ -2561,6 +2753,7 @@ function renderDeckCharts() {
           }).join('')}
         </div>
       </div>
+      ${renderCategoryChart(deck)}
       ${renderPriceBreakdownChart(deck)}
     </div>`;
 
@@ -2569,6 +2762,39 @@ function renderDeckCharts() {
   // Hide charts when searching
   const searching = !!(document.getElementById('deckSearchInput')?.value || '').trim();
   el.style.display = searching ? 'none' : '';
+}
+
+function renderCategoryChart(deck) {
+  const cats = deckCategories(deck);
+  const cards = deck.cards || [];
+  const total = cardCount(cards);
+  if (total === 0) return '';
+  const counts = {};
+  let uncategorized = 0;
+  cards.forEach(c => {
+    const qty = c.qty || 1;
+    if (c.category) { counts[c.category] = (counts[c.category] || 0) + qty; }
+    else { uncategorized += qty; }
+  });
+  const hasAny = Object.keys(counts).length > 0;
+  if (!hasAny && uncategorized === total) return '';
+  const rows = cats.filter(c => counts[c.name]).map(c => {
+    const n = counts[c.name];
+    const pct = Math.round(n / total * 100);
+    return `<div class="cat-chart-row">
+      <span class="cat-dot" style="background:${c.color}"></span>
+      <span class="cat-chart-label">${escapeHtml(c.name)}</span>
+      <span class="cat-chart-bar-wrap"><span class="cat-chart-bar" style="width:${pct}%;background:${c.color}"></span></span>
+      <span class="cat-chart-count">${n}</span>
+    </div>`;
+  }).join('');
+  const uncatRow = uncategorized > 0 ? `<div class="cat-chart-row">
+    <span class="cat-dot" style="background:var(--text-muted)"></span>
+    <span class="cat-chart-label">Uncategorized</span>
+    <span class="cat-chart-bar-wrap"><span class="cat-chart-bar" style="width:${Math.round(uncategorized / total * 100)}%;background:var(--text-muted)"></span></span>
+    <span class="cat-chart-count">${uncategorized}</span>
+  </div>` : '';
+  return `<div class="chart-card"><div class="chart-title">Category Distribution</div>${rows}${uncatRow}</div>`;
 }
 
 function renderPriceBreakdownChart(deck) {
@@ -2659,6 +2885,11 @@ function cardGridItem(card, showRemove) {
     }
     priceLabel = `<div class="card-price">${money(mp)}${roiSpan}</div>`;
   }
+  let catBadge = '';
+  if (card.category) {
+    const cat = deckCategories(activeDeck()).find(c => c.name === card.category);
+    if (cat) catBadge = `<div class="cat-badge"><span class="cat-dot" style="background:${cat.color}"></span>${escapeHtml(cat.name)}</div>`;
+  }
   return `<div class="card-item" data-nav="deck" data-card="${escapeHtml(card.name)}" onclick="showCard('${escapeStr(card.name)}','deck')">
     ${qtyBadge}
     <div class="card-img-wrap">
@@ -2668,6 +2899,7 @@ function cardGridItem(card, showRemove) {
     <div class="card-label">
       <div class="card-name">${escapeHtml(card.name)}</div>
       <div class="card-type">${escapeHtml(card.type)}</div>
+      ${catBadge}
       ${priceLabel}
     </div>
   </div>`;
@@ -4062,6 +4294,18 @@ async function showCard(name, context, keepNav) {
     actions += `<button class="btn-add" onclick="addToDeck('${n}');closeModal()">Add to ${deckName}</button>`;
     actions += `<button class="btn-secondary" onclick="addToInventory('${n}');closeModal()">Add to Inventory</button>`;
     actions += `<button class="btn-secondary" onclick="addToWishlist('${n}');closeModal()">Add to Wishlist</button>`;
+  }
+  // Category selector for deck cards
+  if (inDeck) {
+    const cats = deckCategories(activeDeck());
+    const curCat = inDeck.category || '';
+    actions += `<div class="cat-select" style="flex:1 1 100%">
+      <label>Category:</label>
+      <select onchange="assignCategory('${n}',this.value)">
+        <option value=""${!curCat ? ' selected' : ''}>Uncategorized</option>
+        ${cats.map(c => `<option value="${escapeHtml(c.name)}"${curCat === c.name ? ' selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+      </select>
+    </div>`;
   }
   actions += `<button class="btn-secondary" onclick="closeModal()">Close</button>`;
   document.getElementById('modalActions').innerHTML = actions;

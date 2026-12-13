@@ -787,6 +787,54 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .history-save-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .history-save-form input{flex:1;min-width:120px}
 .history-empty{text-align:center;color:var(--text-muted);padding:20px;font-size:.85rem}
+
+/* Power Level & Bracket Rating (Phase 3.3) */
+.power-panel{display:none;background:var(--bg2);border:1px solid var(--line);border-radius:var(--card-radius);margin:8px 0;padding:16px;animation:fadeIn .2s ease}
+.power-panel.open{display:block}
+.power-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.power-head strong{color:var(--gold);font-size:.95rem}
+.power-bracket-row{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.power-bracket-btn{flex:1;min-width:60px;padding:8px 4px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--surface);color:var(--text-muted);font-size:.7rem;text-align:center;cursor:pointer;transition:all var(--transition)}
+.power-bracket-btn:hover{border-color:var(--purple);color:var(--text)}
+.power-bracket-btn.active{background:var(--purple);border-color:var(--purple);color:#fff;font-weight:600}
+.power-bracket-btn .bracket-num{display:block;font-size:1.1rem;font-weight:700;margin-bottom:2px}
+.power-slider-row{margin-bottom:14px}
+.power-slider-row label{display:flex;justify-content:space-between;font-size:.82rem;color:var(--text-muted);margin-bottom:6px}
+.power-slider-row label span{color:var(--gold);font-weight:700;font-size:1rem}
+.power-slider{width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:3px;background:var(--bg4);outline:none}
+.power-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:var(--purple);cursor:pointer;border:2px solid var(--purple-light)}
+.power-gc-info{background:var(--surface);border-radius:var(--r-sm);padding:10px 12px;margin-bottom:14px;font-size:.82rem}
+.power-gc-info .gc-count{color:var(--gold);font-weight:700;font-size:1.1rem}
+.power-gc-info .gc-rec{color:var(--purple-light);margin-top:4px;font-size:.78rem}
+.power-gc-list{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px}
+.power-gc-tag{background:var(--surface-2);padding:2px 8px;border-radius:var(--pill);font-size:.72rem;color:var(--gold)}
+.power-context-row{display:flex;gap:6px;margin-bottom:12px}
+.power-context-btn{flex:1;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);color:var(--text-muted);font-size:.78rem;cursor:pointer;transition:all var(--transition)}
+.power-context-btn.active{background:var(--purple-deep);border-color:var(--purple);color:#fff}
+.power-save-row{display:flex;gap:8px;align-items:center;margin-bottom:16px}
+.power-save-row input{flex:1;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--bg3);color:var(--text);font-size:.82rem}
+.power-save-row button{padding:6px 14px;border-radius:var(--r-sm);background:var(--purple);color:#fff;font-weight:600;font-size:.82rem;cursor:pointer;border:none}
+.power-divider{border:none;border-top:1px solid var(--line);margin:14px 0}
+.power-stats-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.power-stat-card{background:var(--surface);border-radius:var(--r-sm);padding:10px;text-align:center}
+.power-stat-card .stat-val{font-size:1.3rem;font-weight:700;color:var(--purple-light)}
+.power-stat-card .stat-lbl{font-size:.7rem;color:var(--text-muted);margin-top:2px}
+.power-history-list{max-height:200px;overflow-y:auto}
+.power-history-item{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);font-size:.8rem}
+.power-history-item:last-child{border-bottom:none}
+.power-history-item .phi-badges{display:flex;gap:4px;align-items:center}
+.power-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:var(--pill);font-size:.72rem;font-weight:600}
+.power-badge.b1{background:rgba(48,209,88,.15);color:#30d158}
+.power-badge.b2{background:rgba(10,132,255,.15);color:#0a84ff}
+.power-badge.b3{background:rgba(232,192,106,.15);color:var(--gold)}
+.power-badge.b4{background:rgba(255,159,10,.15);color:#ff9f0a}
+.power-badge.b5{background:rgba(255,69,58,.15);color:#ff453a}
+.power-calibration{background:var(--surface);border-radius:var(--r-sm);padding:12px;margin-top:10px}
+.power-calibration h4{font-size:.85rem;color:var(--gold);margin-bottom:8px}
+.power-cal-row{display:flex;justify-content:space-between;padding:4px 0;font-size:.8rem;border-bottom:1px solid var(--line)}
+.power-cal-row:last-child{border-bottom:none}
+.power-cal-bar{height:6px;background:var(--bg4);border-radius:3px;margin-top:4px;overflow:hidden}
+.power-cal-bar-fill{height:100%;border-radius:3px;background:var(--purple);transition:width .3s ease}
 .ftu-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;animation:fadeIn .3s ease}
 .ftu-overlay.hidden{display:none}
 .ftu-container{width:90%;max-width:380px;max-height:85vh;overflow-y:auto;text-align:center}
@@ -881,6 +929,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
         <button class="btn-sm" onclick="startDeckScan()">📷 Scan deck</button>
         <button class="btn-sm" id="strategyBtn" onclick="toggleStrategy()">Strategy</button>
         <button class="btn-sm" id="historyBtn" onclick="toggleHistory()">📜 History</button>
+        <button class="btn-sm" id="powerBtn" onclick="togglePowerPanel()">⚡ Power</button>
         <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share deck</button>
         <button class="btn-sm" id="copyLinkBtn" onclick="copyDeckLink()">Copy Deck URL</button>
         <button class="btn-sm" id="shareUrlBtn" onclick="shareDeckUrl()" style="display:none">Share URL…</button>
@@ -893,6 +942,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
       <div id="strategyContent"></div>
     </div>
     <div id="historyPanel" class="history-panel"></div>
+    <div id="powerPanel" class="power-panel"></div>
     <div id="importPanel" class="import-panel" style="display:none">
       <p class="section-subtitle">Paste a decklist, one card per line like <code>1 Sol Ring</code>. Mark your commander with <code>*CMDR*</code> or list it under a <code>// Commander</code> line. Set codes like <code>(C24) 123</code> are ignored.</p>
       <input type="text" id="importName" placeholder="Deck name" autocomplete="off">
@@ -5526,6 +5576,296 @@ function showOverlay(content, title) {
     ${content}
   </div>`;
   overlay.style.display = 'flex';
+}
+
+// ==================== POWER LEVEL & BRACKET RATING (Phase 3.3) ====================
+
+const BRACKETS = [
+  { num: 1, name: 'Exhibition', desc: 'Ultra-casual, theme over power. No Game Changers.', color: '#30d158' },
+  { num: 2, name: 'Core', desc: 'Average precon-level. Clear win condition. No Game Changers.', color: '#0a84ff' },
+  { num: 3, name: 'Upgraded', desc: 'Above average, curated cards. Up to 3 Game Changers.', color: '#e8c06a' },
+  { num: 4, name: 'Optimized', desc: 'Efficient and explosive. No restrictions beyond banlist.', color: '#ff9f0a' },
+  { num: 5, name: 'cEDH', desc: 'Competitive. Beat the meta. No restrictions beyond banlist.', color: '#ff453a' }
+];
+
+// Game Changers list — synced from Scryfall is:gamechanger (Feb 9 2026, 53 cards)
+const GAME_CHANGERS = new Set([
+  'ad nauseam','ancient tomb','aura shards','blood moon','braids, cabal minion',
+  'carpet of flowers','coalition victory','consecrated sphinx','cyclonic rift',
+  'deflecting swat','demonic tutor','dockside extortionist','drannith magistrate',
+  'enlightened tutor','expropriate','fast mana','fierce guardianship',
+  'force of negation','force of will','gaea\'s cradle','gamble',
+  'gifts ungiven','grand arbiter augustin iv','humility','imperial seal',
+  'intuition','jeska\'s will','mana crypt','mana drain','mana vault',
+  'mystical tutor','narset, parter of veils','necropotence','notion thief',
+  'orcish bowmasters','panoptic mirror','rhystic study','sculpting steel',
+  'serra ascendant','smothering tithe','sol ring','sway of the stars',
+  'teferi\'s protection','thassa\'s oracle','the one ring','torpor orb',
+  'underworld breach','vampiric tutor','winter orb','worldly tutor',
+  'yawgmoth\'s will','jeweled lotus','opposition agent'
+]);
+
+let powerPanelOpen = false;
+let powerState = { bracket: 2, power: 5, context: 'general', notes: '' };
+
+function togglePowerPanel() {
+  powerPanelOpen = !powerPanelOpen;
+  const panel = document.getElementById('powerPanel');
+  if (powerPanelOpen) {
+    panel.classList.add('open');
+    renderPowerPanel();
+  } else {
+    panel.classList.remove('open');
+  }
+}
+
+function detectGameChangers() {
+  const deck = activeDeck();
+  if (!deck) return { count: 0, cards: [] };
+  const found = [];
+  for (const card of deck.cards) {
+    if (GAME_CHANGERS.has(card.name.toLowerCase())) {
+      found.push(card.name);
+    }
+  }
+  return { count: found.length, cards: found };
+}
+
+function getBracketRecommendation(gcCount) {
+  if (gcCount === 0) return { bracket: 2, text: 'No Game Changers — fits Bracket 1 (Exhibition) or 2 (Core)' };
+  if (gcCount <= 3) return { bracket: 3, text: `${gcCount} Game Changer(s) — fits Bracket 3 (Upgraded)` };
+  return { bracket: 4, text: `${gcCount} Game Changers — fits Bracket 4 (Optimized) or 5 (cEDH)` };
+}
+
+async function renderPowerPanel() {
+  const deck = activeDeck();
+  if (!deck) return;
+  const panel = document.getElementById('powerPanel');
+  const gc = detectGameChangers();
+  const rec = getBracketRecommendation(gc.count);
+
+  let html = `<div class="power-head"><strong>⚡ Power Level & Bracket</strong><button class="btn-sm" onclick="togglePowerPanel()">Close</button></div>`;
+
+  // Bracket selector
+  html += `<div style="font-size:.78rem;color:var(--text-muted);margin-bottom:6px">Select your bracket:</div>`;
+  html += `<div class="power-bracket-row">`;
+  for (const b of BRACKETS) {
+    html += `<button class="power-bracket-btn ${powerState.bracket === b.num ? 'active' : ''}"
+      onclick="setPowerBracket(${b.num})" title="${escapeHtml(b.desc)}">
+      <span class="bracket-num">${b.num}</span>${escapeHtml(b.name)}</button>`;
+  }
+  html += `</div>`;
+
+  // Power level slider
+  html += `<div class="power-slider-row">
+    <label>Power Level <span id="powerLevelVal">${powerState.power}</span>/10</label>
+    <input type="range" class="power-slider" min="1" max="10" value="${powerState.power}"
+      oninput="powerState.power=+this.value;document.getElementById('powerLevelVal').textContent=this.value">
+  </div>`;
+
+  // Game Changers detection
+  html += `<div class="power-gc-info">
+    <div>Game Changers in deck: <span class="gc-count">${gc.count}</span></div>
+    <div class="gc-rec">📋 ${escapeHtml(rec.text)}</div>`;
+  if (gc.cards.length > 0) {
+    html += `<div class="power-gc-list">${gc.cards.map(c => `<span class="power-gc-tag">${escapeHtml(c)}</span>`).join('')}</div>`;
+  }
+  html += `</div>`;
+
+  // Context selector
+  html += `<div style="font-size:.78rem;color:var(--text-muted);margin-bottom:4px">Rating context:</div>`;
+  html += `<div class="power-context-row">`;
+  for (const ctx of ['general', 'pregame', 'postgame']) {
+    const labels = { general: '📊 General', pregame: '🎮 Pre-game', postgame: '🏁 Post-game' };
+    html += `<button class="power-context-btn ${powerState.context === ctx ? 'active' : ''}"
+      onclick="setPowerContext('${ctx}')">${labels[ctx]}</button>`;
+  }
+  html += `</div>`;
+
+  // Save row
+  html += `<div class="power-save-row">
+    <input type="text" id="powerNotes" placeholder="Notes (optional)" value="${escapeHtml(powerState.notes)}" maxlength="500">
+    <button onclick="savePowerRating()">Save Rating</button>
+  </div>`;
+
+  html += `<hr class="power-divider">`;
+
+  // Stats and history (loaded async)
+  html += `<div id="powerStatsArea"><p style="color:var(--text-muted);font-size:.82rem">Loading stats…</p></div>`;
+
+  panel.innerHTML = html;
+  loadPowerStats(deck.id);
+}
+
+function setPowerBracket(num) {
+  powerState.bracket = num;
+  document.querySelectorAll('.power-bracket-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', i + 1 === num);
+  });
+}
+
+function setPowerContext(ctx) {
+  powerState.context = ctx;
+  document.querySelectorAll('.power-context-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.textContent.includes(ctx === 'general' ? 'General' : ctx === 'pregame' ? 'Pre-game' : 'Post-game'));
+  });
+}
+
+async function savePowerRating() {
+  const deck = activeDeck();
+  if (!deck) return;
+  const gc = detectGameChangers();
+  const notes = document.getElementById('powerNotes')?.value || '';
+  powerState.notes = notes;
+
+  try {
+    await apiCall('power_ratings.php?action=rate', {
+      method: 'POST',
+      body: JSON.stringify({
+        deck_id: deck.id,
+        bracket: powerState.bracket,
+        power_level: powerState.power,
+        game_changers_count: gc.count,
+        game_changers_list: gc.cards,
+        context: powerState.context,
+        notes: notes
+      })
+    });
+    showToast('⚡ Rating saved!');
+    powerState.notes = '';
+    loadPowerStats(deck.id);
+  } catch (e) {
+    showToast('Error: ' + e.message);
+  }
+}
+
+async function loadPowerStats(deckId) {
+  const area = document.getElementById('powerStatsArea');
+  if (!area) return;
+
+  try {
+    const [statsRes, listRes] = await Promise.all([
+      apiCall(`power_ratings.php?action=stats&deck_id=${encodeURIComponent(deckId)}`),
+      apiCall(`power_ratings.php?action=list&deck_id=${encodeURIComponent(deckId)}`)
+    ]);
+
+    const stats = statsRes.stats;
+    const ratings = listRes.ratings || [];
+
+    if (!ratings.length) {
+      area.innerHTML = `<p style="color:var(--text-muted);font-size:.82rem;text-align:center;padding:12px">No ratings yet. Rate your deck above to start tracking!</p>`;
+      return;
+    }
+
+    let html = '';
+
+    // Stats cards
+    html += `<div class="power-stats-grid">
+      <div class="power-stat-card"><div class="stat-val">${stats.avg_bracket || '—'}</div><div class="stat-lbl">Avg Bracket</div></div>
+      <div class="power-stat-card"><div class="stat-val">${stats.avg_power || '—'}</div><div class="stat-lbl">Avg Power</div></div>
+      <div class="power-stat-card"><div class="stat-val">${stats.total_ratings || 0}</div><div class="stat-lbl">Ratings</div></div>
+    </div>`;
+
+    // Bracket distribution bar
+    if (statsRes.distribution && Object.keys(statsRes.distribution).length > 0) {
+      html += `<div style="margin-bottom:14px">`;
+      html += `<div style="font-size:.78rem;color:var(--text-muted);margin-bottom:6px">Bracket distribution:</div>`;
+      const total = Object.values(statsRes.distribution).reduce((a, b) => a + b, 0);
+      html += `<div style="display:flex;height:8px;border-radius:4px;overflow:hidden;gap:1px">`;
+      for (let i = 1; i <= 5; i++) {
+        const cnt = statsRes.distribution[i] || 0;
+        const pct = total > 0 ? (cnt / total * 100) : 0;
+        if (pct > 0) {
+          html += `<div style="width:${pct}%;background:${BRACKETS[i-1].color}" title="B${i}: ${cnt} (${Math.round(pct)}%)"></div>`;
+        }
+      }
+      html += `</div></div>`;
+    }
+
+    // Power trend (mini sparkline with dots)
+    if (statsRes.trend && statsRes.trend.length > 1) {
+      html += `<div style="margin-bottom:14px">`;
+      html += `<div style="font-size:.78rem;color:var(--text-muted);margin-bottom:6px">Power level trend (last ${statsRes.trend.length}):</div>`;
+      const vals = statsRes.trend.map(t => parseInt(t.power_level));
+      const max = 10, min = 1;
+      const w = 100 / (vals.length - 1);
+      let points = vals.map((v, i) => `${i * w},${100 - ((v - min) / (max - min) * 80 + 10)}`).join(' ');
+      html += `<svg viewBox="0 0 100 50" style="width:100%;height:40px" preserveAspectRatio="none">
+        <polyline points="${points}" fill="none" stroke="var(--purple)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        ${vals.map((v, i) => `<circle cx="${i * w}" cy="${100 - ((v - min) / (max - min) * 80 + 10)}" r="2" fill="var(--purple-light)"/>`).join('')}
+      </svg>`;
+      html += `</div>`;
+    }
+
+    // Recent ratings list
+    html += `<div style="font-size:.78rem;color:var(--text-muted);margin-bottom:6px">Recent ratings:</div>`;
+    html += `<div class="power-history-list">`;
+    for (const r of ratings.slice(0, 15)) {
+      const date = new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      const ctxIcon = r.context === 'pregame' ? '🎮' : r.context === 'postgame' ? '🏁' : '📊';
+      html += `<div class="power-history-item">
+        <div>
+          <span class="power-badge b${r.bracket}">B${r.bracket}</span>
+          <span style="margin-left:4px">⚡${r.power_level}</span>
+          <span style="color:var(--text-dim);margin-left:4px;font-size:.72rem">${ctxIcon} ${r.game_changers_count} GC</span>
+        </div>
+        <div class="phi-badges">
+          <span style="color:var(--text-dim);font-size:.72rem">${date}</span>
+          <button onclick="deletePowerRating(${r.id})" style="background:none;border:none;color:var(--danger);cursor:pointer;font-size:.72rem;padding:2px 4px" title="Delete">✕</button>
+        </div>
+      </div>`;
+      if (r.notes) {
+        html += `<div style="padding:0 10px 6px;font-size:.72rem;color:var(--text-dim);font-style:italic">${escapeHtml(r.notes)}</div>`;
+      }
+    }
+    html += `</div>`;
+
+    // Load calibration data
+    try {
+      const calRes = await apiCall(`power_ratings.php?action=calibration&deck_id=${encodeURIComponent(deckId)}`);
+      if (calRes.by_bracket && Object.keys(calRes.by_bracket).length > 0) {
+        html += `<div class="power-calibration"><h4>📊 Rating vs Win Rate Calibration</h4>`;
+        for (const [b, data] of Object.entries(calRes.by_bracket)) {
+          html += `<div class="power-cal-row">
+            <span><span class="power-badge b${b}">B${b}</span> ${data.games} game(s)</span>
+            <span style="font-weight:600">${data.rate}% wins</span>
+          </div>
+          <div class="power-cal-bar"><div class="power-cal-bar-fill" style="width:${data.rate}%"></div></div>`;
+        }
+        html += `</div>`;
+      }
+      if (calRes.by_power && Object.keys(calRes.by_power).length > 0) {
+        html += `<div class="power-calibration" style="margin-top:8px"><h4>⚡ Power Level vs Win Rate</h4>`;
+        for (const [p, data] of Object.entries(calRes.by_power)) {
+          html += `<div class="power-cal-row">
+            <span>Power ${p} · ${data.games} game(s)</span>
+            <span style="font-weight:600">${data.rate}% wins</span>
+          </div>
+          <div class="power-cal-bar"><div class="power-cal-bar-fill" style="width:${data.rate}%"></div></div>`;
+        }
+        html += `</div>`;
+      }
+    } catch (_) { /* calibration is bonus, don't break if no games */ }
+
+    area.innerHTML = html;
+  } catch (e) {
+    area.innerHTML = `<p style="color:#ff453a;font-size:.82rem">Error loading stats: ${escapeHtml(e.message)}</p>`;
+  }
+}
+
+async function deletePowerRating(id) {
+  if (!confirm('Delete this rating?')) return;
+  const deck = activeDeck();
+  try {
+    await apiCall('power_ratings.php?action=delete', {
+      method: 'POST',
+      body: JSON.stringify({ id })
+    });
+    showToast('Rating deleted');
+    if (deck) loadPowerStats(deck.id);
+  } catch (e) {
+    showToast('Error: ' + e.message);
+  }
 }
 
 // ==================== PODS / PLAYGROUPS (Phase 3.1) ====================

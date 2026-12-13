@@ -265,6 +265,24 @@ function ensure_schema(PDO $pdo): void
         INDEX pr_poll (poll_id)
     )' . $suffix);
 
+    // ---- power level & bracket ratings (Phase 3.3)
+    $pdo->exec('CREATE TABLE IF NOT EXISTS power_ratings (
+        id          INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id     INT UNSIGNED NOT NULL,
+        deck_id     VARCHAR(64)  NOT NULL,
+        bracket     TINYINT UNSIGNED NOT NULL DEFAULT 2,
+        power_level TINYINT UNSIGNED NOT NULL DEFAULT 5,
+        game_changers_count TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        game_changers_list  TEXT DEFAULT NULL,
+        context     VARCHAR(16)  NOT NULL DEFAULT "general",
+        game_id     INT UNSIGNED DEFAULT NULL,
+        notes       VARCHAR(500) DEFAULT NULL,
+        created_at  DATETIME     NOT NULL,
+        INDEX pr_deck (user_id, deck_id),
+        INDEX pr_game (game_id),
+        INDEX pr_created (created_at)
+    )' . $suffix);
+
     // ---- deck evolution timeline (Phase 3.2)
     $pdo->exec('CREATE TABLE IF NOT EXISTS deck_versions (
         id          INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,

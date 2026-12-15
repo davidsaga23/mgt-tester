@@ -650,6 +650,34 @@ select option{background:var(--bg2);color:var(--text)}
 
 .compare-export{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:16px 0 4px}
 
+/* EXPORT MODAL (Phase 5.1) */
+.export-overlay{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;pointer-events:none;transition:opacity .22s}
+.export-overlay.open{opacity:1;pointer-events:all}
+.export-modal{background:var(--surface);border:1px solid var(--line);border-radius:var(--card-radius);padding:20px;width:100%;max-width:460px;max-height:80vh;overflow-y:auto}
+.export-modal h3{margin:0 0 14px;font-size:1.05rem;color:var(--gold)}
+.export-formats{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.export-fmt-btn{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;cursor:pointer;transition:var(--transition);text-align:left;color:var(--text);font-size:.86rem;width:100%}
+.export-fmt-btn:hover{border-color:var(--purple);background:var(--surface-3)}
+.export-fmt-btn .fmt-icon{font-size:1.3rem;width:28px;text-align:center;flex-shrink:0}
+.export-fmt-btn .fmt-info{flex:1}
+.export-fmt-btn .fmt-name{font-weight:600;display:block;color:var(--text)}
+.export-fmt-btn .fmt-desc{font-size:.76rem;color:var(--text-muted);margin-top:2px;display:block}
+.export-preview{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;max-height:200px;overflow-y:auto;white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.78rem;color:var(--text);line-height:1.5}
+.export-actions{display:flex;gap:8px;flex-wrap:wrap}
+/* IMPORT ENHANCED (Phase 5.1) */
+.import-tabs{display:flex;gap:0;margin-bottom:12px;border-bottom:2px solid var(--line)}
+.import-tab{flex:1;padding:8px 4px;text-align:center;font-size:.82rem;font-weight:600;color:var(--text-muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-2px;transition:var(--transition);background:none;border-left:none;border-right:none;border-top:none}
+.import-tab.active{color:var(--purple);border-bottom-color:var(--purple)}
+.import-tab:hover{color:var(--text)}
+.import-tab-content{display:none}
+.import-tab-content.active{display:block}
+.import-file-drop{border:2px dashed var(--line);border-radius:10px;padding:24px 16px;text-align:center;cursor:pointer;transition:var(--transition);color:var(--text-muted);font-size:.84rem;margin-bottom:8px}
+.import-file-drop:hover,.import-file-drop.dragover{border-color:var(--purple);background:rgba(167,139,250,.06)}
+.import-file-drop .file-icon{font-size:1.6rem;margin-bottom:6px}
+.import-url-input{display:flex;gap:8px;margin-bottom:8px}
+.import-url-input input{flex:1}
+.import-format-tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:.72rem;font-weight:600;background:var(--surface-3);color:var(--purple);margin-left:6px}
+
 /* MANA SYMBOLS */
 img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;margin:0 .06em;border-radius:50%;box-shadow:-1px 1px 0 rgba(0,0,0,.55)}
 .modal-meta .mana-cost img.mana{width:1.25em;height:1.25em;vertical-align:-0.3em}
@@ -1082,14 +1110,41 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
     <div id="comboPanel" class="combo-panel"></div>
     <div id="suggestPanel" class="suggest-panel"></div>
     <div id="importPanel" class="import-panel" style="display:none">
-      <p class="section-subtitle">Paste a decklist, one card per line like <code>1 Sol Ring</code>. Mark your commander with <code>*CMDR*</code> or list it under a <code>// Commander</code> line. Set codes like <code>(C24) 123</code> are ignored.</p>
-      <input type="text" id="importName" placeholder="Deck name" autocomplete="off">
-      <textarea id="importText" rows="8" placeholder="1 Ghoulcaller Gisa *CMDR*&#10;1 Sol Ring&#10;33 Swamp"></textarea>
-      <div class="deck-actions">
+      <div class="import-tabs">
+        <button class="import-tab active" onclick="switchImportTab('text')">📝 Paste List</button>
+        <button class="import-tab" onclick="switchImportTab('file')">📁 File</button>
+        <button class="import-tab" onclick="switchImportTab('url')">🔗 URL</button>
+      </div>
+      <div id="importTabText" class="import-tab-content active">
+        <p class="section-subtitle">Paste from Moxfield, Archidekt, Arena, MTGO or plain text. Format is auto-detected.<span id="importDetected"></span></p>
+        <input type="text" id="importName" placeholder="Deck name (optional)" autocomplete="off">
+        <textarea id="importText" rows="8" placeholder="1 Ghoulcaller Gisa *CMDR*&#10;1 Sol Ring&#10;33 Swamp&#10;&#10;Supports: Arena, MTGO, Moxfield, Archidekt formats" oninput="detectImportFormat()"></textarea>
+      </div>
+      <div id="importTabFile" class="import-tab-content">
+        <div class="import-file-drop" id="importFileDrop" onclick="document.getElementById('importFileInput').click()">
+          <div class="file-icon">📄</div>
+          <div>Tap to select or drop a file</div>
+          <div style="margin-top:4px;font-size:.74rem">.txt, .csv, .dek, .json</div>
+        </div>
+        <input type="file" id="importFileInput" accept=".txt,.csv,.dek,.json,.cod" style="display:none" onchange="handleImportFile(this)">
+        <input type="text" id="importFileName" placeholder="Deck name (optional)" autocomplete="off">
+        <div id="importFilePreview" style="display:none" class="export-preview"></div>
+      </div>
+      <div id="importTabUrl" class="import-tab-content">
+        <p class="section-subtitle">Paste a public Moxfield or Archidekt deck URL.</p>
+        <div class="import-url-input">
+          <input type="text" id="importUrl" placeholder="https://moxfield.com/decks/..." autocomplete="off">
+          <button class="btn-sm btn-primary" onclick="fetchDeckUrl()">Fetch</button>
+        </div>
+        <input type="text" id="importUrlName" placeholder="Deck name (optional)" autocomplete="off" style="display:none">
+        <div id="importUrlPreview" style="display:none" class="export-preview"></div>
+      </div>
+      <div class="deck-actions" style="margin-top:8px">
         <button class="btn-sm btn-primary" id="importBtn" onclick="runImport()">Import as new deck</button>
         <button class="btn-sm" onclick="toggleImport()">Cancel</button>
       </div>
     </div>
+    <div id="exportOverlay" class="export-overlay" onclick="if(event.target===this)closeExportModal()"></div>
     <div class="deck-stats" id="deckStats"></div>
     <div class="deck-charts" id="deckCharts"></div>
     <div class="search-bar">
@@ -2200,7 +2255,9 @@ function resetDeck() {
   }
 }
 
-// ---- Export / import (plain decklist text) ----
+// ==================== MULTI-SOURCE IMPORT/EXPORT (Phase 5.1) ====================
+
+// ---- EXPORT FORMATS ----
 function deckToText(d) {
   const commander = d.cards.find(c => c.isCommander);
   const lines = [`// ${d.name}`];
@@ -2216,21 +2273,174 @@ function deckToText(d) {
   return lines.join('\n').trim() + '\n';
 }
 
+function deckToArena(d) {
+  const commander = d.cards.find(c => c.isCommander);
+  const lines = [];
+  if (commander) {
+    lines.push('Commander');
+    const cc = cachedCard(commander.name);
+    const set = cc?.collector_number ? ` (${(cc.set||'').toUpperCase()}) ${cc.collector_number}` : '';
+    lines.push(`1 ${commander.name}${set}`);
+    lines.push('');
+  }
+  lines.push('Deck');
+  d.cards.filter(c => !c.isCommander).forEach(c => {
+    const cc = cachedCard(c.name);
+    const set = cc?.collector_number ? ` (${(cc.set||'').toUpperCase()}) ${cc.collector_number}` : '';
+    lines.push(`${c.qty} ${c.name}${set}`);
+  });
+  return lines.join('\n') + '\n';
+}
+
+function deckToMoxfield(d) {
+  const commander = d.cards.find(c => c.isCommander);
+  const lines = [];
+  d.cards.forEach(c => {
+    const cc = cachedCard(c.name);
+    const set = cc?.collector_number ? ` (${(cc.set||'').toUpperCase()}) ${cc.collector_number}` : '';
+    const cmdr = c.isCommander ? ' *CMDR*' : '';
+    lines.push(`${c.qty} ${c.name}${set}${cmdr}`);
+  });
+  return lines.join('\n') + '\n';
+}
+
+function deckToMTGO(d) {
+  const lines = [];
+  d.cards.filter(c => !c.isCommander).forEach(c => {
+    lines.push(`${c.qty} ${c.name}`);
+  });
+  const commander = d.cards.find(c => c.isCommander);
+  if (commander) {
+    lines.push('', 'Sideboard');
+    lines.push(`1 ${commander.name}`);
+  }
+  return lines.join('\n') + '\n';
+}
+
+function deckToCSV(d) {
+  const rows = [['Quantity','Name','Type','Category','Is Commander','Mana Cost','CMC','Price USD'].join(',')];
+  d.cards.forEach(c => {
+    const cc = cachedCard(c.name);
+    rows.push([
+      c.qty,
+      `"${c.name.replace(/"/g,'""')}"`,
+      c.type || '',
+      c.category || '',
+      c.isCommander ? 'Yes' : 'No',
+      cc?.mana_cost?.replace(/[{}]/g,'') || '',
+      cc?.cmc ?? '',
+      cc?.price_usd || ''
+    ].join(','));
+  });
+  return rows.join('\n') + '\n';
+}
+
+function deckToJSON(d) {
+  const obj = {
+    name: d.name,
+    description: d.description || '',
+    format: 'commander',
+    commander: null,
+    cards: []
+  };
+  d.cards.forEach(c => {
+    const cc = cachedCard(c.name);
+    const entry = { name: c.name, quantity: c.qty, type: c.type || 'unknown' };
+    if (c.category) entry.category = c.category;
+    if (cc?.set) entry.set = cc.set.toUpperCase();
+    if (cc?.collector_number) entry.collector_number = cc.collector_number;
+    if (cc?.mana_cost) entry.mana_cost = cc.mana_cost;
+    if (cc?.cmc != null) entry.cmc = cc.cmc;
+    if (c.isCommander) {
+      obj.commander = entry;
+    } else {
+      obj.cards.push(entry);
+    }
+  });
+  return JSON.stringify(obj, null, 2);
+}
+
+const EXPORT_FORMATS = [
+  { id: 'text',     name: 'Plain Text',    icon: '📝', desc: 'Grouped by type, universal import', ext: '.txt',  mime: 'text/plain',    fn: deckToText },
+  { id: 'arena',    name: 'MTG Arena',      icon: '🎮', desc: 'Arena-compatible with set codes',  ext: '.txt',  mime: 'text/plain',    fn: deckToArena },
+  { id: 'moxfield', name: 'Moxfield',       icon: '📋', desc: 'With *CMDR* tag, paste into Moxfield', ext: '.txt', mime: 'text/plain', fn: deckToMoxfield },
+  { id: 'mtgo',     name: 'MTGO',           icon: '🖥️', desc: 'Commander in sideboard',           ext: '.txt',  mime: 'text/plain',    fn: deckToMTGO },
+  { id: 'csv',      name: 'CSV Spreadsheet', icon: '📊', desc: 'Open in Excel, Sheets, Deckbox',  ext: '.csv',  mime: 'text/csv',      fn: deckToCSV },
+  { id: 'json',     name: 'JSON',           icon: '{ }', desc: 'Structured data for developers',  ext: '.json', mime: 'application/json', fn: deckToJSON }
+];
+
+let exportPreviewFmt = null;
+
 function exportDeck() {
   const d = activeDeck();
-  const text = deckToText(d);
-  const blob = new Blob([text], { type: 'text/plain' });
+  if (!d) return;
+  const overlay = document.getElementById('exportOverlay');
+  overlay.innerHTML = `
+    <div class="export-modal">
+      <h3>Export "${escapeHtml(d.name)}"</h3>
+      <div class="export-formats">
+        ${EXPORT_FORMATS.map(f => `
+          <button class="export-fmt-btn" onclick="previewExport('${f.id}')">
+            <span class="fmt-icon">${f.icon}</span>
+            <span class="fmt-info">
+              <span class="fmt-name">${f.name}</span>
+              <span class="fmt-desc">${f.desc}</span>
+            </span>
+          </button>`).join('')}
+      </div>
+      <div id="exportPreviewArea" style="display:none">
+        <div class="export-preview" id="exportPreviewText"></div>
+        <div class="export-actions">
+          <button class="btn-sm btn-primary" onclick="doExportCopy()">📋 Copy</button>
+          <button class="btn-sm" onclick="doExportDownload()">⬇ Download</button>
+        </div>
+      </div>
+      <div class="export-actions" style="margin-top:8px">
+        <button class="btn-sm" onclick="closeExportModal()">Close</button>
+      </div>
+    </div>`;
+  overlay.classList.add('open');
+}
+
+function previewExport(fmtId) {
+  const fmt = EXPORT_FORMATS.find(f => f.id === fmtId);
+  if (!fmt) return;
+  exportPreviewFmt = fmt;
+  const d = activeDeck();
+  const text = fmt.fn(d);
+  document.getElementById('exportPreviewText').textContent = text;
+  document.getElementById('exportPreviewArea').style.display = 'block';
+  document.getElementById('exportPreviewArea').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function doExportCopy() {
+  const text = document.getElementById('exportPreviewText').textContent;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text).then(() => showToast('Copied to clipboard!')).catch(() => showToast('Copy failed'));
+  } else { showToast('Clipboard not available'); }
+}
+
+function doExportDownload() {
+  if (!exportPreviewFmt) return;
+  const d = activeDeck();
+  const text = exportPreviewFmt.fn(d);
+  const blob = new Blob([text], { type: exportPreviewFmt.mime });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `${d.name.replace(/[^\w\- ]+/g, '').trim() || 'deck'}.txt`;
+  a.download = `${d.name.replace(/[^\w\- ]+/g, '').trim() || 'deck'}${exportPreviewFmt.ext}`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
-  showToast('Decklist downloaded (and copied)');
+  showToast(`Downloaded as ${exportPreviewFmt.name}`);
 }
 
+function closeExportModal() {
+  document.getElementById('exportOverlay').classList.remove('open');
+  exportPreviewFmt = null;
+}
+
+// ---- STRATEGY TOGGLE ----
 function toggleStrategy() {
   const panel = document.getElementById('strategyPanel');
   const show = panel.style.display === 'none';
@@ -2239,14 +2449,65 @@ function toggleStrategy() {
   if (show) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
+// ---- IMPORT (enhanced Phase 5.1) ----
+let importActiveTab = 'text';
+let importFileData = null;
+
 function toggleImport() {
   const panel = document.getElementById('importPanel');
   const show = panel.style.display === 'none';
   panel.style.display = show ? 'block' : 'none';
-  if (show) document.getElementById('importName').focus();
+  if (show) {
+    switchImportTab('text');
+    document.getElementById('importName').focus();
+  }
+}
+
+function switchImportTab(tab) {
+  importActiveTab = tab;
+  document.querySelectorAll('.import-tab').forEach((t, i) => {
+    t.classList.toggle('active', ['text','file','url'][i] === tab);
+  });
+  document.querySelectorAll('.import-tab-content').forEach(c => c.classList.remove('active'));
+  const target = document.getElementById('importTab' + tab.charAt(0).toUpperCase() + tab.slice(1));
+  if (target) target.classList.add('active');
+}
+
+function detectFormat(text) {
+  if (!text || !text.trim()) return null;
+  if (text.trim().startsWith('{')) {
+    try { JSON.parse(text); return 'json'; } catch(e) {}
+  }
+  if (text.includes('<?xml') || text.includes('<Deck>') || text.includes('<Cards>')) return 'dek';
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (lines[0] && lines[0].includes(',') && /quantity|name|count/i.test(lines[0])) return 'csv';
+  const hasArena = lines.some(l => /^\d+\s+.+\s+\([A-Z0-9]{2,6}\)\s+\d+/.test(l.trim()));
+  const hasCmdr = lines.some(l => /\*CMDR\*/i.test(l));
+  const hasArchidekt = lines.some(l => /^\d+x\s+/i.test(l.trim()));
+  const hasSections = lines.some(l => /^(Commander|Deck|Sideboard|Maybeboard)\s*$/i.test(l.trim()));
+  if (hasCmdr) return 'moxfield';
+  if (hasArena && hasSections) return 'arena';
+  if (hasArchidekt) return 'archidekt';
+  if (hasSections) return 'arena';
+  if (hasArena) return 'arena';
+  return 'text';
+}
+
+function detectImportFormat() {
+  const text = document.getElementById('importText').value;
+  const fmt = detectFormat(text);
+  const el = document.getElementById('importDetected');
+  if (fmt && text.trim().length > 10) {
+    const labels = { text: 'Plain Text', arena: 'MTG Arena', moxfield: 'Moxfield', archidekt: 'Archidekt', csv: 'CSV', json: 'JSON', dek: 'MTGO .dek' };
+    el.innerHTML = `<span class="import-format-tag">${labels[fmt] || fmt}</span>`;
+  } else { el.innerHTML = ''; }
 }
 
 function parseDeckList(text) {
+  const fmt = detectFormat(text);
+  if (fmt === 'json') return parseDeckJSON(text);
+  if (fmt === 'csv') return parseDeckCSV(text);
+  if (fmt === 'dek') return parseDeckDEK(text);
   const entries = [];
   let section = 'deck';
   for (let raw of text.split(/\r?\n/)) {
@@ -2258,27 +2519,231 @@ function parseDeckList(text) {
       else if (comment[2]) section = 'deck';
       continue;
     }
-    if (/^(commander|deck|sideboard|maybeboard)\s*:?$/i.test(line)) {
-      section = /^commander/i.test(line) ? 'commander' : (/^deck/i.test(line) ? 'deck' : 'skip');
+    if (/^(commander|deck|sideboard|maybeboard|companion)\s*:?$/i.test(line)) {
+      section = /^commander/i.test(line) ? 'commander' : (/^(deck|companion)/i.test(line) ? 'deck' : 'skip');
       continue;
     }
     if (section === 'skip') continue;
     let isCommander = section === 'commander';
     if (/\*CMDR\*/i.test(line)) { isCommander = true; line = line.replace(/\*CMDR\*/ig, '').trim(); }
+    // Strip foil markers (*F*, *E*, trailing F)
+    line = line.replace(/\s*\*[FE]\*\s*/g, ' ').trim();
+    // Handle "1x" (Archidekt) or "1 " format
     const m = /^(\d+)\s*x?\s+(.+)$/i.exec(line);
     let qty = 1, name = line;
     if (m) { qty = parseInt(m[1], 10) || 1; name = m[2]; }
-    name = name.replace(/\s*\([A-Za-z0-9]{2,6}\)\s*[\w-]*\s*$/, '').replace(/\s*\[[^\]]*\]\s*$/, '').trim();
+    // Strip set code (SET) number and [tags]
+    name = name.replace(/\s*\([A-Za-z0-9]{2,6}\)\s*[\w-]*\s*$/, '').replace(/\s*\[[^\]]*\]\s*$/g, '').trim();
+    // Strip double-faced card separator (keep front face)
+    name = name.replace(/\s*\/\/\s+.*$/, '').trim();
     if (!name) continue;
     entries.push({ name, qty, isCommander });
   }
   return entries;
 }
 
+function parseDeckCSV(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (!lines.length) return [];
+  const header = lines[0].toLowerCase();
+  const cols = lines[0].split(',').map(c => c.trim().replace(/^"|"$/g, '').toLowerCase());
+  const nameIdx = cols.findIndex(c => /^(name|card_name|card)$/.test(c));
+  const qtyIdx = cols.findIndex(c => /^(qty|quantity|count|amount)$/.test(c));
+  const cmdrIdx = cols.findIndex(c => /^(commander|is_commander|cmdr)$/.test(c));
+  if (nameIdx < 0) return [];
+  const entries = [];
+  for (let i = 1; i < lines.length; i++) {
+    const vals = parseCSVLine(lines[i]);
+    if (!vals || !vals[nameIdx]) continue;
+    const name = vals[nameIdx].replace(/^"|"$/g, '').trim();
+    const qty = qtyIdx >= 0 ? (parseInt(vals[qtyIdx]) || 1) : 1;
+    const isCommander = cmdrIdx >= 0 && /^(yes|true|1|y)$/i.test((vals[cmdrIdx]||'').trim());
+    if (name) entries.push({ name, qty, isCommander });
+  }
+  return entries;
+}
+
+function parseCSVLine(line) {
+  const result = []; let field = ''; let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i+1] === '"') { field += '"'; i++; }
+      else if (ch === '"') { inQuotes = false; }
+      else { field += ch; }
+    } else {
+      if (ch === '"') { inQuotes = true; }
+      else if (ch === ',') { result.push(field); field = ''; }
+      else { field += ch; }
+    }
+  }
+  result.push(field);
+  return result;
+}
+
+function parseDeckJSON(text) {
+  try {
+    const obj = JSON.parse(text);
+    const entries = [];
+    if (obj.commander) {
+      entries.push({ name: obj.commander.name || obj.commander, qty: 1, isCommander: true });
+    }
+    const cardList = obj.cards || obj.mainboard || obj.main || obj.entries?.mainboard || [];
+    (Array.isArray(cardList) ? cardList : Object.values(cardList)).forEach(c => {
+      if (typeof c === 'string') { entries.push({ name: c, qty: 1, isCommander: false }); return; }
+      const name = c.name || c.card_name || c.card?.name || c.card;
+      const qty = c.quantity || c.qty || c.count || 1;
+      if (name) entries.push({ name: typeof name === 'string' ? name : String(name), qty, isCommander: false });
+    });
+    return entries;
+  } catch (e) { return []; }
+}
+
+function parseDeckDEK(text) {
+  const entries = [];
+  const cardMatches = text.matchAll(/<Cards\s+CatID="(\d+)"[^>]*Quantity="(\d+)"[^>]*Sideboard="([^"]*)"[^>]*Name="([^"]*)"[^>]*\/>/gi);
+  for (const m of cardMatches) {
+    const qty = parseInt(m[2]) || 1;
+    const name = m[4];
+    const isSideboard = m[3] === 'true';
+    if (name) entries.push({ name, qty, isCommander: isSideboard });
+  }
+  if (!entries.length) {
+    // Fallback: try plain text lines inside XML
+    const stripped = text.replace(/<[^>]+>/g, '\n');
+    return parseDeckList(stripped);
+  }
+  return entries;
+}
+
+// ---- File import ----
+function handleImportFile(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    importFileData = e.target.result;
+    const preview = document.getElementById('importFilePreview');
+    preview.textContent = importFileData.substring(0, 500) + (importFileData.length > 500 ? '\n…' : '');
+    preview.style.display = 'block';
+    const nameInput = document.getElementById('importFileName');
+    if (!nameInput.value) nameInput.value = file.name.replace(/\.[^.]+$/, '');
+    const fmt = detectFormat(importFileData);
+    const labels = { text: 'Plain Text', arena: 'MTG Arena', moxfield: 'Moxfield', archidekt: 'Archidekt', csv: 'CSV', json: 'JSON', dek: 'MTGO .dek' };
+    document.getElementById('importFileDrop').innerHTML = `<div class="file-icon">✅</div><div>${escapeHtml(file.name)}</div><div style="margin-top:4px;font-size:.74rem">Detected: ${labels[fmt] || 'Unknown'}</div>`;
+  };
+  reader.readAsText(file);
+}
+
+// Drag and drop for file import
+document.addEventListener('DOMContentLoaded', () => {
+  const drop = document.getElementById('importFileDrop');
+  if (!drop) return;
+  ['dragenter','dragover'].forEach(evt => drop.addEventListener(evt, e => { e.preventDefault(); drop.classList.add('dragover'); }));
+  ['dragleave','drop'].forEach(evt => drop.addEventListener(evt, e => { e.preventDefault(); drop.classList.remove('dragover'); }));
+  drop.addEventListener('drop', e => {
+    const file = e.dataTransfer.files[0];
+    if (file) {
+      const input = document.getElementById('importFileInput');
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      handleImportFile(input);
+    }
+  });
+});
+
+// ---- URL import ----
+async function fetchDeckUrl() {
+  const url = document.getElementById('importUrl').value.trim();
+  if (!url) { showToast('Enter a deck URL'); return; }
+  const preview = document.getElementById('importUrlPreview');
+  const nameInput = document.getElementById('importUrlName');
+  preview.textContent = 'Fetching deck…';
+  preview.style.display = 'block';
+
+  // Try Moxfield public API
+  const moxMatch = url.match(/moxfield\.com\/decks\/([A-Za-z0-9_-]+)/);
+  if (moxMatch) {
+    try {
+      const resp = await fetch(`https://api2.moxfield.com/v3/decks/all/${moxMatch[1]}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        const lines = [];
+        // Commander(s)
+        if (data.commanders) {
+          Object.values(data.commanders).forEach(c => {
+            lines.push(`1 ${c.card?.name || c.name} *CMDR*`);
+          });
+        }
+        // Main deck
+        if (data.mainboard) {
+          Object.values(data.mainboard).forEach(c => {
+            lines.push(`${c.quantity || 1} ${c.card?.name || c.name}`);
+          });
+        }
+        importFileData = lines.join('\n');
+        preview.textContent = importFileData.substring(0, 500) + (importFileData.length > 500 ? '\n…' : '');
+        nameInput.value = data.name || '';
+        nameInput.style.display = 'block';
+        showToast(`Fetched ${lines.length} cards from Moxfield`);
+        return;
+      }
+    } catch (e) { /* fall through */ }
+    preview.textContent = 'Could not fetch from Moxfield API. The deck may be private.\n\nTip: Open the deck on Moxfield, click More → Export → Plain Text, then paste in the "Paste List" tab.';
+    showToast('Moxfield fetch failed — try paste instead');
+    return;
+  }
+
+  // Try Archidekt API
+  const archMatch = url.match(/archidekt\.com\/(?:api\/decks\/|decks\/)(\d+)/);
+  if (archMatch) {
+    try {
+      const resp = await fetch(`https://archidekt.com/api/decks/${archMatch[1]}/`);
+      if (resp.ok) {
+        const data = await resp.json();
+        const lines = [];
+        (data.cards || []).forEach(c => {
+          const name = c.card?.oracleCard?.name || c.card?.name || '';
+          const qty = c.quantity || 1;
+          const cat = (c.categories || []).join(',').toLowerCase();
+          const cmdr = cat.includes('commander') ? ' *CMDR*' : '';
+          if (name) lines.push(`${qty} ${name}${cmdr}`);
+        });
+        importFileData = lines.join('\n');
+        preview.textContent = importFileData.substring(0, 500) + (importFileData.length > 500 ? '\n…' : '');
+        nameInput.value = data.name || '';
+        nameInput.style.display = 'block';
+        showToast(`Fetched ${lines.length} cards from Archidekt`);
+        return;
+      }
+    } catch (e) { /* fall through */ }
+    preview.textContent = 'Could not fetch from Archidekt. The deck may be private.\n\nTip: Open the deck on Archidekt, click Export → Text, then paste in the "Paste List" tab.';
+    showToast('Archidekt fetch failed — try paste instead');
+    return;
+  }
+
+  preview.textContent = 'Unsupported URL. Currently supports:\n• moxfield.com/decks/...\n• archidekt.com/decks/...\n\nOr paste the decklist text directly in the "Paste List" tab.';
+  showToast('URL not supported — use Moxfield or Archidekt');
+}
+
+// ---- Unified import runner ----
 async function runImport() {
-  const name = document.getElementById('importName').value.trim() || `Imported deck ${state.decks.length + 1}`;
-  const entries = parseDeckList(document.getElementById('importText').value);
-  if (!entries.length) { showToast('Nothing to import'); return; }
+  let text, deckName;
+  if (importActiveTab === 'text') {
+    text = document.getElementById('importText').value;
+    deckName = document.getElementById('importName').value.trim();
+  } else if (importActiveTab === 'file') {
+    text = importFileData;
+    deckName = document.getElementById('importFileName').value.trim();
+  } else if (importActiveTab === 'url') {
+    text = importFileData;
+    deckName = document.getElementById('importUrlName').value.trim();
+  }
+  if (!text || !text.trim()) { showToast('Nothing to import'); return; }
+  const name = deckName || `Imported deck ${state.decks.length + 1}`;
+  const entries = parseDeckList(text);
+  if (!entries.length) { showToast('No cards found in the input'); return; }
   const btn = document.getElementById('importBtn');
   btn.disabled = true; btn.textContent = 'Looking up cards…';
   try {
@@ -2300,11 +2765,15 @@ async function runImport() {
     }
     const deck = makeDeck(name, cards);
     state.decks.push(deck);
+    // Reset all tabs
     document.getElementById('importText').value = '';
     document.getElementById('importName').value = '';
+    importFileData = null;
     document.getElementById('importPanel').style.display = 'none';
     switchDeck(deck.id);
-    showToast(missing.length ? `Imported ${cards.length} cards, ${missing.length} not found: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}` : `Imported "${name}" (${cardCount(cards)} cards)`);
+    const fmt = detectFormat(text);
+    const fmtLabel = fmt && fmt !== 'text' ? ` (${fmt})` : '';
+    showToast(missing.length ? `Imported ${cards.length} cards${fmtLabel}, ${missing.length} not found: ${missing.slice(0, 3).join(', ')}${missing.length > 3 ? '…' : ''}` : `Imported "${name}"${fmtLabel} (${cardCount(cards)} cards)`);
   } catch (e) {
     showToast('Import failed: ' + e.message);
   } finally {

@@ -835,6 +835,90 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .trade-value-bar .tv-diff.fair{color:var(--success)}
 .trade-value-bar .tv-diff.unfair{color:var(--text-dim)}
 
+/* AI OPPONENT (Phase 6.2) */
+.ai-game-wrap{display:flex;flex-direction:column;gap:12px}
+.ai-boards{display:grid;grid-template-columns:1fr;gap:16px}
+.ai-player-board{border:1px solid var(--border);border-radius:var(--r-md);padding:12px;background:var(--surface)}
+.ai-player-board.opponent{border-color:var(--danger);background:rgba(229,62,62,.04)}
+.ai-player-board .board-label{font-size:.82rem;font-weight:700;color:var(--text);display:flex;align-items:center;gap:6px;margin-bottom:8px}
+.ai-player-board.opponent .board-label{color:var(--danger)}
+.ai-life-bar{display:flex;align-items:center;gap:12px;padding:8px 12px;background:var(--surface-2);border-radius:var(--r-sm);margin-bottom:10px}
+.ai-life-bar .life-val{font-size:1.3rem;font-weight:800;color:var(--text);min-width:28px;text-align:center}
+.ai-life-bar .life-val.low{color:var(--danger)}
+.ai-life-bar button{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text);font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ai-life-bar button:hover{background:var(--surface-2)}
+.ai-life-bar .life-label{font-size:.72rem;color:var(--text-muted);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.ai-stats-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.ai-stat{font-size:.72rem;color:var(--text-muted);background:var(--surface-2);padding:3px 8px;border-radius:var(--pill)}
+.ai-zone{margin-bottom:8px}
+.ai-zone-head{font-size:.75rem;font-weight:600;color:var(--text-muted);margin-bottom:4px;display:flex;align-items:center;gap:4px;cursor:pointer}
+.ai-zone-head .count{color:var(--text-dim)}
+.ai-cards-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(60px,1fr));gap:6px}
+.ai-card-mini{width:100%;aspect-ratio:5/7;border-radius:6px;overflow:hidden;position:relative;cursor:pointer;transition:transform .15s}
+.ai-card-mini:hover{transform:scale(1.05)}
+.ai-card-mini img{width:100%;height:100%;object-fit:cover}
+.ai-card-mini.tapped{transform:rotate(12deg);opacity:.7}
+.ai-card-mini.face-down{background:linear-gradient(135deg,#2d1b4e,#1a1a2e);display:flex;align-items:center;justify-content:center}
+.ai-card-mini.face-down::after{content:'🂠';font-size:1.5rem;opacity:.4}
+.ai-card-mini .card-badge{position:absolute;top:2px;right:2px;background:var(--gold);color:#000;font-size:.6rem;font-weight:800;padding:1px 4px;border-radius:var(--pill)}
+.ai-log{background:var(--surface-2);border-radius:var(--r-sm);padding:10px 12px;max-height:160px;overflow-y:auto;font-family:var(--mono);font-size:.72rem;color:var(--text-muted);line-height:1.6}
+.ai-log .log-entry{padding:2px 0;border-bottom:1px solid var(--border)}
+.ai-log .log-entry:last-child{border-bottom:none}
+.ai-log .log-turn{color:var(--gold);font-weight:700}
+.ai-log .log-ai{color:var(--danger)}
+.ai-log .log-you{color:var(--purple)}
+.ai-combat-zone{background:rgba(255,215,0,.06);border:1px dashed var(--gold);border-radius:var(--r-sm);padding:10px;margin:8px 0}
+.ai-combat-zone h4{font-size:.78rem;color:var(--gold);margin:0 0 6px}
+.ai-combat-row{display:flex;gap:8px;flex-wrap:wrap}
+.ai-combat-card{display:flex;align-items:center;gap:6px;background:var(--surface);border-radius:var(--r-sm);padding:4px 8px;font-size:.75rem}
+.ai-combat-card img{width:28px;height:38px;border-radius:3px;object-fit:cover}
+.ai-combat-card .pwr{font-weight:700;color:var(--text)}
+.ai-btn-row{display:flex;gap:6px;flex-wrap:wrap;padding:8px 0}
+.ai-btn-row button{padding:8px 16px;border-radius:var(--pill);border:none;font-weight:700;font-size:.82rem;cursor:pointer}
+.ai-btn-primary{background:var(--purple);color:#fff;box-shadow:0 4px 12px rgba(124,92,255,.25)}
+.ai-btn-primary:hover{background:var(--purple-light)}
+.ai-btn-secondary{background:var(--surface-2);color:var(--text)}
+.ai-btn-secondary:hover{background:var(--border)}
+.ai-btn-danger{background:var(--danger);color:#fff}
+.ai-deck-picker{max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.ai-deck-option{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface-2);border-radius:var(--r-sm);cursor:pointer;border:2px solid transparent;transition:border-color .15s}
+.ai-deck-option:hover,.ai-deck-option.selected{border-color:var(--danger)}
+.ai-deck-option .do-name{font-weight:600;font-size:.85rem;color:var(--text)}
+.ai-deck-option .do-count{font-size:.72rem;color:var(--text-muted)}
+
+/* LIVE CAMERA SCANNER (Phase 6.1) */
+.live-scan-overlay{position:fixed;top:0;left:0;right:0;bottom:0;z-index:500;background:#000;display:flex;flex-direction:column}
+.live-scan-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:rgba(0,0,0,.85);z-index:2}
+.live-scan-header h3{color:#fff;font-size:.95rem;font-weight:700;margin:0}
+.live-scan-close{background:none;border:none;color:#fff;font-size:1.3rem;cursor:pointer;padding:4px 8px}
+.live-scan-video-wrap{flex:1;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.live-scan-video-wrap video{width:100%;height:100%;object-fit:cover}
+.live-scan-guide{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:70%;max-width:300px;aspect-ratio:5/7;border:2px dashed var(--gold);border-radius:12px;pointer-events:none;opacity:.6}
+.live-scan-guide-text{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:.7rem;color:var(--gold);white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.8)}
+.live-scan-status{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;padding:6px 14px;border-radius:var(--pill);font-size:.78rem;font-weight:600;z-index:2}
+.live-scan-status.scanning{color:var(--gold);animation:lsPulse 1.5s infinite}
+.live-scan-status.found{color:var(--success)}
+@keyframes lsPulse{0%,100%{opacity:1}50%{opacity:.5}}
+.live-scan-bottom{padding:12px 16px;background:rgba(0,0,0,.9);display:flex;flex-direction:column;gap:8px;max-height:40vh;overflow-y:auto}
+.live-scan-results{display:flex;flex-direction:column;gap:6px}
+.ls-card-row{display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.08);border-radius:var(--r-sm);padding:8px 10px}
+.ls-card-thumb{width:38px;height:52px;border-radius:4px;object-fit:cover;flex-shrink:0}
+.ls-card-info{flex:1;min-width:0}
+.ls-card-name{font-size:.82rem;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ls-card-type{font-size:.7rem;color:var(--text-muted)}
+.ls-card-price{font-family:var(--mono);font-size:.72rem;color:var(--gold)}
+.ls-card-actions{display:flex;gap:6px;flex-shrink:0}
+.ls-card-actions button{padding:4px 10px;border-radius:var(--pill);border:none;font-size:.72rem;font-weight:600;cursor:pointer}
+.ls-add-btn{background:var(--purple);color:#fff}
+.ls-remove-btn{background:var(--surface-2);color:var(--text-muted)}
+.live-scan-controls{display:flex;gap:8px;align-items:center;justify-content:center;padding:8px 0}
+.live-scan-controls button{padding:10px 20px;border-radius:var(--pill);border:none;font-weight:700;font-size:.85rem;cursor:pointer}
+.ls-capture-btn{background:var(--gold);color:#000;min-width:120px}
+.ls-capture-btn.scanning{background:var(--surface-2);color:var(--text-dim)}
+.ls-auto-toggle{display:flex;align-items:center;gap:6px;font-size:.75rem;color:var(--text-muted)}
+.ls-auto-toggle input{accent-color:var(--purple)}
+.ls-counter{background:var(--surface-2);border-radius:var(--pill);padding:4px 12px;font-size:.78rem;color:var(--text);font-weight:600}
+
 /* RESPONSIVE */
 @media(max-width:480px){
   .card-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
@@ -1314,6 +1398,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
     <p class="section-subtitle">Photograph cards, singly or several at a time. Every card found is listed; untick anything wrong, then add them all at once. Photos stay here until you add or remove them.</p>
     <div class="scan-controls">
       <button class="btn-photo" onclick="openScanCamera()">📷 Take photo</button>
+      <button class="btn-photo" onclick="lsOpen()" style="background:linear-gradient(135deg,var(--purple-deep),var(--purple));border-color:var(--purple)">📹 Live Scan</button>
       <label class="btn-photo" for="scanGallery">🖼 Choose photos</label>
       <button class="btn-sm" id="scanGuideBtn" onclick="toggleScanGuide()">How to scan a whole deck</button>
       <input type="file" id="scanCamera" accept="image/*" capture="environment" hidden>
@@ -5769,7 +5854,8 @@ function ptInit() {
   if (!pt) {
     el.innerHTML = `<div style="text-align:center;padding:30px 0">
       <button class="pt-btn-start" style="padding:14px 32px;font-size:1rem" onclick="ptStartGame()">🎮 Start New Game</button>
-      <p style="font-size:.82rem;color:var(--text-muted);margin-top:10px">Shuffle your deck and draw an opening hand with London mulligan.</p>
+      <button class="ai-btn-danger" style="padding:14px 32px;font-size:1rem;border-radius:var(--pill);margin-left:8px" onclick="aiPickOpponentDeck()">🤖 Play vs AI</button>
+      <p style="font-size:.82rem;color:var(--text-muted);margin-top:10px">Goldfish solo or play against an AI opponent that fights back.</p>
       ${ptSavedStates.length ? '<div style="margin-top:16px"><p style="font-size:.82rem;color:var(--text-muted);margin-bottom:8px">Or load a saved game state:</p>' + ptRenderSaves() + '</div>' : ''}
     </div>`;
   } else {
@@ -9362,6 +9448,1015 @@ async function tradeAction(action, tradeId, groupId) {
     }
   } catch (e) { showToast(e.message); }
 }
+
+// ==================== LIVE CAMERA SCANNER (Phase 6.1) ====================
+let lsStream = null;
+let lsScanning = false;
+let lsAutoMode = false;
+let lsAutoTimer = null;
+let lsFoundCards = []; // {name, card, addedTo}
+let lsOverlay = null;
+
+function lsOpen() {
+  if (!apiStatus.identify) {
+    showToast('Live scan needs the server API for card identification');
+    return;
+  }
+  lsFoundCards = [];
+  lsScanning = false;
+  // Create overlay
+  const ov = document.createElement('div');
+  ov.className = 'live-scan-overlay';
+  ov.id = 'liveScanOverlay';
+  ov.innerHTML = `
+    <div class="live-scan-header">
+      <h3>📹 Live Card Scanner</h3>
+      <button class="live-scan-close" onclick="lsClose()">✕</button>
+    </div>
+    <div class="live-scan-video-wrap">
+      <video id="lsVideo" autoplay playsinline muted></video>
+      <div class="live-scan-guide">
+        <span class="live-scan-guide-text">Align card here</span>
+      </div>
+      <div class="live-scan-status" id="lsStatus">Starting camera…</div>
+    </div>
+    <div class="live-scan-bottom">
+      <div class="live-scan-controls">
+        <span class="ls-auto-toggle">
+          <input type="checkbox" id="lsAutoCheck" onchange="lsToggleAuto(this.checked)">
+          <label for="lsAutoCheck">Auto-scan every 3s</label>
+        </span>
+        <button class="ls-capture-btn" id="lsCaptureBtn" onclick="lsCapture()">📸 Scan Now</button>
+        <span class="ls-counter" id="lsCounter">0 found</span>
+      </div>
+      <div class="live-scan-results" id="lsResults"></div>
+    </div>`;
+  document.body.appendChild(ov);
+  lsOverlay = ov;
+  lsStartCamera();
+}
+
+async function lsStartCamera() {
+  const statusEl = document.getElementById('lsStatus');
+  try {
+    lsStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+    const video = document.getElementById('lsVideo');
+    video.srcObject = lsStream;
+    await video.play();
+    if (statusEl) { statusEl.textContent = 'Ready — point at a card and tap Scan'; statusEl.className = 'live-scan-status'; }
+  } catch (e) {
+    if (statusEl) { statusEl.textContent = 'Camera not available: ' + e.message; }
+    showToast('Could not access camera: ' + e.message);
+  }
+}
+
+function lsClose() {
+  if (lsStream) {
+    lsStream.getTracks().forEach(t => t.stop());
+    lsStream = null;
+  }
+  if (lsAutoTimer) { clearInterval(lsAutoTimer); lsAutoTimer = null; }
+  lsScanning = false;
+  const ov = document.getElementById('liveScanOverlay');
+  if (ov) ov.remove();
+  lsOverlay = null;
+  // Add found cards to scan items so they appear in the main scan tab
+  if (lsFoundCards.length) {
+    showToast(`Live scan found ${lsFoundCards.length} card${lsFoundCards.length !== 1 ? 's' : ''}`);
+    renderScanTab();
+  }
+}
+
+async function lsCapture() {
+  if (lsScanning) return;
+  const video = document.getElementById('lsVideo');
+  const statusEl = document.getElementById('lsStatus');
+  if (!video || !video.srcObject) { showToast('Camera not ready'); return; }
+
+  lsScanning = true;
+  if (statusEl) { statusEl.textContent = 'Scanning…'; statusEl.className = 'live-scan-status scanning'; }
+  const btn = document.getElementById('lsCaptureBtn');
+  if (btn) { btn.textContent = '⏳ Scanning…'; btn.classList.add('scanning'); }
+
+  try {
+    // Capture frame from video
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+
+    // Convert to blob
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+
+    // Use existing identify API
+    const j = await identifyBlob(blob);
+    const cards = j.cards || [];
+    const candidates = j.candidates || [];
+
+    if (cards.length) {
+      cards.forEach(c => cacheCard(c));
+      let newCount = 0;
+      for (const card of cards) {
+        if (!lsFoundCards.find(f => f.name === card.name)) {
+          lsFoundCards.push({ name: card.name, card, addedTo: null });
+          newCount++;
+        }
+      }
+      if (statusEl) { statusEl.textContent = `Found ${cards.length} card${cards.length !== 1 ? 's' : ''}!`; statusEl.className = 'live-scan-status found'; }
+      if (newCount) lsRenderResults();
+    } else {
+      const guess = candidates.length ? candidates[0].name : '';
+      if (statusEl) { statusEl.textContent = guess ? `Couldn't match: ${guess}` : 'No card detected — try again'; statusEl.className = 'live-scan-status'; }
+    }
+  } catch (e) {
+    if (statusEl) { statusEl.textContent = 'Error: ' + e.message; statusEl.className = 'live-scan-status'; }
+  } finally {
+    lsScanning = false;
+    if (btn) { btn.textContent = '📸 Scan Now'; btn.classList.remove('scanning'); }
+  }
+}
+
+function lsToggleAuto(on) {
+  lsAutoMode = on;
+  if (on) {
+    lsAutoTimer = setInterval(() => { if (!lsScanning) lsCapture(); }, 3000);
+    showToast('Auto-scan on: scanning every 3 seconds');
+  } else {
+    if (lsAutoTimer) { clearInterval(lsAutoTimer); lsAutoTimer = null; }
+  }
+}
+
+function lsRenderResults() {
+  const el = document.getElementById('lsResults');
+  const counter = document.getElementById('lsCounter');
+  if (!el) return;
+  if (counter) counter.textContent = `${lsFoundCards.length} found`;
+
+  el.innerHTML = lsFoundCards.map((f, i) => {
+    const c = f.card;
+    const img = c.image_uris ? c.image_uris.small : (c.card_faces && c.card_faces[0].image_uris ? c.card_faces[0].image_uris.small : '');
+    const price = c.prices && c.prices.usd ? `$${c.prices.usd}` : '';
+    const type = c.type_line || '';
+    const added = f.addedTo;
+    return `<div class="ls-card-row">
+      ${img ? `<img class="ls-card-thumb" src="${img}" alt="" loading="lazy">` : ''}
+      <div class="ls-card-info">
+        <div class="ls-card-name">${escapeHtml(c.name)}</div>
+        <div class="ls-card-type">${escapeHtml(type)}</div>
+        ${price ? `<span class="ls-card-price">${price}</span>` : ''}
+      </div>
+      <div class="ls-card-actions">
+        ${added ? `<span style="font-size:.72rem;color:var(--success)">✓ ${escapeHtml(added)}</span>` :
+        `<button class="ls-add-btn" onclick="lsAddCard(${i},'deck')">+ Deck</button>
+         <button class="ls-add-btn" style="background:var(--success)" onclick="lsAddCard(${i},'inventory')">+ Inv</button>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function lsAddCard(idx, target) {
+  const f = lsFoundCards[idx];
+  if (!f || f.addedTo) return;
+  const c = f.card;
+
+  if (target === 'deck') {
+    const d = activeDeck();
+    const existing = d.find(x => x.name === c.name);
+    if (existing) { existing.qty = (existing.qty || 1) + 1; }
+    else { d.push({ name: c.name, type: c.type_line || '', subtype: '', qty: 1, isCommander: false, isBasic: false, paid: 0, category: 'uncategorized' }); }
+    f.addedTo = 'Deck';
+    save();
+  } else if (target === 'inventory') {
+    const inv = state.inventory || [];
+    const existing = inv.find(x => x.name === c.name);
+    if (existing) { existing.qty = (existing.qty || 1) + 1; }
+    else { inv.push({ name: c.name, qty: 1, condition: 'NM', foil: false }); }
+    state.inventory = inv;
+    f.addedTo = 'Inventory';
+    save();
+  }
+  lsRenderResults();
+  showToast(`${c.name} added to ${f.addedTo}`);
+}
+
+// ==================== AI OPPONENT (Phase 6.2) ====================
+/*
+  Heuristic AI that plays a copy of one of the user's saved decks.
+  Extends the existing Goldfish Playtester with two-player state.
+  AI plays: untap → draw → play land → cast spells → attack → pass.
+*/
+
+let aiGame = null; // { player: ptState, ai: aiState, log[], turn, phase, combat }
+let aiLog = [];
+let aiSelectedDeckId = null;
+
+// Card type helpers
+function aiIsLand(card) { return (card.type || '').toLowerCase().includes('land'); }
+function aiIsCreature(card) { return (card.type || '').toLowerCase().includes('creature'); }
+function aiIsInstant(card) { return (card.type || '').toLowerCase().includes('instant'); }
+function aiIsSorcery(card) { return (card.type || '').toLowerCase().includes('sorcery'); }
+function aiIsArtifact(card) { return (card.type || '').toLowerCase().includes('artifact'); }
+function aiIsEnchantment(card) { return (card.type || '').toLowerCase().includes('enchantment'); }
+
+// Parse mana cost from cached Scryfall data
+function aiManaCost(cardName) {
+  const c = cachedCard(cardName);
+  if (!c || !c.cmc) return 99;
+  return c.cmc;
+}
+
+// Get power/toughness from cache
+function aiPowerToughness(cardName) {
+  const c = cachedCard(cardName);
+  if (!c) return { power: 0, toughness: 0 };
+  return { power: parseInt(c.power) || 0, toughness: parseInt(c.toughness) || 0 };
+}
+
+// --- Deck Picker ---
+function aiPickOpponentDeck() {
+  if (!state.decks || state.decks.length === 0) {
+    showToast('Create at least one deck first');
+    return;
+  }
+  if (state.decks.length === 1) {
+    // Only one deck, the AI uses a copy of it
+    aiSelectedDeckId = state.decks[0].id;
+    aiStartGame();
+    return;
+  }
+  // Show picker
+  const el = document.getElementById('ptContent');
+  if (!el) return;
+  el.innerHTML = `
+    <div style="text-align:center;padding:20px 0">
+      <h3 style="margin:0 0 6px;font-size:1rem">🤖 Choose AI's Deck</h3>
+      <p style="font-size:.78rem;color:var(--text-muted);margin:0 0 12px">The AI will pilot this deck against you. Your active deck is used for your side.</p>
+      <div class="ai-deck-picker">
+        ${state.decks.map(d => {
+          const cards = d.cards || [];
+          const count = cards.reduce((s,c) => s + c.qty, 0);
+          const cmdr = cards.find(c => c.isCommander);
+          return `<div class="ai-deck-option${d.id === aiSelectedDeckId ? ' selected' : ''}" onclick="aiSelectDeck('${d.id}')">
+            <div>
+              <div class="do-name">${escapeHtml(d.name)}</div>
+              <div class="do-count">${count} cards${cmdr ? ' · Commander: ' + escapeHtml(cmdr.name) : ''}</div>
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div class="ai-btn-row" style="justify-content:center;margin-top:12px">
+        <button class="ai-btn-danger" onclick="aiStartGame()" ${!aiSelectedDeckId ? 'disabled' : ''}>⚔️ Start Match</button>
+        <button class="ai-btn-secondary" onclick="ptInit()">Cancel</button>
+      </div>
+    </div>`;
+}
+
+function aiSelectDeck(deckId) {
+  aiSelectedDeckId = deckId;
+  aiPickOpponentDeck(); // re-render picker with selection
+}
+
+// --- Build AI deck (copy of chosen deck, shuffled) ---
+function aiBuildDeck(deck) {
+  const pool = [];
+  for (const card of deck.cards) {
+    if (card.isCommander) continue;
+    for (let i = 0; i < card.qty; i++) pool.push({ ...card, uid: uid(), tapped: false, counters: 0, summonSick: false });
+  }
+  // Fisher-Yates
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool;
+}
+
+// --- Start AI Game ---
+function aiStartGame() {
+  const aiDeckObj = state.decks.find(d => d.id === aiSelectedDeckId);
+  const playerDeckObj = activeDeck();
+  if (!aiDeckObj || !playerDeckObj) { showToast('Select decks first'); return; }
+  if ((playerDeckObj.cards || []).filter(c => !c.isCommander).reduce((s,c) => s + c.qty, 0) < 7) {
+    showToast('Your active deck needs at least 7 non-commander cards');
+    return;
+  }
+  if ((aiDeckObj.cards || []).filter(c => !c.isCommander).reduce((s,c) => s + c.qty, 0) < 7) {
+    showToast("AI's deck needs at least 7 non-commander cards");
+    return;
+  }
+
+  const aiCommanders = (aiDeckObj.cards || []).filter(c => c.isCommander)
+    .map(c => ({ ...c, uid: uid(), tapped: false, counters: 0, summonSick: false }));
+  const playerCommanders = (playerDeckObj.cards || []).filter(c => c.isCommander)
+    .map(c => ({ ...c, uid: uid(), tapped: false, counters: 0, summonSick: false }));
+
+  aiGame = {
+    player: {
+      library: ptBuildLibrary(), // reuses existing
+      hand: [],
+      battlefield: [],
+      graveyard: [],
+      exile: [],
+      commandZone: playerCommanders,
+      life: 40,
+      landPlayed: false,
+      stormCount: 0,
+      deckName: playerDeckObj.name
+    },
+    ai: {
+      library: aiBuildDeck(aiDeckObj),
+      hand: [],
+      battlefield: [],
+      graveyard: [],
+      exile: [],
+      commandZone: aiCommanders,
+      life: 40,
+      landPlayed: false,
+      stormCount: 0,
+      deckName: aiDeckObj.name
+    },
+    turn: 0,
+    activePlayer: 'player', // who goes first
+    phase: 'mulligan',
+    combat: null,
+    log: []
+  };
+
+  // Draw opening hands
+  aiGame.player.hand = aiGame.player.library.splice(0, 7);
+  aiGame.ai.hand = aiGame.ai.library.splice(0, 7);
+
+  // AI auto-keeps (simple heuristic: keep if 2-5 lands)
+  const aiLandCount = aiGame.ai.hand.filter(c => aiIsLand(c)).length;
+  if (aiLandCount < 2 || aiLandCount > 5) {
+    // Mulligan once
+    aiGame.ai.library.push(...aiGame.ai.hand);
+    aiGame.ai.library = aiBuildDeck(state.decks.find(d => d.id === aiSelectedDeckId));
+    aiGame.ai.hand = aiGame.ai.library.splice(0, 7);
+    aiLogEntry('AI mulliganed once');
+  } else {
+    aiLogEntry('AI kept opening hand');
+  }
+
+  aiGame.phase = 'player-keep';
+  aiRender();
+}
+
+function aiLogEntry(msg) {
+  if (!aiGame) return;
+  aiGame.log.push({ turn: aiGame.turn, msg });
+}
+
+// --- Player keeps hand ---
+function aiPlayerKeep() {
+  aiGame.phase = 'playing';
+  aiGame.turn = 1;
+  aiGame.activePlayer = 'player';
+  aiGame.player.landPlayed = false;
+  aiGame.player.stormCount = 0;
+  aiLogEntry('You kept your hand');
+  aiLogEntry('Turn 1 — Your turn');
+  aiRender();
+}
+
+function aiPlayerMulligan() {
+  // Simple mulligan: shuffle hand back, draw 7, lose 1 card
+  aiGame.player.library.push(...aiGame.player.hand);
+  aiGame.player.library = ptBuildLibrary();
+  aiGame.player.hand = aiGame.player.library.splice(0, 7);
+  aiLogEntry('You mulliganed');
+  aiRender();
+}
+
+// --- Player actions ---
+function aiPlayerDrawCard() {
+  if (aiGame.player.library.length === 0) { showToast('Library empty!'); return; }
+  aiGame.player.hand.push(aiGame.player.library.shift());
+  aiRender();
+}
+
+function aiPlayerPlayCard(uid) {
+  const idx = aiGame.player.hand.findIndex(c => c.uid === uid);
+  if (idx < 0) return;
+  const card = aiGame.player.hand[idx];
+
+  if (aiIsLand(card)) {
+    if (aiGame.player.landPlayed) { showToast('Already played a land this turn'); return; }
+    aiGame.player.landPlayed = true;
+  } else {
+    aiGame.player.stormCount++;
+  }
+
+  aiGame.player.hand.splice(idx, 1);
+  if (aiIsInstant(card) || aiIsSorcery(card)) {
+    aiGame.player.graveyard.push(card);
+    aiLogEntry(`You cast ${card.name} (→ graveyard)`);
+  } else {
+    card.tapped = false;
+    card.summonSick = aiIsCreature(card);
+    aiGame.player.battlefield.push(card);
+    aiLogEntry(`You played ${card.name}`);
+  }
+  aiRender();
+}
+
+function aiPlayerTap(uid) {
+  const card = aiGame.player.battlefield.find(c => c.uid === uid);
+  if (card) card.tapped = !card.tapped;
+  aiRender();
+}
+
+function aiPlayerMoveCard(uid, from, to) {
+  const src = aiGame.player[from];
+  const idx = src.findIndex(c => c.uid === uid);
+  if (idx < 0) return;
+  const card = src.splice(idx, 1)[0];
+  card.tapped = false;
+  aiGame.player[to].push(card);
+  aiLogEntry(`You moved ${card.name} from ${from} to ${to}`);
+  aiRender();
+}
+
+function aiPlayerChangeLife(delta) {
+  aiGame.player.life += delta;
+  aiRender();
+}
+
+function aiOpponentChangeLife(delta) {
+  aiGame.ai.life += delta;
+  aiRender();
+}
+
+// --- Player ends turn, AI takes its turn ---
+function aiEndPlayerTurn() {
+  aiGame.player.battlefield.forEach(c => c.summonSick = false);
+  aiGame.activePlayer = 'ai';
+  aiGame.turn++;
+  aiLogEntry(`Turn ${aiGame.turn} — AI's turn`);
+  // AI takes its full turn with delays for readability
+  aiTakeTurn();
+}
+
+// --- AI Turn Logic ---
+function aiTakeTurn() {
+  const ai = aiGame.ai;
+
+  // 1. Untap
+  ai.battlefield.forEach(c => { c.tapped = false; c.summonSick = false; });
+  ai.landPlayed = false;
+  ai.stormCount = 0;
+  aiLogEntry('AI untaps all permanents');
+
+  // 2. Draw
+  if (ai.library.length > 0) {
+    ai.hand.push(ai.library.shift());
+    aiLogEntry('AI draws a card');
+  } else {
+    aiLogEntry('AI has no cards to draw — would lose!');
+  }
+
+  // 3. Play a land (pick one with most color variety if possible)
+  const landInHand = ai.hand.filter(c => aiIsLand(c));
+  if (landInHand.length > 0 && !ai.landPlayed) {
+    const land = landInHand[0];
+    const idx = ai.hand.findIndex(c => c.uid === land.uid);
+    ai.hand.splice(idx, 1);
+    land.tapped = false;
+    land.summonSick = false;
+    ai.battlefield.push(land);
+    ai.landPlayed = true;
+    aiLogEntry(`AI plays ${land.name}`);
+  }
+
+  // 4. Count available "mana" (untapped lands)
+  const manaAvailable = ai.battlefield.filter(c => aiIsLand(c) && !c.tapped).length;
+
+  // 5. Cast spells — sort by CMC descending, cast what fits
+  const castable = ai.hand
+    .filter(c => !aiIsLand(c))
+    .map(c => ({ card: c, cmc: aiManaCost(c.name) }))
+    .sort((a, b) => b.cmc - a.cmc); // prefer higher cost cards
+
+  let manaLeft = manaAvailable;
+  for (const { card, cmc } of castable) {
+    if (cmc <= manaLeft) {
+      const idx = ai.hand.findIndex(c => c.uid === card.uid);
+      if (idx < 0) continue;
+      ai.hand.splice(idx, 1);
+      ai.stormCount++;
+
+      // Tap lands to "pay"
+      let toPay = cmc;
+      for (const p of ai.battlefield) {
+        if (toPay <= 0) break;
+        if (aiIsLand(p) && !p.tapped) { p.tapped = true; toPay--; }
+      }
+
+      if (aiIsInstant(card) || aiIsSorcery(card)) {
+        // Heuristic: sorcery/instant effects
+        aiResolveSpell(card);
+        ai.graveyard.push(card);
+        aiLogEntry(`AI casts ${card.name} (→ graveyard)`);
+      } else {
+        card.tapped = false;
+        card.summonSick = aiIsCreature(card);
+        ai.battlefield.push(card);
+        aiLogEntry(`AI casts ${card.name}`);
+      }
+      manaLeft -= cmc;
+    }
+  }
+
+  // 6. Combat — attack with all non-summoning-sick creatures
+  const attackers = ai.battlefield.filter(c => aiIsCreature(c) && !c.tapped && !c.summonSick);
+  if (attackers.length > 0) {
+    let totalDamage = 0;
+    const attackNames = [];
+    for (const atk of attackers) {
+      atk.tapped = true;
+      const pt = aiPowerToughness(atk.name);
+      totalDamage += Math.max(pt.power, 1); // at least 1 if creature
+      attackNames.push(atk.name);
+    }
+    // Check for blockers (player can't block in this simplified version, damage goes through)
+    aiGame.player.life -= totalDamage;
+    aiLogEntry(`AI attacks with ${attackNames.join(', ')} for ${totalDamage} damage`);
+    if (aiGame.player.life <= 0) {
+      aiLogEntry('💀 You have been defeated!');
+    }
+  }
+
+  // 7. Pass turn back
+  aiGame.activePlayer = 'player';
+  aiGame.turn++;
+  aiGame.player.landPlayed = false;
+  aiGame.player.stormCount = 0;
+  // Untap player
+  aiGame.player.battlefield.forEach(c => { c.tapped = false; c.summonSick = false; });
+
+  // Draw for player
+  if (aiGame.player.library.length > 0) {
+    aiGame.player.hand.push(aiGame.player.library.shift());
+    aiLogEntry(`Turn ${aiGame.turn} — Your turn (drew a card)`);
+  } else {
+    aiLogEntry(`Turn ${aiGame.turn} — Your turn (library empty!)`);
+  }
+
+  aiRender();
+}
+
+// Heuristic spell resolution — simple effects guessed by card type keywords
+function aiResolveSpell(card) {
+  const c = cachedCard(card.name);
+  if (!c || !c.oracle_text) return;
+  const text = c.oracle_text.toLowerCase();
+
+  // Draw cards
+  const drawMatch = text.match(/draw (\w+) cards?/);
+  if (drawMatch) {
+    const nums = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
+    const n = nums[drawMatch[1]] || parseInt(drawMatch[1]) || 1;
+    for (let i = 0; i < n && aiGame.ai.library.length > 0; i++) {
+      aiGame.ai.hand.push(aiGame.ai.library.shift());
+    }
+    aiLogEntry(`  → AI draws ${n} card(s)`);
+  }
+
+  // Gain life
+  const lifeMatch = text.match(/gain (\d+) life/);
+  if (lifeMatch) {
+    const n = parseInt(lifeMatch[1]) || 0;
+    aiGame.ai.life += n;
+    aiLogEntry(`  → AI gains ${n} life`);
+  }
+
+  // Deal damage to player
+  const dmgMatch = text.match(/deals? (\d+) damage/);
+  if (dmgMatch && (text.includes('opponent') || text.includes('player') || text.includes('target'))) {
+    const n = parseInt(dmgMatch[1]) || 0;
+    aiGame.player.life -= n;
+    aiLogEntry(`  → Deals ${n} damage to you`);
+  }
+
+  // Destroy target creature (destroy one of player's creatures randomly)
+  if (text.includes('destroy target') && text.includes('creature')) {
+    const pCreatures = aiGame.player.battlefield.filter(c2 => aiIsCreature(c2));
+    if (pCreatures.length > 0) {
+      const victim = pCreatures[Math.floor(Math.random() * pCreatures.length)];
+      const vi = aiGame.player.battlefield.findIndex(c2 => c2.uid === victim.uid);
+      if (vi >= 0) {
+        aiGame.player.battlefield.splice(vi, 1);
+        aiGame.player.graveyard.push(victim);
+        aiLogEntry(`  → Destroys your ${victim.name}`);
+      }
+    }
+  }
+}
+
+// --- Player attacks AI ---
+function aiPlayerAttack() {
+  const attackers = aiGame.player.battlefield.filter(c => aiIsCreature(c) && !c.tapped && !c.summonSick);
+  if (attackers.length === 0) { showToast('No creatures available to attack'); return; }
+
+  let totalDmg = 0;
+  const names = [];
+  for (const atk of attackers) {
+    atk.tapped = true;
+    const pt = aiPowerToughness(atk.name);
+    totalDmg += Math.max(pt.power, 1);
+    names.push(atk.name);
+  }
+
+  // AI blocking heuristic: block with best available creature
+  const aiBlockers = aiGame.ai.battlefield.filter(c => aiIsCreature(c) && !c.tapped);
+  let blocked = 0;
+  if (aiBlockers.length > 0 && attackers.length > 0) {
+    // AI blocks the biggest attacker with its biggest blocker
+    const sortedAttackers = [...attackers].sort((a, b) => {
+      const pa = aiPowerToughness(a.name);
+      const pb = aiPowerToughness(b.name);
+      return pb.power - pa.power;
+    });
+    const sortedBlockers = [...aiBlockers].sort((a, b) => {
+      const pa = aiPowerToughness(a.name);
+      const pb = aiPowerToughness(b.name);
+      return pb.toughness - pa.toughness;
+    });
+
+    // Simple: each blocker blocks one attacker, top-down
+    const blockCount = Math.min(sortedBlockers.length, sortedAttackers.length);
+    for (let i = 0; i < blockCount; i++) {
+      const attacker = sortedAttackers[i];
+      const blocker = sortedBlockers[i];
+      const aPT = aiPowerToughness(attacker.name);
+      const bPT = aiPowerToughness(blocker.name);
+
+      // Damage exchange
+      if (aPT.power >= bPT.toughness) {
+        // Blocker dies
+        const bi = aiGame.ai.battlefield.findIndex(c => c.uid === blocker.uid);
+        if (bi >= 0) {
+          aiGame.ai.battlefield.splice(bi, 1);
+          aiGame.ai.graveyard.push(blocker);
+          aiLogEntry(`AI's ${blocker.name} blocks ${attacker.name} and dies`);
+        }
+      } else {
+        aiLogEntry(`AI's ${blocker.name} blocks ${attacker.name} and survives`);
+      }
+      if (bPT.power >= aPT.toughness) {
+        // Attacker dies
+        const ai2 = aiGame.player.battlefield.findIndex(c => c.uid === attacker.uid);
+        if (ai2 >= 0) {
+          aiGame.player.battlefield.splice(ai2, 1);
+          aiGame.player.graveyard.push(attacker);
+          aiLogEntry(`Your ${attacker.name} is killed by ${blocker.name}`);
+        }
+      }
+      blocked++;
+      // Reduce total damage by what this attacker would have dealt
+      totalDmg -= Math.max(aPT.power, 1);
+    }
+  }
+
+  if (totalDmg > 0) {
+    aiGame.ai.life -= totalDmg;
+    aiLogEntry(`You attack with ${names.join(', ')} for ${totalDmg} damage (${blocked} blocked)`);
+  } else if (blocked > 0) {
+    aiLogEntry(`You attack — all damage blocked`);
+  }
+
+  if (aiGame.ai.life <= 0) {
+    aiLogEntry('🏆 You defeated the AI!');
+  }
+
+  aiRender();
+}
+
+// --- End AI Game ---
+function aiEndGame() {
+  aiGame = null;
+  aiLog = [];
+  aiSelectedDeckId = null;
+  ptInit();
+}
+
+// --- Render ---
+function aiRender() {
+  const el = document.getElementById('ptContent');
+  if (!el || !aiGame) return;
+
+  // Mulligan screen for player
+  if (aiGame.phase === 'player-keep') {
+    el.innerHTML = `
+      <div style="text-align:center;padding:16px 0">
+        <div style="font-size:.85rem;color:var(--text-muted);margin-bottom:4px">🤖 AI: ${escapeHtml(aiGame.ai.deckName)} · You: ${escapeHtml(aiGame.player.deckName)}</div>
+        <h3 style="margin:0 0 12px">Your Opening Hand</h3>
+        <div class="pt-cards" style="margin-bottom:12px;justify-content:center">${aiGame.player.hand.map(c =>
+          `<div class="pt-card" onclick="showCard('${escapeStr(c.name)}','hand')">
+            <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+          </div>`).join('')}
+        </div>
+        <div class="ai-btn-row" style="justify-content:center">
+          <button class="ai-btn-primary" onclick="aiPlayerKeep()">✓ Keep Hand</button>
+          <button class="ai-btn-secondary" onclick="aiPlayerMulligan()">↻ Mulligan</button>
+          <button class="ai-btn-secondary" onclick="aiEndGame()">✕ Cancel</button>
+        </div>
+        ${aiGame.log.length ? '<div class="ai-log" style="margin-top:12px;text-align:left">' + aiGame.log.map(l => `<div class="log-entry"><span class="log-ai">AI:</span> ${escapeHtml(l.msg)}</div>`).join('') + '</div>' : ''}
+      </div>`;
+    return;
+  }
+
+  // Main game view
+  const p = aiGame.player;
+  const a = aiGame.ai;
+  const gameOver = p.life <= 0 || a.life <= 0;
+
+  el.innerHTML = `
+    <div class="ai-game-wrap">
+      <!-- Top bar -->
+      <div class="ai-btn-row" style="justify-content:space-between;align-items:center;flex-wrap:nowrap">
+        <span style="font-weight:700;font-size:.85rem">Turn ${aiGame.turn} · ${aiGame.activePlayer === 'player' ? 'Your Turn' : "AI's Turn"}</span>
+        <div style="display:flex;gap:6px">
+          ${!gameOver && aiGame.activePlayer === 'player' ? `
+            <button class="ai-btn-primary" onclick="aiEndPlayerTurn()">⏭ End Turn</button>
+            <button class="ai-btn-secondary" onclick="aiPlayerDrawCard()">📥 Draw</button>
+            <button class="ai-btn-secondary" onclick="aiPlayerAttack()">⚔️ Attack All</button>
+            <button class="ai-btn-secondary" onclick="aiScanCard()" title="Scan a physical card into the game">📹</button>
+          ` : ''}
+          <button class="ai-btn-secondary" onclick="aiEndGame()">✕ End</button>
+        </div>
+      </div>
+
+      <!-- AI board (opponent) -->
+      <div class="ai-player-board opponent">
+        <div class="board-label">🤖 AI — ${escapeHtml(a.deckName)}</div>
+        <div class="ai-life-bar">
+          <span class="life-label">Life</span>
+          <button onclick="aiOpponentChangeLife(-1)">−</button>
+          <span class="life-val${a.life <= 10 ? ' low' : ''}">${a.life}</span>
+          <button onclick="aiOpponentChangeLife(1)">+</button>
+        </div>
+        <div class="ai-stats-row">
+          <span class="ai-stat">Hand: ${a.hand.length}</span>
+          <span class="ai-stat">Library: ${a.library.length}</span>
+          <span class="ai-stat">GY: ${a.graveyard.length}</span>
+        </div>
+        <!-- AI hand (face down) -->
+        ${a.hand.length ? `<div class="ai-zone">
+          <div class="ai-zone-head">✋ Hand <span class="count">(${a.hand.length})</span></div>
+          <div class="ai-cards-row">${a.hand.map(() => `<div class="ai-card-mini face-down"></div>`).join('')}</div>
+        </div>` : ''}
+        <!-- AI battlefield -->
+        ${a.battlefield.length ? `<div class="ai-zone">
+          <div class="ai-zone-head">⚔️ Battlefield <span class="count">(${a.battlefield.length})</span></div>
+          <div class="ai-cards-row">${a.battlefield.map(c => `<div class="ai-card-mini${c.tapped ? ' tapped' : ''}" onclick="showCard('${escapeStr(c.name)}','ai-bf')">
+            <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+            ${c.counters ? `<span class="card-badge">+${c.counters}</span>` : ''}
+          </div>`).join('')}</div>
+        </div>` : ''}
+        <!-- AI graveyard (collapsed) -->
+        ${a.graveyard.length ? `<div class="ai-zone">
+          <div class="ai-zone-head" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden">💀 Graveyard <span class="count">(${a.graveyard.length})</span></div>
+          <div class="ai-cards-row" hidden>${a.graveyard.map(c => `<div class="ai-card-mini" onclick="showCard('${escapeStr(c.name)}','ai-gy')">
+            <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+          </div>`).join('')}</div>
+        </div>` : ''}
+      </div>
+
+      <!-- Player board -->
+      <div class="ai-player-board">
+        <div class="board-label">👤 You — ${escapeHtml(p.deckName)}</div>
+        <div class="ai-life-bar">
+          <span class="life-label">Life</span>
+          <button onclick="aiPlayerChangeLife(-1)">−</button>
+          <span class="life-val${p.life <= 10 ? ' low' : ''}">${p.life}</span>
+          <button onclick="aiPlayerChangeLife(1)">+</button>
+        </div>
+        <div class="ai-stats-row">
+          <span class="ai-stat">Hand: ${p.hand.length}</span>
+          <span class="ai-stat">Library: ${p.library.length}</span>
+          <span class="ai-stat">Storm: ${p.stormCount}</span>
+          <span class="ai-stat">Land: ${p.landPlayed ? 'Yes' : 'No'}</span>
+        </div>
+        <!-- Player command zone -->
+        ${p.commandZone.length ? `<div class="ai-zone">
+          <div class="ai-zone-head">👑 Command Zone <span class="count">(${p.commandZone.length})</span></div>
+          <div class="ai-cards-row">${p.commandZone.map(c => `<div class="ai-card-mini" onclick="showCard('${escapeStr(c.name)}','cmd')">
+            <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+          </div>`).join('')}</div>
+        </div>` : ''}
+        <!-- Player hand -->
+        ${p.hand.length ? `<div class="ai-zone">
+          <div class="ai-zone-head">✋ Hand <span class="count">(${p.hand.length})</span></div>
+          <div class="ai-cards-row">${p.hand.map(c => `<div class="ai-card-mini" onclick="${aiGame.activePlayer === 'player' && !gameOver ? `aiPlayerPlayCard('${c.uid}')` : `showCard('${escapeStr(c.name)}','hand')`}">
+            <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+          </div>`).join('')}</div>
+        </div>` : ''}
+        <!-- Player battlefield -->
+        ${p.battlefield.length ? `<div class="ai-zone">
+          <div class="ai-zone-head">⚔️ Battlefield <span class="count">(${p.battlefield.length})</span></div>
+          <div class="ai-cards-row">${p.battlefield.map(c => `<div class="ai-card-mini${c.tapped ? ' tapped' : ''}" onclick="aiPlayerTap('${c.uid}')">
+            <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+            ${c.counters ? `<span class="card-badge">+${c.counters}</span>` : ''}
+          </div>`).join('')}</div>
+        </div>` : ''}
+        <!-- Player graveyard -->
+        ${p.graveyard.length ? `<div class="ai-zone">
+          <div class="ai-zone-head" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden">💀 Graveyard <span class="count">(${p.graveyard.length})</span></div>
+          <div class="ai-cards-row" hidden>${p.graveyard.map(c => `<div class="ai-card-mini" onclick="showCard('${escapeStr(c.name)}','p-gy')">
+            <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+          </div>`).join('')}</div>
+        </div>` : ''}
+        <!-- Player exile -->
+        ${p.exile.length ? `<div class="ai-zone">
+          <div class="ai-zone-head" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden">🚫 Exile <span class="count">(${p.exile.length})</span></div>
+          <div class="ai-cards-row" hidden>${p.exile.map(c => `<div class="ai-card-mini" onclick="showCard('${escapeStr(c.name)}','p-exile')">
+            <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+          </div>`).join('')}</div>
+        </div>` : ''}
+      </div>
+
+      <!-- Game log -->
+      <div class="ai-log">
+        ${aiGame.log.slice(-20).map(l => {
+          const cls = l.msg.startsWith('AI') || l.msg.startsWith('  →') ? 'log-ai' : l.msg.startsWith('You') ? 'log-you' : 'log-turn';
+          return `<div class="log-entry"><span class="${cls}">${escapeHtml(l.msg)}</span></div>`;
+        }).join('')}
+      </div>
+
+      ${gameOver ? `<div style="text-align:center;padding:16px 0">
+        <h3 style="color:${p.life <= 0 ? 'var(--danger)' : 'var(--success)'}">${p.life <= 0 ? '💀 Defeat!' : '🏆 Victory!'}</h3>
+        <button class="ai-btn-primary" onclick="aiEndGame()" style="margin-top:8px">New Game</button>
+      </div>` : ''}
+    </div>`;
+}
+
+// ==================== COMBINED WEBCAM + AI (Phase 6.3) ====================
+/*
+  When in an AI game, the player can scan a physical card with the camera.
+  Scanned cards are added to the player's battlefield or hand in the AI game.
+*/
+
+function aiScanCard() {
+  if (!aiGame) { showToast('Start an AI game first'); return; }
+  if (!apiStatus.identify) { showToast('Card recognition not available'); return; }
+
+  // Create a scan overlay similar to lsOpen but for single-card capture
+  const overlay = document.createElement('div');
+  overlay.className = 'live-scan-overlay';
+  overlay.innerHTML = `
+    <div class="live-scan-header">
+      <h3>📹 Scan Card into Game</h3>
+      <button class="live-scan-close" onclick="aiScanClose()">✕</button>
+    </div>
+    <div class="live-scan-video-wrap">
+      <video id="aiScanVideo" autoplay playsinline muted></video>
+      <div class="live-scan-guide">
+        <div class="live-scan-guide-text">Align card here</div>
+      </div>
+      <div class="live-scan-status" id="aiScanStatus">Ready to scan</div>
+    </div>
+    <div class="live-scan-bottom">
+      <div class="live-scan-controls">
+        <button class="ls-capture-btn" id="aiScanBtn" onclick="aiScanCapture()">📸 Scan</button>
+      </div>
+      <div id="aiScanResult" style="text-align:center;min-height:40px"></div>
+    </div>`;
+  document.body.appendChild(overlay);
+  window._aiScanOverlay = overlay;
+
+  // Start camera
+  navigator.mediaDevices.getUserMedia({
+    video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } }
+  }).then(stream => {
+    window._aiScanStream = stream;
+    const v = document.getElementById('aiScanVideo');
+    if (v) { v.srcObject = stream; v.play().catch(() => {}); }
+  }).catch(err => {
+    document.getElementById('aiScanStatus').textContent = 'Camera error: ' + err.message;
+  });
+}
+
+function aiScanClose() {
+  if (window._aiScanStream) {
+    window._aiScanStream.getTracks().forEach(t => t.stop());
+    window._aiScanStream = null;
+  }
+  if (window._aiScanOverlay) {
+    window._aiScanOverlay.remove();
+    window._aiScanOverlay = null;
+  }
+}
+
+async function aiScanCapture() {
+  const video = document.getElementById('aiScanVideo');
+  const statusEl = document.getElementById('aiScanStatus');
+  const resultEl = document.getElementById('aiScanResult');
+  const btn = document.getElementById('aiScanBtn');
+  if (!video || !statusEl) return;
+
+  statusEl.textContent = 'Scanning...';
+  statusEl.className = 'live-scan-status scanning';
+  btn.disabled = true;
+
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth || 640;
+    canvas.height = video.videoHeight || 480;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
+    const result = await identifyBlob(blob);
+
+    if (result.ok && result.cards && result.cards.length > 0) {
+      const card = result.cards[0];
+      statusEl.textContent = `Found: ${card.name}`;
+      statusEl.className = 'live-scan-status found';
+      resultEl.innerHTML = `
+        <div class="ls-card-row">
+          <img class="ls-card-thumb" src="${card.image_uris?.small || cardImageUrl(card.name, 'small')}" alt="${escapeHtml(card.name)}" onerror="imgRetry(this)">
+          <div class="ls-card-info">
+            <div class="ls-card-name">${escapeHtml(card.name)}</div>
+            <div class="ls-card-type">${escapeHtml(card.type_line || '')}</div>
+          </div>
+          <div class="ls-card-actions">
+            <button class="ls-add-btn" onclick="aiScanAddToGame('${escapeStr(card.name)}','hand')">+ Hand</button>
+            <button class="ls-add-btn" onclick="aiScanAddToGame('${escapeStr(card.name)}','battlefield')">+ Play</button>
+          </div>
+        </div>`;
+      // Cache the card data
+      if (card) cacheCard(card);
+    } else {
+      statusEl.textContent = 'No card found — try again';
+      statusEl.className = 'live-scan-status';
+      resultEl.innerHTML = '';
+    }
+  } catch (e) {
+    statusEl.textContent = 'Error: ' + e.message;
+    statusEl.className = 'live-scan-status';
+  }
+
+  btn.disabled = false;
+}
+
+function aiScanAddToGame(cardName, zone) {
+  if (!aiGame) return;
+  const cached = cachedCard(cardName);
+  const type = cached?.type_line?.toLowerCase() || '';
+
+  const newCard = {
+    name: cardName,
+    type: type.includes('creature') ? 'creature' : type.includes('land') ? 'land' : type.includes('instant') ? 'instant' : type.includes('sorcery') ? 'sorcery' : type.includes('artifact') ? 'artifact' : type.includes('enchantment') ? 'enchantment' : 'other',
+    qty: 1,
+    uid: uid(),
+    tapped: false,
+    counters: 0,
+    summonSick: zone === 'battlefield' && type.includes('creature'),
+    isCommander: false,
+    isBasic: false
+  };
+
+  if (zone === 'battlefield') {
+    if (type.includes('land')) {
+      if (aiGame.player.landPlayed) {
+        showToast('Already played a land this turn, adding to hand');
+        aiGame.player.hand.push(newCard);
+        aiLogEntry(`Scanned ${cardName} → hand (land already played)`);
+      } else {
+        aiGame.player.landPlayed = true;
+        aiGame.player.battlefield.push(newCard);
+        aiLogEntry(`Scanned ${cardName} → battlefield`);
+      }
+    } else if (type.includes('instant') || type.includes('sorcery')) {
+      aiGame.player.graveyard.push(newCard);
+      aiGame.player.stormCount++;
+      aiLogEntry(`Scanned ${cardName} → graveyard (spell resolved)`);
+    } else {
+      aiGame.player.battlefield.push(newCard);
+      aiGame.player.stormCount++;
+      aiLogEntry(`Scanned ${cardName} → battlefield`);
+    }
+  } else {
+    aiGame.player.hand.push(newCard);
+    aiLogEntry(`Scanned ${cardName} → hand`);
+  }
+
+  showToast(`${cardName} added to ${zone}`);
+  aiScanClose();
+  aiRender();
+}
+
+// Hook into ptInit so if aiGame is active, render AI view instead
+const _origPtInit = ptInit;
+ptInit = function() {
+  if (aiGame) {
+    aiRender();
+    return;
+  }
+  _origPtInit();
+};
 
 // ==================== PWA INSTALL (OS-AWARE) ====================
 let deferredPrompt = null;

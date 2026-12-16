@@ -326,25 +326,71 @@ select option{background:var(--bg2);color:var(--text)}
 .strategy-card ul{padding-left:18px;margin-top:4px}
 .strategy-card li{margin-bottom:4px}
 
-/* TEST DRAW */
-.draw-controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-.draw-controls button{padding:10px 18px;border-radius:var(--pill);border:none;cursor:pointer;font-size:.85rem;font-weight:600;transition:var(--transition)}
-.draw-controls button:disabled{opacity:.4;cursor:default}
-.draw-controls button:not(:disabled):active{transform:scale(.97)}
-.btn-draw{background:var(--purple);color:#fff;box-shadow:0 6px 18px rgba(124,92,255,.3)}
-.btn-draw:not(:disabled):hover{background:var(--purple-light)}
-.btn-mulligan{background:var(--gold);color:#1a1200}
-.btn-mulligan:not(:disabled):hover{filter:brightness(1.08)}
-.draw-info{font-size:.84rem;color:var(--text-muted);margin-bottom:10px}
-.hand-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
-.hand-card{border-radius:10px;overflow:hidden;transition:var(--transition);box-shadow:var(--shadow-1);cursor:pointer}
-.hand-card img{width:100%;display:block;border-radius:10px}
-.hand-card:hover{transform:translateY(-4px) scale(1.04);box-shadow:var(--shadow-2)}
-.draw-stats{background:var(--surface);border:1px solid var(--line);border-radius:var(--card-radius);padding:6px 16px;margin-top:14px;font-size:.84rem}
-.draw-stats .stat-row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}
-.draw-stats .stat-row:last-child{border-bottom:none}
-.draw-stats .stat-label{color:var(--text-muted)}
-.draw-stats .stat-value{color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+/* PLAYTESTER (upgraded from Test Draw) */
+.pt-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--card-radius)}
+.pt-bar button{padding:7px 14px;border-radius:var(--pill);border:none;cursor:pointer;font-size:.8rem;font-weight:600;transition:var(--transition)}
+.pt-bar button:disabled{opacity:.35;cursor:default}
+.pt-bar button:not(:disabled):active{transform:scale(.97)}
+.pt-btn-start{background:var(--purple);color:#fff;box-shadow:0 4px 12px rgba(124,92,255,.25)}
+.pt-btn-start:not(:disabled):hover{background:var(--purple-light)}
+.pt-btn-mull{background:var(--gold);color:#1a1200}
+.pt-btn-mull:not(:disabled):hover{filter:brightness(1.08)}
+.pt-btn-action{background:var(--surface-2);color:var(--text);border:1px solid var(--line) !important}
+.pt-btn-action:not(:disabled):hover{background:var(--surface-3);border-color:var(--purple) !important}
+.pt-btn-undo{background:transparent;color:var(--text-muted);border:1px solid var(--line) !important;font-size:.75rem;padding:5px 10px}
+.pt-btn-undo:not(:disabled):hover{color:var(--text);border-color:var(--purple) !important}
+.pt-sep{width:1px;height:24px;background:var(--line);margin:0 2px}
+.pt-turn-badge{font-size:.8rem;font-weight:700;color:var(--gold);padding:4px 10px;background:rgba(255,215,0,.08);border-radius:var(--pill);white-space:nowrap}
+.pt-info{font-size:.82rem;color:var(--text-muted);margin-bottom:8px;min-height:1.2em}
+.pt-life-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.pt-life-box{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:var(--card-radius);padding:4px 10px}
+.pt-life-box label{font-size:.78rem;color:var(--text-muted);white-space:nowrap}
+.pt-life-box button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--surface-2);color:var(--text);font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:var(--transition)}
+.pt-life-box button:hover{background:var(--purple);color:#fff;border-color:var(--purple)}
+.pt-life-val{font-size:1.1rem;font-weight:700;color:var(--gold);min-width:28px;text-align:center;font-variant-numeric:tabular-nums}
+.pt-storm-box{display:flex;align-items:center;gap:4px;font-size:.78rem;color:var(--text-muted)}
+.pt-storm-box span{color:var(--gold);font-weight:700}
+.pt-board{display:flex;flex-direction:column;gap:10px}
+.pt-zone{background:var(--surface);border:1px solid var(--line);border-radius:var(--card-radius);overflow:hidden}
+.pt-zone-head{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface-2);cursor:pointer;user-select:none}
+.pt-zone-head h3{font-size:.82rem;font-weight:700;margin:0;display:flex;align-items:center;gap:6px}
+.pt-zone-head .pt-zone-count{font-size:.72rem;color:var(--text-muted);font-weight:400}
+.pt-zone-head .pt-zone-toggle{font-size:.7rem;color:var(--text-dim);transition:transform .2s}
+.pt-zone.collapsed .pt-zone-body{display:none}
+.pt-zone.collapsed .pt-zone-toggle{transform:rotate(-90deg)}
+.pt-zone-body{padding:8px;min-height:40px}
+.pt-zone-body.empty-zone{display:flex;align-items:center;justify-content:center;color:var(--text-dim);font-size:.78rem;font-style:italic;min-height:50px}
+.pt-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:6px}
+.pt-card{position:relative;border-radius:8px;overflow:hidden;transition:var(--transition);box-shadow:var(--shadow-1);cursor:pointer}
+.pt-card img{width:100%;display:block;border-radius:8px}
+.pt-card:hover{transform:translateY(-3px) scale(1.03);box-shadow:var(--shadow-2)}
+.pt-card.tapped{transform:rotate(90deg) scale(.85);opacity:.75}
+.pt-card.tapped:hover{transform:rotate(90deg) scale(.88);opacity:.85}
+.pt-card-badge{position:absolute;top:2px;right:2px;background:rgba(0,0,0,.7);color:var(--gold);font-size:.6rem;font-weight:700;padding:1px 5px;border-radius:6px}
+.pt-card-actions{position:absolute;bottom:0;left:0;right:0;display:none;background:linear-gradient(transparent,rgba(0,0,0,.85));padding:4px 2px 2px;gap:2px;flex-wrap:wrap;justify-content:center}
+.pt-card:hover .pt-card-actions{display:flex}
+.pt-card-actions button{padding:2px 5px;font-size:.55rem;border:none;border-radius:4px;cursor:pointer;font-weight:600;white-space:nowrap}
+.pt-act-tap{background:var(--gold);color:#1a1200}
+.pt-act-move{background:var(--purple);color:#fff}
+.pt-act-gy{background:#e53e3e;color:#fff}
+.pt-act-exile{background:#805ad5;color:#fff}
+.pt-act-hand{background:#38a169;color:#fff}
+.pt-act-top{background:#3182ce;color:#fff}
+.pt-commander-zone{border-color:var(--gold);border-width:2px}
+.pt-commander-zone .pt-zone-head{background:rgba(255,215,0,.08)}
+.pt-saves{margin-top:12px}
+.pt-save-item{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:.82rem}
+.pt-save-item button{padding:4px 10px;font-size:.75rem;border:none;border-radius:var(--pill);cursor:pointer;font-weight:600}
+.pt-save-load{background:var(--purple);color:#fff}
+.pt-save-del{background:transparent;color:var(--text-muted);border:1px solid var(--line) !important}
+.pt-save-del:hover{color:#e53e3e;border-color:#e53e3e !important}
+.pt-mull-picks{margin-top:8px;padding:10px;background:rgba(255,215,0,.06);border:1px solid var(--gold);border-radius:var(--card-radius)}
+.pt-mull-picks p{font-size:.82rem;color:var(--gold);margin:0 0 6px;font-weight:600}
+.pt-mull-picks .pt-cards{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+.pt-mull-card{position:relative;border-radius:8px;overflow:hidden;cursor:pointer;box-shadow:var(--shadow-1);transition:var(--transition)}
+.pt-mull-card img{width:100%;display:block;border-radius:8px}
+.pt-mull-card.selected{outline:3px solid var(--gold);outline-offset:-3px;transform:scale(.92);opacity:.5}
+.pt-mull-confirm{margin-top:8px;text-align:center}
 
 /* SEARCH RESULTS */
 .search-results{margin-top:12px}
@@ -758,7 +804,11 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 /* RESPONSIVE */
 @media(max-width:480px){
   .card-grid{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
-  .hand-grid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+  .pt-cards{grid-template-columns:repeat(auto-fill,minmax(68px,1fr))}
+  .pt-bar{padding:6px 8px;gap:4px}
+  .pt-bar button{padding:5px 10px;font-size:.72rem}
+  .pt-life-row{gap:6px}
+  .pt-mull-picks .pt-cards{grid-template-columns:repeat(auto-fill,minmax(60px,1fr))}
   .commander-feature{flex-direction:column;align-items:center;text-align:center;padding:20px 16px}
   .commander-feature img{width:168px}
   .modal-card-img{max-width:220px}
@@ -1112,7 +1162,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 
 <!-- MORE MENU (Test Draw, Keywords, Rules, Strategy, Wishlist) -->
 <div class="more-menu" id="moreMenu" hidden>
-  <button class="more-item" data-tab="draw"><span class="tab-ico">🎲</span>Test Draw</button>
+  <button class="more-item" data-tab="draw"><span class="tab-ico">🎮</span>Playtest</button>
   <button class="more-item" data-tab="keywords"><span class="tab-ico">📖</span>Keywords</button>
   <button class="more-item" data-tab="rules"><span class="tab-ico">📜</span>Rules</button>
   <button class="more-item" data-tab="wishlist" id="wishTab"><span class="tab-ico">⭐</span>Wishlist<span class="inv-badge wish-badge" id="wishCount">0</span></button>
@@ -1329,18 +1379,11 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
     <div id="searchResults" class="search-results"></div>
   </div>
 
-  <!-- TEST DRAW TAB -->
+  <!-- PLAYTESTER TAB (upgraded from Test Draw) -->
   <div id="tab-draw" class="tab-content">
-    <h2 class="section-title">Test Draw Simulator</h2>
-    <p class="section-subtitle">Practice opening hands from your deck. Great for checking mana curve and card synergies solo.</p>
-    <div class="draw-controls">
-      <button class="btn-draw" onclick="drawHand()">Draw 7</button>
-      <button class="btn-mulligan" onclick="mulligan()" id="mulliganBtn" disabled>Mulligan</button>
-      <button class="btn-draw" onclick="drawOne()" id="drawOneBtn" disabled>Draw +1</button>
-    </div>
-    <div class="draw-info" id="drawInfo"></div>
-    <div class="hand-grid" id="handGrid"></div>
-    <div class="draw-stats" id="drawStats" style="display:none"></div>
+    <h2 class="section-title">Goldfish Playtester</h2>
+    <p class="section-subtitle">Practice solo: draw, play cards, track life and storm, manage board zones. London mulligan supported.</p>
+    <div id="ptContent"></div>
   </div>
 
   <!-- KEYWORDS TAB -->
@@ -1689,9 +1732,9 @@ const API_BASE = 'api';
 let state = { decks: [], activeDeckId: null, inventory: [], wishlist: [] };
 let currentDeck = [];       // the active deck's card array (same object as activeDeck().cards)
 let currentInventory = [];  // alias of state.inventory
-let currentHand = [];
-let shuffledDeck = [];
-let mulliganCount = 0;
+let currentHand = []; // legacy, kept for compat
+let shuffledDeck = []; // legacy
+let mulliganCount = 0; // legacy
 let searchTimeout = null;
 let activeColorFilter = 'any';
 let apiStatus = { available: false, db: false, identify: false, compare: false };
@@ -2123,9 +2166,7 @@ function switchDeck(id) {
   bindActive();
   persist();
   currentHand = []; shuffledDeck = []; mulliganCount = 0;
-  document.getElementById('handGrid').innerHTML = '';
-  document.getElementById('drawStats').style.display = 'none';
-  document.getElementById('drawInfo').textContent = '';
+  pt = null; ptUndoStack = []; ptRedoStack = [];
   renderAll();
 }
 
@@ -4132,7 +4173,7 @@ function renderWishlistTab() {
 // ==================== NAVIGATION ====================
 function isMobileNav() { return window.matchMedia('(max-width:640px)').matches; }
 
-const MORE_TABS = { draw: 'Test Draw', keywords: 'Keywords', rules: 'Rules', wishlist: 'Wishlist', pods: 'Pods' };
+const MORE_TABS = { draw: 'Playtest', keywords: 'Keywords', rules: 'Rules', wishlist: 'Wishlist', pods: 'Pods' };
 
 function activateTab(name) {
   closeMore();
@@ -4148,6 +4189,7 @@ function activateTab(name) {
   if (name === 'scan') renderScanTab();
   if (name === 'compare') renderCompareTab();
   if (name === 'pods') renderPodsTab();
+  if (name === 'draw') ptInit();
 }
 
 function toggleMore() {
@@ -5677,41 +5719,66 @@ function closeModal() {
   document.body.style.overflow = '';
 }
 
-// ==================== TEST DRAW ====================
-function drawHand() {
-  if (cardCount(currentDeck.filter(c => !c.isCommander)) < 7) { showToast('Add at least 7 cards to the deck first'); return; }
-  mulliganCount = 0;
-  shuffledDeck = buildShuffledDeck();
-  currentHand = shuffledDeck.splice(0, 7);
-  renderHand();
-  document.getElementById('mulliganBtn').disabled = false;
-  document.getElementById('drawOneBtn').disabled = false;
-  document.getElementById('drawInfo').textContent = `Opening hand (7 cards) from ${activeDeck().name}. ${shuffledDeck.length} cards remaining in library.`;
+// ==================== GOLDFISH PLAYTESTER ====================
+const PT_ZONES = ['hand','battlefield','graveyard','exile','commandZone'];
+const PT_ZONE_LABELS = {hand:'Hand',battlefield:'Battlefield',graveyard:'Graveyard',exile:'Exile',commandZone:'Command Zone'};
+const PT_ZONE_ICONS = {hand:'✋',battlefield:'⚔️',graveyard:'💀',exile:'🚫',commandZone:'👑'};
+let pt = null; // playtester game state
+let ptUndoStack = [];
+let ptRedoStack = [];
+let ptSavedStates = JSON.parse(localStorage.getItem('mtg_pt_saves') || '[]');
+let ptMullBottomPicks = []; // indices selected to put on bottom during London mulligan
+
+function ptInit() {
+  const el = document.getElementById('ptContent');
+  if (!el) return;
+  if (!pt) {
+    el.innerHTML = `<div style="text-align:center;padding:30px 0">
+      <button class="pt-btn-start" style="padding:14px 32px;font-size:1rem" onclick="ptStartGame()">🎮 Start New Game</button>
+      <p style="font-size:.82rem;color:var(--text-muted);margin-top:10px">Shuffle your deck and draw an opening hand with London mulligan.</p>
+      ${ptSavedStates.length ? '<div style="margin-top:16px"><p style="font-size:.82rem;color:var(--text-muted);margin-bottom:8px">Or load a saved game state:</p>' + ptRenderSaves() + '</div>' : ''}
+    </div>`;
+  } else {
+    ptRender();
+  }
 }
 
-function mulligan() {
-  mulliganCount++;
-  shuffledDeck = buildShuffledDeck();
-  const drawCount = Math.max(7 - mulliganCount, 1);
-  currentHand = shuffledDeck.splice(0, drawCount);
-  renderHand();
-  document.getElementById('drawInfo').textContent = `Mulligan #${mulliganCount}: drew ${drawCount} cards. ${shuffledDeck.length} remaining in library.`;
-  if (mulliganCount >= 6) document.getElementById('mulliganBtn').disabled = true;
+function ptStartGame() {
+  if (cardCount(currentDeck.filter(c => !c.isCommander)) < 7) { showToast('Add at least 7 non-commander cards first'); return; }
+  const commanders = currentDeck.filter(c => c.isCommander);
+  pt = {
+    library: ptBuildLibrary(),
+    hand: [],
+    battlefield: [],
+    graveyard: [],
+    exile: [],
+    commandZone: commanders.map(c => ({ ...c, uid: uid(), tapped: false, counters: 0 })),
+    life: 40,
+    turn: 0,
+    phase: 'pre-game',
+    mulligans: 0,
+    mulliganPending: false,
+    stormCount: 0,
+    cmdDamage: {},
+    landPlayed: false,
+    deckName: activeDeck().name
+  };
+  ptUndoStack = [];
+  ptRedoStack = [];
+  ptMullBottomPicks = [];
+  // Draw opening 7
+  pt.hand = pt.library.splice(0, 7);
+  pt.phase = 'mulligan-decision';
+  ptRender();
 }
 
-function drawOne() {
-  if (shuffledDeck.length === 0) { showToast('Library is empty!'); return; }
-  currentHand.push(shuffledDeck.shift());
-  renderHand();
-  document.getElementById('drawInfo').textContent = `${currentHand.length} cards in hand. ${shuffledDeck.length} remaining in library.`;
-}
-
-function buildShuffledDeck() {
+function ptBuildLibrary() {
   const pool = [];
   for (const card of currentDeck) {
-    if (card.isCommander) continue; // Commander starts in the command zone
-    for (let i = 0; i < card.qty; i++) pool.push({ ...card });
+    if (card.isCommander) continue;
+    for (let i = 0; i < card.qty; i++) pool.push({ ...card, uid: uid(), tapped: false, counters: 0 });
   }
+  // Fisher-Yates shuffle
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -5719,27 +5786,402 @@ function buildShuffledDeck() {
   return pool;
 }
 
-function renderHand() {
-  const grid = document.getElementById('handGrid');
-  grid.innerHTML = currentHand.map(c =>
-    `<div class="hand-card" data-nav="hand" data-card="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','hand')">
-      <img src="${cardImageUrl(c.name, 'small')}" data-img="${escapeHtml(c.name)}" onerror="imgRetry(this)" alt="${escapeHtml(c.name)}" loading="lazy">
+function ptSnapshot() {
+  return JSON.parse(JSON.stringify(pt));
+}
+
+function ptPushUndo() {
+  ptUndoStack.push(ptSnapshot());
+  if (ptUndoStack.length > 50) ptUndoStack.shift();
+  ptRedoStack = [];
+}
+
+function ptUndo() {
+  if (!ptUndoStack.length) return;
+  ptRedoStack.push(ptSnapshot());
+  pt = ptUndoStack.pop();
+  ptRender();
+}
+
+function ptRedo() {
+  if (!ptRedoStack.length) return;
+  ptUndoStack.push(ptSnapshot());
+  pt = ptRedoStack.pop();
+  ptRender();
+}
+
+function ptKeepHand() {
+  if (pt.mulligans > 0) {
+    // London mulligan: must put mulligans-count cards on bottom
+    pt.phase = 'mulligan-bottom';
+    ptMullBottomPicks = [];
+    ptRender();
+    return;
+  }
+  pt.phase = 'playing';
+  pt.turn = 1;
+  pt.landPlayed = false;
+  pt.stormCount = 0;
+  ptPushUndo();
+  ptRender();
+}
+
+function ptMulliganAgain() {
+  if (pt.mulligans >= 6) { showToast('Maximum mulligans reached'); return; }
+  ptPushUndo();
+  pt.mulligans++;
+  // Return hand to library and reshuffle
+  pt.library = ptBuildLibrary();
+  pt.hand = pt.library.splice(0, 7);
+  pt.phase = 'mulligan-decision';
+  ptMullBottomPicks = [];
+  ptRender();
+}
+
+function ptToggleBottomPick(idx) {
+  const pos = ptMullBottomPicks.indexOf(idx);
+  if (pos >= 0) {
+    ptMullBottomPicks.splice(pos, 1);
+  } else {
+    if (ptMullBottomPicks.length >= pt.mulligans) {
+      showToast(`Select exactly ${pt.mulligans} card${pt.mulligans > 1 ? 's' : ''} to put on bottom`);
+      return;
+    }
+    ptMullBottomPicks.push(idx);
+  }
+  ptRender();
+}
+
+function ptConfirmBottom() {
+  if (ptMullBottomPicks.length !== pt.mulligans) {
+    showToast(`Select exactly ${pt.mulligans} card${pt.mulligans > 1 ? 's' : ''} to put on bottom`);
+    return;
+  }
+  ptPushUndo();
+  // Sort descending so splice indices stay valid
+  const sorted = [...ptMullBottomPicks].sort((a, b) => b - a);
+  const bottomCards = [];
+  for (const idx of sorted) bottomCards.push(...pt.hand.splice(idx, 1));
+  // Put on bottom of library in random order
+  for (let i = bottomCards.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [bottomCards[i], bottomCards[j]] = [bottomCards[j], bottomCards[i]];
+  }
+  pt.library.push(...bottomCards);
+  pt.phase = 'playing';
+  pt.turn = 1;
+  pt.landPlayed = false;
+  pt.stormCount = 0;
+  ptMullBottomPicks = [];
+  ptRender();
+}
+
+function ptNextTurn() {
+  ptPushUndo();
+  pt.turn++;
+  pt.stormCount = 0;
+  pt.landPlayed = false;
+  // Untap all permanents
+  pt.battlefield.forEach(c => c.tapped = false);
+  // Draw a card
+  if (pt.library.length > 0) {
+    pt.hand.push(pt.library.shift());
+  } else {
+    showToast('Library is empty! You would lose the game.');
+  }
+  ptRender();
+}
+
+function ptDrawCard() {
+  if (pt.library.length === 0) { showToast('Library is empty!'); return; }
+  ptPushUndo();
+  pt.hand.push(pt.library.shift());
+  ptRender();
+}
+
+function ptShuffleLibrary() {
+  ptPushUndo();
+  for (let i = pt.library.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pt.library[i], pt.library[j]] = [pt.library[j], pt.library[i]];
+  }
+  showToast('Library shuffled');
+}
+
+function ptPlayCard(uid) {
+  ptPushUndo();
+  const idx = pt.hand.findIndex(c => c.uid === uid);
+  if (idx < 0) return;
+  const card = pt.hand.splice(idx, 1)[0];
+  if (card.type !== 'land') pt.stormCount++;
+  if (card.type === 'instant' || card.type === 'sorcery') {
+    // Instants/sorceries go to graveyard after resolving
+    pt.graveyard.push(card);
+  } else {
+    card.tapped = false;
+    pt.battlefield.push(card);
+  }
+  ptRender();
+}
+
+function ptTapToggle(uid) {
+  ptPushUndo();
+  const card = pt.battlefield.find(c => c.uid === uid);
+  if (card) card.tapped = !card.tapped;
+  ptRender();
+}
+
+function ptMoveCard(uid, fromZone, toZone) {
+  ptPushUndo();
+  const from = pt[fromZone];
+  const idx = from.findIndex(c => c.uid === uid);
+  if (idx < 0) return;
+  const card = from.splice(idx, 1)[0];
+  card.tapped = false;
+  if (toZone === 'library-top') {
+    pt.library.unshift(card);
+  } else if (toZone === 'library-bottom') {
+    pt.library.push(card);
+  } else {
+    pt[toZone].push(card);
+  }
+  ptRender();
+}
+
+function ptCastCommander(uid) {
+  ptPushUndo();
+  const idx = pt.commandZone.findIndex(c => c.uid === uid);
+  if (idx < 0) return;
+  const card = pt.commandZone.splice(idx, 1)[0];
+  card.tapped = false;
+  pt.battlefield.push(card);
+  ptRender();
+}
+
+function ptReturnToCommand(uid, fromZone) {
+  ptPushUndo();
+  const from = pt[fromZone];
+  const idx = from.findIndex(c => c.uid === uid);
+  if (idx < 0) return;
+  const card = from.splice(idx, 1)[0];
+  card.tapped = false;
+  pt.commandZone.push(card);
+  ptRender();
+}
+
+function ptChangeLife(delta) {
+  ptPushUndo();
+  pt.life += delta;
+  ptRender();
+}
+
+function ptUntapAll() {
+  ptPushUndo();
+  pt.battlefield.forEach(c => c.tapped = false);
+  ptRender();
+}
+
+function ptSaveState() {
+  const save = {
+    id: uid(),
+    name: `${pt.deckName} T${pt.turn} (${new Date().toLocaleTimeString()})`,
+    state: ptSnapshot(),
+    savedAt: new Date().toISOString()
+  };
+  ptSavedStates.unshift(save);
+  if (ptSavedStates.length > 10) ptSavedStates.pop();
+  localStorage.setItem('mtg_pt_saves', JSON.stringify(ptSavedStates));
+  showToast('Game state saved');
+  ptRender();
+}
+
+function ptLoadState(id) {
+  const save = ptSavedStates.find(s => s.id === id);
+  if (!save) return;
+  pt = JSON.parse(JSON.stringify(save.state));
+  ptUndoStack = [];
+  ptRedoStack = [];
+  ptRender();
+  showToast('Game state loaded');
+}
+
+function ptDeleteSave(id) {
+  ptSavedStates = ptSavedStates.filter(s => s.id !== id);
+  localStorage.setItem('mtg_pt_saves', JSON.stringify(ptSavedStates));
+  ptRender();
+}
+
+function ptEndGame() {
+  pt = null;
+  ptUndoStack = [];
+  ptRedoStack = [];
+  ptInit();
+}
+
+function ptRenderSaves() {
+  if (!ptSavedStates.length) return '';
+  return ptSavedStates.map(s => `<div class="pt-save-item">
+    <span>${escapeHtml(s.name)}</span>
+    <span style="display:flex;gap:4px">
+      <button class="pt-save-load" onclick="ptLoadState('${s.id}')">Load</button>
+      <button class="pt-save-del" onclick="ptDeleteSave('${s.id}')">✕</button>
+    </span>
+  </div>`).join('');
+}
+
+function ptRenderCardActions(card, zone) {
+  const acts = [];
+  if (zone === 'hand') {
+    acts.push(`<button class="pt-act-move" onclick="event.stopPropagation();ptPlayCard('${card.uid}')">Play</button>`);
+    acts.push(`<button class="pt-act-gy" onclick="event.stopPropagation();ptMoveCard('${card.uid}','hand','graveyard')">GY</button>`);
+    acts.push(`<button class="pt-act-exile" onclick="event.stopPropagation();ptMoveCard('${card.uid}','hand','exile')">Exile</button>`);
+  } else if (zone === 'battlefield') {
+    acts.push(`<button class="pt-act-tap" onclick="event.stopPropagation();ptTapToggle('${card.uid}')">${card.tapped ? 'Untap' : 'Tap'}</button>`);
+    acts.push(`<button class="pt-act-gy" onclick="event.stopPropagation();ptMoveCard('${card.uid}','battlefield','graveyard')">GY</button>`);
+    acts.push(`<button class="pt-act-exile" onclick="event.stopPropagation();ptMoveCard('${card.uid}','battlefield','exile')">Exile</button>`);
+    acts.push(`<button class="pt-act-hand" onclick="event.stopPropagation();ptMoveCard('${card.uid}','battlefield','hand')">Hand</button>`);
+    if (card.isCommander) acts.push(`<button class="pt-act-top" onclick="event.stopPropagation();ptReturnToCommand('${card.uid}','battlefield')">CmdZ</button>`);
+  } else if (zone === 'graveyard') {
+    acts.push(`<button class="pt-act-hand" onclick="event.stopPropagation();ptMoveCard('${card.uid}','graveyard','hand')">Hand</button>`);
+    acts.push(`<button class="pt-act-move" onclick="event.stopPropagation();ptMoveCard('${card.uid}','graveyard','battlefield')">BF</button>`);
+    acts.push(`<button class="pt-act-exile" onclick="event.stopPropagation();ptMoveCard('${card.uid}','graveyard','exile')">Exile</button>`);
+    if (card.isCommander) acts.push(`<button class="pt-act-top" onclick="event.stopPropagation();ptReturnToCommand('${card.uid}','graveyard')">CmdZ</button>`);
+  } else if (zone === 'exile') {
+    acts.push(`<button class="pt-act-hand" onclick="event.stopPropagation();ptMoveCard('${card.uid}','exile','hand')">Hand</button>`);
+    acts.push(`<button class="pt-act-move" onclick="event.stopPropagation();ptMoveCard('${card.uid}','exile','battlefield')">BF</button>`);
+    if (card.isCommander) acts.push(`<button class="pt-act-top" onclick="event.stopPropagation();ptReturnToCommand('${card.uid}','exile')">CmdZ</button>`);
+  } else if (zone === 'commandZone') {
+    acts.push(`<button class="pt-act-move" onclick="event.stopPropagation();ptCastCommander('${card.uid}')">Cast</button>`);
+  }
+  return acts.join('');
+}
+
+function ptRenderZoneCards(cards, zone) {
+  if (!cards.length) return `<div class="pt-zone-body empty-zone">Empty</div>`;
+  return `<div class="pt-zone-body"><div class="pt-cards">${cards.map(c =>
+    `<div class="pt-card${c.tapped ? ' tapped' : ''}" onclick="showCard('${escapeStr(c.name)}','${zone}')">
+      <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+      ${c.counters ? `<span class="pt-card-badge">+${c.counters}</span>` : ''}
+      <div class="pt-card-actions">${ptRenderCardActions(c, zone)}</div>
     </div>`
-  ).join('');
+  ).join('')}</div></div>`;
+}
 
-  const lands = currentHand.filter(c => c.type === 'land').length;
-  const creatures = currentHand.filter(c => c.type === 'creature').length;
-  const spells = currentHand.length - lands - creatures;
+function ptRender() {
+  const el = document.getElementById('ptContent');
+  if (!el || !pt) return;
 
-  const stats = document.getElementById('drawStats');
-  stats.style.display = 'block';
-  stats.innerHTML = `
-    <div class="stat-row"><span class="stat-label">Lands in hand</span><span class="stat-value">${lands}</span></div>
-    <div class="stat-row"><span class="stat-label">Creatures</span><span class="stat-value">${creatures}</span></div>
-    <div class="stat-row"><span class="stat-label">Spells / Other</span><span class="stat-value">${spells}</span></div>
-    <div class="stat-row"><span class="stat-label">Keep?</span><span class="stat-value">${lands >= 2 && lands <= 5 ? '✓ Looks playable' : '⚠ Risky mana'}</span></div>
+  // Mulligan decision phase
+  if (pt.phase === 'mulligan-decision') {
+    const mullLabel = pt.mulligans === 0 ? 'Opening hand' : `Mulligan #${pt.mulligans}`;
+    el.innerHTML = `
+      <div class="pt-info">${mullLabel}: 7 cards drawn from ${escapeHtml(pt.deckName)}. ${pt.library.length} cards in library.</div>
+      <div class="pt-cards" style="margin-bottom:12px">${pt.hand.map(c =>
+        `<div class="pt-card" onclick="showCard('${escapeStr(c.name)}','hand')">
+          <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+        </div>`).join('')}
+      </div>
+      <div class="pt-bar" style="justify-content:center">
+        <button class="pt-btn-start" onclick="ptKeepHand()">✓ Keep${pt.mulligans > 0 ? ` (put ${pt.mulligans} on bottom)` : ''}</button>
+        <button class="pt-btn-mull" onclick="ptMulliganAgain()" ${pt.mulligans >= 6 ? 'disabled' : ''}>↻ Mulligan (${pt.mulligans + 1})</button>
+        <button class="pt-btn-action" onclick="ptEndGame()">✕ Cancel</button>
+      </div>`;
+    return;
+  }
+
+  // London mulligan bottom-pick phase
+  if (pt.phase === 'mulligan-bottom') {
+    el.innerHTML = `
+      <div class="pt-mull-picks">
+        <p>Select ${pt.mulligans} card${pt.mulligans > 1 ? 's' : ''} to put on the bottom of your library (${ptMullBottomPicks.length}/${pt.mulligans} selected):</p>
+        <div class="pt-cards">${pt.hand.map((c, i) =>
+          `<div class="pt-mull-card${ptMullBottomPicks.includes(i) ? ' selected' : ''}" onclick="ptToggleBottomPick(${i})">
+            <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+          </div>`).join('')}
+        </div>
+        <div class="pt-mull-confirm">
+          <button class="pt-btn-start" onclick="ptConfirmBottom()" ${ptMullBottomPicks.length !== pt.mulligans ? 'disabled' : ''}>Confirm Bottom ${pt.mulligans}</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  // Main playing view
+  const tappedCount = pt.battlefield.filter(c => c.tapped).length;
+  el.innerHTML = `
+    <div class="pt-bar">
+      <span class="pt-turn-badge">Turn ${pt.turn}</span>
+      <div class="pt-sep"></div>
+      <button class="pt-btn-start" onclick="ptNextTurn()">⏭ Next Turn</button>
+      <button class="pt-btn-action" onclick="ptDrawCard()">📥 Draw</button>
+      <button class="pt-btn-action" onclick="ptShuffleLibrary()">🔀 Shuffle</button>
+      <button class="pt-btn-action" onclick="ptUntapAll()">↺ Untap All</button>
+      <div class="pt-sep"></div>
+      <button class="pt-btn-undo" onclick="ptUndo()" ${ptUndoStack.length ? '' : 'disabled'}>↶ Undo</button>
+      <button class="pt-btn-undo" onclick="ptRedo()" ${ptRedoStack.length ? '' : 'disabled'}>↷ Redo</button>
+      <div class="pt-sep"></div>
+      <button class="pt-btn-action" onclick="ptSaveState()">💾 Save</button>
+      <button class="pt-btn-undo" onclick="ptEndGame()">✕ End</button>
+    </div>
+    <div class="pt-life-row">
+      <div class="pt-life-box">
+        <label>Life</label>
+        <button onclick="ptChangeLife(-1)">−</button>
+        <span class="pt-life-val" style="${pt.life <= 0 ? 'color:#e53e3e' : ''}">${pt.life}</span>
+        <button onclick="ptChangeLife(1)">+</button>
+      </div>
+      <div class="pt-storm-box">Storm: <span>${pt.stormCount}</span></div>
+      <div class="pt-storm-box">Library: <span>${pt.library.length}</span></div>
+      ${tappedCount ? `<div class="pt-storm-box">Tapped: <span>${tappedCount}</span></div>` : ''}
+    </div>
+    <div class="pt-info">Playing ${escapeHtml(pt.deckName)} · Mulligans: ${pt.mulligans} · Land played: ${pt.landPlayed ? 'Yes' : 'No'}</div>
+    <div class="pt-board">
+      ${pt.commandZone.length ? `<div class="pt-zone pt-commander-zone">
+        <div class="pt-zone-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <h3>👑 Command Zone <span class="pt-zone-count">(${pt.commandZone.length})</span></h3>
+          <span class="pt-zone-toggle">▼</span>
+        </div>
+        ${ptRenderZoneCards(pt.commandZone, 'commandZone')}
+      </div>` : ''}
+      <div class="pt-zone">
+        <div class="pt-zone-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <h3>✋ Hand <span class="pt-zone-count">(${pt.hand.length})</span></h3>
+          <span class="pt-zone-toggle">▼</span>
+        </div>
+        ${ptRenderZoneCards(pt.hand, 'hand')}
+      </div>
+      <div class="pt-zone">
+        <div class="pt-zone-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <h3>⚔️ Battlefield <span class="pt-zone-count">(${pt.battlefield.length})</span></h3>
+          <span class="pt-zone-toggle">▼</span>
+        </div>
+        ${ptRenderZoneCards(pt.battlefield, 'battlefield')}
+      </div>
+      <div class="pt-zone${pt.graveyard.length ? '' : ' collapsed'}">
+        <div class="pt-zone-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <h3>💀 Graveyard <span class="pt-zone-count">(${pt.graveyard.length})</span></h3>
+          <span class="pt-zone-toggle">▼</span>
+        </div>
+        ${ptRenderZoneCards(pt.graveyard, 'graveyard')}
+      </div>
+      <div class="pt-zone${pt.exile.length ? '' : ' collapsed'}">
+        <div class="pt-zone-head" onclick="this.parentElement.classList.toggle('collapsed')">
+          <h3>🚫 Exile <span class="pt-zone-count">(${pt.exile.length})</span></h3>
+          <span class="pt-zone-toggle">▼</span>
+        </div>
+        ${ptRenderZoneCards(pt.exile, 'exile')}
+      </div>
+    </div>
+    ${ptSavedStates.length ? `<div class="pt-saves"><h3 style="font-size:.85rem;color:var(--text-muted);margin-bottom:8px">Saved States</h3>${ptRenderSaves()}</div>` : ''}
   `;
 }
+
+// Legacy aliases so old references don't break
+function drawHand() { ptStartGame(); }
+function mulligan() { ptMulliganAgain(); }
+function drawOne() { ptDrawCard(); }
+function buildShuffledDeck() { return ptBuildLibrary(); }
+function renderHand() { ptRender(); }
 
 // ==================== KEYWORDS ====================
 let activeKwCategory = 'all';
@@ -5864,7 +6306,7 @@ function renderStrategy() {
         <li><strong>Keep:</strong> 3-5 lands, a mana rock or early creature, some form of card draw</li>
         <li><strong>Mulligan:</strong> 0-2 lands, all expensive cards, no interaction at all</li>
         <li><strong>Dream hand:</strong> Swamp, Swamp, Sol Ring, Cryptbreaker, Death Baron, Phyrexian Arena, any other card</li>
-        <li>Use Test Draw to practice evaluating opening hands!</li>
+        <li>Use the Goldfish Playtester to practice hands and simulate turns!</li>
       </ul>
     </div>
     <div class="strategy-card">

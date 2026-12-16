@@ -265,6 +265,31 @@ function ensure_schema(PDO $pdo): void
         INDEX pr_poll (poll_id)
     )' . $suffix);
 
+    // ---- trade matching within playgroups (Phase 5.3)
+    $pdo->exec('CREATE TABLE IF NOT EXISTS trades (
+        id           INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        playgroup_id INT UNSIGNED NOT NULL,
+        proposer_id  INT UNSIGNED NOT NULL,
+        receiver_id  INT UNSIGNED NOT NULL,
+        status       VARCHAR(16)  NOT NULL DEFAULT "proposed",
+        notes        VARCHAR(500) DEFAULT NULL,
+        created_at   DATETIME     NOT NULL,
+        updated_at   DATETIME     NOT NULL,
+        INDEX tr_pg (playgroup_id),
+        INDEX tr_proposer (proposer_id),
+        INDEX tr_receiver (receiver_id),
+        INDEX tr_status (status)
+    )' . $suffix);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS trade_items (
+        id       INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        trade_id INT UNSIGNED NOT NULL,
+        giver_id INT UNSIGNED NOT NULL,
+        card_name VARCHAR(191) NOT NULL,
+        qty      TINYINT UNSIGNED NOT NULL DEFAULT 1,
+        price_usd DECIMAL(10,2) DEFAULT NULL,
+        INDEX ti_trade (trade_id)
+    )' . $suffix);
+
     // ---- power level & bracket ratings (Phase 3.3)
     $pdo->exec('CREATE TABLE IF NOT EXISTS power_ratings (
         id          INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,

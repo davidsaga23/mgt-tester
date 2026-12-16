@@ -1208,55 +1208,160 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .finder-load-more{display:block;width:100%;padding:10px;border-radius:12px;background:var(--bg2);color:var(--text);border:1px solid var(--border);cursor:pointer;font-size:.82rem;font-weight:600;text-align:center;margin-top:8px}
 .finder-load-more:active{background:var(--purple);color:#fff}
 @media print{.finder-proxy-page *{break-inside:avoid}.finder-proxy-page{padding:0!important}.finder-proxy-card{width:2.5in;height:3.5in;page-break-inside:avoid;display:inline-block;margin:2px;overflow:hidden;border:1px solid #ccc}.finder-proxy-card img{width:100%;height:100%;object-fit:contain}}
-.ftu-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;animation:fadeIn .3s ease}
+.ftu-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;animation:fadeIn .3s ease}
 .ftu-overlay.hidden{display:none}
-.ftu-container{width:90%;max-width:380px;max-height:85vh;overflow-y:auto;text-align:center}
-.ftu-logo{font-size:3rem;margin-bottom:8px}
-.ftu-title{font-size:1.5rem;font-weight:700;margin-bottom:4px;background:linear-gradient(135deg,var(--purple-light),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
-.ftu-subtitle{color:var(--text-muted);font-size:.85rem;margin-bottom:24px}
-.ftu-cards{display:flex;flex-direction:column;gap:12px;margin-bottom:24px}
-.ftu-card{background:var(--surface-2);border:1px solid var(--line);border-radius:var(--card-radius);padding:16px;text-align:left;display:flex;gap:12px;align-items:flex-start}
-.ftu-card-icon{font-size:1.5rem;flex-shrink:0;margin-top:2px}
-.ftu-card h3{font-size:.9rem;font-weight:600;margin-bottom:4px;color:var(--text)}
-.ftu-card p{font-size:.78rem;color:var(--text-muted);line-height:1.4}
-.ftu-start-btn{width:100%;padding:14px;background:linear-gradient(135deg,var(--purple),var(--purple-deep));color:#fff;border:none;border-radius:var(--pill);font-size:1rem;font-weight:700;cursor:pointer;box-shadow:var(--glow);transition:var(--transition)}
-.ftu-start-btn:active{transform:scale(.97)}
-.ftu-skip{margin-top:12px;color:var(--text-dim);font-size:.78rem;cursor:pointer;background:none;border:none}
+.ftu-container{width:92%;max-width:400px;max-height:90vh;overflow-y:auto;text-align:center;position:relative}
+.ftu-logo{font-size:2.5rem;margin-bottom:6px}
+.ftu-title{font-size:1.4rem;font-weight:700;margin-bottom:2px;background:linear-gradient(135deg,var(--purple-light),var(--gold));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.ftu-subtitle{color:var(--text-muted);font-size:.82rem;margin-bottom:16px}
+.ftu-step{display:none;animation:ftuSlide .3s ease}
+.ftu-step.active{display:block}
+@keyframes ftuSlide{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:translateX(0)}}
+.ftu-step-title{font-size:1.1rem;font-weight:700;color:var(--gold);margin-bottom:6px;display:flex;align-items:center;justify-content:center;gap:8px}
+.ftu-step-title .ftu-step-icon{font-size:1.4rem}
+.ftu-step-desc{color:var(--text-muted);font-size:.82rem;margin-bottom:14px;line-height:1.4}
+.ftu-features{display:flex;flex-direction:column;gap:8px;margin-bottom:16px;text-align:left}
+.ftu-feat{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
+.ftu-feat-icon{font-size:1.2rem;flex-shrink:0;margin-top:1px}
+.ftu-feat h4{font-size:.82rem;font-weight:600;margin-bottom:2px;color:var(--text)}
+.ftu-feat p{font-size:.72rem;color:var(--text-muted);line-height:1.3}
+.ftu-nav{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:4px}
+.ftu-nav-btn{padding:12px 28px;border-radius:var(--pill);font-size:.88rem;font-weight:700;cursor:pointer;border:none;transition:var(--transition)}
+.ftu-nav-btn.primary{background:linear-gradient(135deg,var(--purple),var(--purple-deep));color:#fff;box-shadow:var(--glow);flex:1}
+.ftu-nav-btn.primary:active{transform:scale(.97)}
+.ftu-nav-btn.secondary{background:var(--surface-2);color:var(--text-muted);border:1px solid var(--border)}
+.ftu-dots{display:flex;gap:6px;justify-content:center;margin:12px 0 8px}
+.ftu-dot{width:8px;height:8px;border-radius:50%;background:var(--border);transition:var(--transition)}
+.ftu-dot.active{background:var(--gold);width:20px;border-radius:4px}
+.ftu-skip{color:var(--text-dim);font-size:.75rem;cursor:pointer;background:none;border:none;margin-top:8px}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
 </style>
 </head>
 <body>
 
-<!-- FTU Onboarding Overlay -->
+<!-- FTU Onboarding Overlay (multi-step) -->
 <div class="ftu-overlay hidden" id="ftuOverlay">
   <div class="ftu-container">
-    <div class="ftu-logo">🃏</div>
-    <div class="ftu-title">MTG Commander KB</div>
-    <div class="ftu-subtitle">Your personal Commander deck companion</div>
-    <div class="ftu-cards">
-      <div class="ftu-card">
-        <span class="ftu-card-icon">📸</span>
-        <div><h3>Scan Cards</h3><p>Point your camera at any MTG card to instantly identify it and add it to your collection.</p></div>
+
+    <!-- Step 0: Welcome -->
+    <div class="ftu-step active" data-ftu-step="0">
+      <div class="ftu-logo">🃏</div>
+      <div class="ftu-title">MTG Commander KB</div>
+      <div class="ftu-subtitle">Your personal Commander deck companion</div>
+      <div class="ftu-features">
+        <div class="ftu-feat"><span class="ftu-feat-icon">🛠️</span><div><h4>Build & Analyze</h4><p>Create decks, check mana curves, find combos, rate power level</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">📸</span><div><h4>Scan Real Cards</h4><p>Use your camera to identify cards and add them instantly</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">🤖</span><div><h4>AI Playtesting</h4><p>Goldfish solo or play against an AI opponent</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">👥</span><div><h4>Pods & Trades</h4><p>Manage playgroups, track games, find trade matches</p></div></div>
       </div>
-      <div class="ftu-card">
-        <span class="ftu-card-icon">🃏</span>
-        <div><h3>Manage Your Deck</h3><p>Browse your deck list, search by name, and filter by type, mana value, color, or rarity.</p></div>
+      <div class="ftu-dots" id="ftuDots"></div>
+      <div class="ftu-nav">
+        <button class="ftu-nav-btn primary" onclick="ftuNext()">Get Started</button>
       </div>
-      <div class="ftu-card">
-        <span class="ftu-card-icon">🔄</span>
-        <div><h3>Swap & Compare</h3><p>Find better cards by comparing stats side by side, and swap them directly into your deck.</p></div>
+      <button class="ftu-skip" onclick="closeFtu()">Skip tour</button>
+    </div>
+
+    <!-- Step 1: Deck Building -->
+    <div class="ftu-step" data-ftu-step="1">
+      <div class="ftu-step-title"><span class="ftu-step-icon">🃏</span> Build Your Deck</div>
+      <div class="ftu-step-desc">The <b>My Deck</b> tab is your home base</div>
+      <div class="ftu-features">
+        <div class="ftu-feat"><span class="ftu-feat-icon">➕</span><div><h4>+ New</h4><p>Create a new deck from scratch</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">📥</span><div><h4>Import</h4><p>Paste a list, upload a file, or import from Moxfield/Archidekt URL</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">📤</span><div><h4>Export & Share</h4><p>Export your deck or share a link with your playgroup</p></div></div>
       </div>
-      <div class="ftu-card">
-        <span class="ftu-card-icon">📋</span>
-        <div><h3>Wishlist & Inventory</h3><p>Track cards you want to buy and cards you already own outside your deck.</p></div>
+      <div class="ftu-dots" id="ftuDots1"></div>
+      <div class="ftu-nav">
+        <button class="ftu-nav-btn secondary" onclick="ftuPrev()">Back</button>
+        <button class="ftu-nav-btn primary" onclick="ftuNext()">Next</button>
       </div>
-      <div class="ftu-card">
-        <span class="ftu-card-icon">📖</span>
-        <div><h3>Learn Strategy</h3><p>Built-in rules reference, keyword glossary, and strategy guides for Commander format.</p></div>
+      <button class="ftu-skip" onclick="closeFtu()">Skip tour</button>
+    </div>
+
+    <!-- Step 2: Analysis Tools -->
+    <div class="ftu-step" data-ftu-step="2">
+      <div class="ftu-step-title"><span class="ftu-step-icon">📊</span> Analyze & Optimize</div>
+      <div class="ftu-step-desc">Powerful tools in the deck toolbar</div>
+      <div class="ftu-features">
+        <div class="ftu-feat"><span class="ftu-feat-icon">🧮</span><div><h4>Mana Base</h4><p>Color distribution, curve chart, land recommendations</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">⚡</span><div><h4>Combos</h4><p>Detect infinite combos and synergy clusters</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">💡</span><div><h4>AI Suggest</h4><p>Get card recommendations to fill gaps in your deck</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">⚖️</span><div><h4>Power Level</h4><p>Rate your deck on the Commander bracket system</p></div></div>
+      </div>
+      <div class="ftu-dots" id="ftuDots2"></div>
+      <div class="ftu-nav">
+        <button class="ftu-nav-btn secondary" onclick="ftuPrev()">Back</button>
+        <button class="ftu-nav-btn primary" onclick="ftuNext()">Next</button>
+      </div>
+      <button class="ftu-skip" onclick="closeFtu()">Skip tour</button>
+    </div>
+
+    <!-- Step 3: Scan & Camera -->
+    <div class="ftu-step" data-ftu-step="3">
+      <div class="ftu-step-title"><span class="ftu-step-icon">📸</span> Scan Your Cards</div>
+      <div class="ftu-step-desc">Use the <b>Scan</b> tab or camera button</div>
+      <div class="ftu-features">
+        <div class="ftu-feat"><span class="ftu-feat-icon">📷</span><div><h4>Photo Scan</h4><p>Take a photo and the AI identifies the card</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">🎥</span><div><h4>Live Scanner</h4><p>Open the real-time camera, slide cards through, auto-detect</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">🗣️</span><div><h4>Find Card</h4><p>Describe what you need: "draw cards when creatures die" and find matches</p></div></div>
+      </div>
+      <div class="ftu-dots" id="ftuDots3"></div>
+      <div class="ftu-nav">
+        <button class="ftu-nav-btn secondary" onclick="ftuPrev()">Back</button>
+        <button class="ftu-nav-btn primary" onclick="ftuNext()">Next</button>
+      </div>
+      <button class="ftu-skip" onclick="closeFtu()">Skip tour</button>
+    </div>
+
+    <!-- Step 4: Playtesting -->
+    <div class="ftu-step" data-ftu-step="4">
+      <div class="ftu-step-title"><span class="ftu-step-icon">🎮</span> Playtest Your Deck</div>
+      <div class="ftu-step-desc">Find it in <b>More > Playtest</b></div>
+      <div class="ftu-features">
+        <div class="ftu-feat"><span class="ftu-feat-icon">🃏</span><div><h4>Goldfish (Solo)</h4><p>Practice draws, mulligans, and combos against no opponent</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">🤖</span><div><h4>AI Opponent</h4><p>Play against an AI that pilots one of your decks</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">📸</span><div><h4>Scan into Game</h4><p>Use the camera mid-game to scan physical cards onto your board</p></div></div>
+      </div>
+      <div class="ftu-dots" id="ftuDots4"></div>
+      <div class="ftu-nav">
+        <button class="ftu-nav-btn secondary" onclick="ftuPrev()">Back</button>
+        <button class="ftu-nav-btn primary" onclick="ftuNext()">Next</button>
+      </div>
+      <button class="ftu-skip" onclick="closeFtu()">Skip tour</button>
+    </div>
+
+    <!-- Step 5: Social & Tracking -->
+    <div class="ftu-step" data-ftu-step="5">
+      <div class="ftu-step-title"><span class="ftu-step-icon">👥</span> Pods, Trades & More</div>
+      <div class="ftu-step-desc">Social features in the <b>More</b> menu</div>
+      <div class="ftu-features">
+        <div class="ftu-feat"><span class="ftu-feat-icon">🏠</span><div><h4>Playgroups</h4><p>Create pods, invite friends, track game history and win rates</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">🔄</span><div><h4>Trade Matching</h4><p>Auto-find trades: your inventory vs. their wishlist</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">📦</span><div><h4>Inventory</h4><p>Track all cards you own across all decks</p></div></div>
+        <div class="ftu-feat"><span class="ftu-feat-icon">⭐</span><div><h4>Wishlist</h4><p>Track cards to buy, with live prices and purchase links</p></div></div>
+      </div>
+      <div class="ftu-dots" id="ftuDots5"></div>
+      <div class="ftu-nav">
+        <button class="ftu-nav-btn secondary" onclick="ftuPrev()">Back</button>
+        <button class="ftu-nav-btn primary" onclick="ftuNext()">Finish</button>
+      </div>
+      <button class="ftu-skip" onclick="closeFtu()">Skip tour</button>
+    </div>
+
+    <!-- Step 6: Ready -->
+    <div class="ftu-step" data-ftu-step="6">
+      <div class="ftu-logo">✨</div>
+      <div class="ftu-title">You're Ready!</div>
+      <div class="ftu-step-desc">Start by creating your first deck or importing one from Moxfield/Archidekt</div>
+      <div class="ftu-features">
+        <div class="ftu-feat" style="justify-content:center;text-align:center"><span class="ftu-feat-icon">💡</span><div><h4>Quick Tips</h4><p>Tap any card name to see full details, rulings, prices and alternatives. Use the Strategy button for a deck-specific guide. Sign in to sync across devices.</p></div></div>
+      </div>
+      <div class="ftu-dots" id="ftuDots6"></div>
+      <div class="ftu-nav">
+        <button class="ftu-nav-btn primary" onclick="closeFtu()" style="width:100%">Let's Go! 🚀</button>
       </div>
     </div>
-    <button class="ftu-start-btn" onclick="closeFtu()">Let's Go!</button>
-    <button class="ftu-skip" onclick="closeFtu()">Skip intro</button>
+
   </div>
 </div>
 
@@ -10547,8 +10652,14 @@ function showInstallBannerWhenReady() {
 }
 
 // ==================== FIRST TIME USER (FTU) ====================
+let ftuCurrentStep = 0;
+const FTU_TOTAL_STEPS = 7; // 0-6
+
 function checkFtu() {
   if (!localStorage.getItem('mtg_ftu_done')) {
+    ftuCurrentStep = 0;
+    ftuRenderDots();
+    ftuShowStep(0);
     document.getElementById('ftuOverlay').classList.remove('hidden');
   }
 }
@@ -10556,8 +10667,39 @@ function checkFtu() {
 function closeFtu() {
   document.getElementById('ftuOverlay').classList.add('hidden');
   localStorage.setItem('mtg_ftu_done', '1');
-  // Show install banner right after onboarding
   setTimeout(() => pwaUtil.showBanner(), 500);
+}
+
+function ftuShowStep(n) {
+  const steps = document.querySelectorAll('.ftu-step');
+  steps.forEach(s => s.classList.remove('active'));
+  const target = document.querySelector(`.ftu-step[data-ftu-step="${n}"]`);
+  if (target) target.classList.add('active');
+  ftuCurrentStep = n;
+  ftuRenderDots();
+}
+
+function ftuNext() {
+  if (ftuCurrentStep < FTU_TOTAL_STEPS - 1) ftuShowStep(ftuCurrentStep + 1);
+}
+
+function ftuPrev() {
+  if (ftuCurrentStep > 0) ftuShowStep(ftuCurrentStep - 1);
+}
+
+function ftuRenderDots() {
+  for (let i = 0; i < FTU_TOTAL_STEPS; i++) {
+    const container = document.getElementById(i === 0 ? 'ftuDots' : `ftuDots${i}`);
+    if (!container) continue;
+    container.innerHTML = '';
+    for (let d = 0; d < FTU_TOTAL_STEPS; d++) {
+      const dot = document.createElement('span');
+      dot.className = 'ftu-dot' + (d === ftuCurrentStep ? ' active' : '');
+      dot.onclick = () => ftuShowStep(d);
+      dot.style.cursor = 'pointer';
+      container.appendChild(dot);
+    }
+  }
 }
 
 // ==================== START ====================

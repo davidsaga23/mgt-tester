@@ -995,6 +995,51 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .suggest-loading{text-align:center;padding:40px 20px;color:var(--text-muted)}
 .suggest-loading .spinner{display:inline-block;width:24px;height:24px;border:2px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin 1s linear infinite}
 .suggest-note{font-size:.72rem;color:var(--text-muted);text-align:center;margin-top:12px;padding:8px;background:var(--bg2);border-radius:8px}
+/* CARD FINDER (Natural Language) */
+.finder-panel{position:fixed;inset:0;z-index:900;background:var(--bg);overflow-y:auto;transform:translateX(100%);transition:transform .3s ease;padding:16px 16px 80px}
+.finder-panel.open{transform:translateX(0)}
+.finder-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.finder-head h3{margin:0;font-size:1.1rem;color:var(--gold)}
+.finder-search-box{display:flex;gap:8px;margin-bottom:14px}
+.finder-input{flex:1;padding:10px 14px;background:var(--surface);border:1px solid var(--line);border-radius:12px;color:var(--text);font-size:.9rem;outline:none;resize:none;min-height:48px;line-height:1.4}
+.finder-input:focus{border-color:var(--purple);box-shadow:var(--ring)}
+.finder-input::placeholder{color:var(--text-muted)}
+.finder-go-btn{padding:10px 16px;border-radius:12px;background:var(--gold);color:#000;font-weight:700;border:none;cursor:pointer;font-size:.9rem;white-space:nowrap;align-self:flex-end}
+.finder-go-btn:disabled{opacity:.5;cursor:not-allowed}
+.finder-ci-filter{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:.78rem;color:var(--text-muted)}
+.finder-ci-filter label{display:flex;align-items:center;gap:4px;cursor:pointer}
+.finder-ci-filter input[type="checkbox"]{accent-color:var(--purple)}
+.finder-examples{margin-bottom:14px}
+.finder-examples-title{font-size:.72rem;color:var(--text-muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.finder-chip{display:inline-block;padding:4px 10px;margin:0 4px 6px 0;border-radius:14px;font-size:.74rem;background:var(--bg2);color:var(--text-muted);border:1px solid var(--border);cursor:pointer}
+.finder-chip:active{background:var(--purple);color:#fff;border-color:var(--purple)}
+.finder-loading{text-align:center;padding:40px 20px;color:var(--text-muted)}
+.finder-loading .spinner{display:inline-block;width:24px;height:24px;border:2px solid var(--border);border-top-color:var(--gold);border-radius:50%;animation:spin 1s linear infinite}
+.finder-results-count{font-size:.76rem;color:var(--text-muted);margin-bottom:10px}
+.finder-card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden}
+.finder-card-top{display:flex;gap:12px;padding:12px}
+.finder-card-img{width:120px;height:167px;border-radius:8px;object-fit:cover;flex-shrink:0;background:var(--bg3)}
+.finder-card-details{flex:1;min-width:0}
+.finder-card-name{font-weight:700;font-size:.92rem;color:var(--text);margin-bottom:2px}
+.finder-card-typeline{font-size:.74rem;color:var(--text-muted);margin-bottom:6px}
+.finder-card-oracle{font-size:.76rem;color:var(--text);line-height:1.45;margin-bottom:8px;max-height:100px;overflow-y:auto}
+.finder-card-meta{display:flex;flex-wrap:wrap;gap:6px;font-size:.72rem}
+.finder-card-meta span{padding:2px 6px;border-radius:6px;background:var(--bg3)}
+.finder-card-price{color:#30d158;font-weight:600}
+.finder-card-rank{color:var(--purple-light)}
+.finder-card-mana{color:var(--gold)}
+.finder-card-bottom{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-top:1px solid var(--border);background:var(--bg3)}
+.finder-buy-btn{padding:4px 10px;border-radius:8px;font-size:.72rem;background:var(--surface);color:var(--text);border:1px solid var(--border);cursor:pointer;text-decoration:none;font-weight:600}
+.finder-buy-btn:hover{background:var(--purple);color:#fff;border-color:var(--purple)}
+.finder-add-btn{padding:4px 10px;border-radius:8px;font-size:.72rem;background:var(--gold);color:#000;border:none;cursor:pointer;font-weight:700}
+.finder-add-btn:active{opacity:.7}
+.finder-proxy-btn{padding:4px 10px;border-radius:8px;font-size:.72rem;background:var(--purple);color:#fff;border:none;cursor:pointer;font-weight:600}
+.finder-proxy-btn:active{opacity:.7}
+.finder-empty{text-align:center;padding:40px 20px;color:var(--text-muted);font-size:.88rem}
+.finder-empty .icon{font-size:2rem;margin-bottom:8px}
+.finder-load-more{display:block;width:100%;padding:10px;border-radius:12px;background:var(--bg2);color:var(--text);border:1px solid var(--border);cursor:pointer;font-size:.82rem;font-weight:600;text-align:center;margin-top:8px}
+.finder-load-more:active{background:var(--purple);color:#fff}
+@media print{.finder-proxy-page *{break-inside:avoid}.finder-proxy-page{padding:0!important}.finder-proxy-card{width:2.5in;height:3.5in;page-break-inside:avoid;display:inline-block;margin:2px;overflow:hidden;border:1px solid #ccc}.finder-proxy-card img{width:100%;height:100%;object-fit:contain}}
 .ftu-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;animation:fadeIn .3s ease}
 .ftu-overlay.hidden{display:none}
 .ftu-container{width:90%;max-width:380px;max-height:85vh;overflow-y:auto;text-align:center}
@@ -1093,6 +1138,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
         <button class="btn-sm" id="manaBtn" onclick="toggleManaPanel()">🌊 Mana</button>
         <button class="btn-sm" id="comboBtn" onclick="toggleComboPanel()">🔗 Combos</button>
         <button class="btn-sm" id="suggestBtn" onclick="toggleSuggestPanel()">💡 Suggest</button>
+        <button class="btn-sm" id="finderBtn" onclick="toggleFinderPanel()">🔍 Find Card</button>
         <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share deck</button>
         <button class="btn-sm" id="copyLinkBtn" onclick="copyDeckLink()">Copy Deck URL</button>
         <button class="btn-sm" id="shareUrlBtn" onclick="shareDeckUrl()" style="display:none">Share URL…</button>
@@ -1109,6 +1155,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
     <div id="manaPanel" class="mana-panel"></div>
     <div id="comboPanel" class="combo-panel"></div>
     <div id="suggestPanel" class="suggest-panel"></div>
+    <div id="finderPanel" class="finder-panel"></div>
     <div id="importPanel" class="import-panel" style="display:none">
       <div class="import-tabs">
         <button class="import-tab active" onclick="switchImportTab('text')">📝 Paste List</button>
@@ -7668,6 +7715,405 @@ function suggestSwapCard(oldName, newName) {
   } catch(e) {}
   suggestData = null;
   loadSuggestions();
+}
+
+// ==================== NATURAL LANGUAGE CARD FINDER ====================
+let finderNextPage = null;
+let finderResults = [];
+
+const FINDER_CONCEPTS = {
+  // Card draw
+  'draw cards': 'o:"draw a card" OR o:"draw cards" OR o:"draws a card"',
+  'card draw': 'o:"draw a card" OR o:"draw cards"',
+  'draw': 'o:"draw a card"',
+  // Life gain
+  'heal': 'o:"gain" o:"life"',
+  'life gain': 'o:"gain" o:"life"',
+  'gain life': 'o:"gain" o:"life"',
+  'healing': 'o:"gain" o:"life"',
+  'lifegain': 'o:"gain" o:"life"',
+  // Removal
+  'destroy': 'o:"destroy target"',
+  'removal': 'o:"destroy target" OR o:"exile target" OR o:"deals damage to target"',
+  'kill': 'o:"destroy target creature" OR o:"exile target creature"',
+  'exile': 'o:"exile target"',
+  'board wipe': 'o:"destroy all" OR o:"exile all" OR o:"all creatures get -"',
+  'wrath': 'o:"destroy all creatures" OR o:"all creatures get -"',
+  'board clear': 'o:"destroy all" OR o:"exile all"',
+  'wipe the board': 'o:"destroy all" OR o:"exile all"',
+  'single target removal': 'o:"destroy target" OR o:"exile target"',
+  'spot removal': 'o:"destroy target" OR o:"exile target"',
+  // Ramp
+  'ramp': 'o:"search your library" o:"land" OR o:"add" o:"mana"',
+  'mana ramp': 'o:"add" o:"mana" OR o:"search your library for a" o:"land"',
+  'mana acceleration': 'o:"add" o:"mana"',
+  'land search': 'o:"search your library" o:"land"',
+  'fetch lands': 'o:"search your library for a" o:"land" o:"put it onto the battlefield"',
+  // Protection
+  'protection': 'o:"hexproof" OR o:"indestructible" OR o:"protection from"',
+  'protect': 'o:"hexproof" OR o:"indestructible" OR o:"protection from"',
+  'hexproof': 'o:"hexproof"',
+  'indestructible': 'o:"indestructible"',
+  'shroud': 'o:"shroud"',
+  'shield': 'o:"hexproof" OR o:"indestructible" OR o:"ward"',
+  // Counter
+  'counter spell': 'o:"counter target spell"',
+  'counterspell': 'o:"counter target spell"',
+  'counter': 'o:"counter target"',
+  'negate': 'o:"counter target" -t:creature',
+  // Tokens
+  'tokens': 'o:"create" o:"token"',
+  'token': 'o:"create" o:"token"',
+  'make tokens': 'o:"create" o:"token"',
+  'go wide': 'o:"create" o:"token"',
+  // Tutor
+  'tutor': 'o:"search your library"',
+  'search library': 'o:"search your library"',
+  'find a card': 'o:"search your library"',
+  // Graveyard
+  'graveyard': 'o:"from your graveyard" OR o:"return" o:"from graveyard"',
+  'recursion': 'o:"return" o:"from your graveyard"',
+  'reanimate': 'o:"return" o:"creature" o:"from your graveyard to the battlefield"',
+  'revive': 'o:"return" o:"from your graveyard to the battlefield"',
+  'bring back': 'o:"return" o:"from your graveyard"',
+  'mill': 'o:"mill" OR o:"put the top" o:"into"',
+  // Combat
+  'buff': 'o:"gets +"/o:"get +"',
+  'pump': 'o:"gets +" OR o:"get +"',
+  'trample': 'o:"trample"',
+  'flying': 'o:"flying"',
+  'evasion': 'o:"flying" OR o:"unblockable" OR o:"can\'t be blocked"',
+  'unblockable': 'o:"can\'t be blocked"',
+  'deathtouch': 'o:"deathtouch"',
+  'first strike': 'o:"first strike"',
+  'double strike': 'o:"double strike"',
+  'haste': 'o:"haste"',
+  'vigilance': 'o:"vigilance"',
+  'lifelink': 'o:"lifelink"',
+  // Control
+  'tap': 'o:"tap target"',
+  'untap': 'o:"untap"',
+  'stax': 'o:"can\'t" OR o:"don\'t untap"',
+  'tax': 'o:"costs" o:"more to cast" OR o:"pay" o:"more"',
+  'slow down opponents': 'o:"costs" o:"more to cast" OR o:"can\'t cast" OR o:"don\'t untap"',
+  // Misc utility
+  'sacrifice': 'o:"sacrifice"',
+  'sac outlet': 'o:"sacrifice a creature"',
+  'copy': 'o:"copy" o:"target" OR o:"becomes a copy"',
+  'clone': 'o:"becomes a copy of"',
+  'steal': 'o:"gain control of target"',
+  'bounce': 'o:"return target" o:"to its owner\'s hand"',
+  'blink': 'o:"exile" o:"return" o:"to the battlefield"',
+  'flicker': 'o:"exile" o:"return" o:"to the battlefield"',
+  'scry': 'o:"scry"',
+  'surveil': 'o:"surveil"',
+  'extra turn': 'o:"extra turn"',
+  'damage to all': 'o:"deals" o:"damage to each"',
+  'burn': 'o:"deals" o:"damage to"',
+  'discard': 'o:"discard"',
+  'hand disruption': 'o:"discard" o:"card"',
+  '+1/+1 counters': 'o:"+1/+1 counter"',
+  'counters': 'o:"+1/+1 counter"',
+  'equipment': 't:equipment',
+  'aura': 't:aura',
+  'enchantment': 't:enchantment',
+  'artifact': 't:artifact',
+  'planeswalker': 't:planeswalker',
+  'legendary': 't:legendary',
+  'flash': 'o:"flash"',
+  'cascade': 'o:"cascade"',
+  'proliferate': 'o:"proliferate"',
+};
+
+function toggleFinderPanel() {
+  const panel = document.getElementById('finderPanel');
+  if (panel.classList.contains('open')) {
+    panel.classList.remove('open');
+    return;
+  }
+  renderFinderPanel();
+  panel.classList.add('open');
+}
+
+function renderFinderPanel() {
+  const deck = activeDeck();
+  const ciNote = deck ? ` (filtered for ${deck.name}'s colors)` : '';
+  const panel = document.getElementById('finderPanel');
+  panel.innerHTML = `
+    <div class="finder-head">
+      <h3>🔍 Card Finder</h3>
+      <button class="btn-sm" onclick="toggleFinderPanel()">✕</button>
+    </div>
+    <p style="font-size:.78rem;color:var(--text-muted);margin-bottom:10px">Describe what you need in plain language. I'll search Scryfall for matching Commander-legal cards${ciNote}.</p>
+    <div class="finder-search-box">
+      <textarea class="finder-input" id="finderInput" placeholder="e.g. 'I need something that draws cards and gains me life'" rows="2" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();runCardFinder()}"></textarea>
+      <button class="finder-go-btn" id="finderGoBtn" onclick="runCardFinder()">Search</button>
+    </div>
+    <div class="finder-ci-filter">
+      <label><input type="checkbox" id="finderCiFilter" ${deck ? 'checked' : ''} ${!deck ? 'disabled' : ''}/> Match deck color identity</label>
+    </div>
+    <div class="finder-examples">
+      <div class="finder-examples-title">Try these</div>
+      <span class="finder-chip" onclick="finderQuickSearch(this.textContent)">draw cards and gain life</span>
+      <span class="finder-chip" onclick="finderQuickSearch(this.textContent)">destroy all creatures</span>
+      <span class="finder-chip" onclick="finderQuickSearch(this.textContent)">ramp and search for lands</span>
+      <span class="finder-chip" onclick="finderQuickSearch(this.textContent)">counter target spell</span>
+      <span class="finder-chip" onclick="finderQuickSearch(this.textContent)">create tokens</span>
+      <span class="finder-chip" onclick="finderQuickSearch(this.textContent)">return creatures from graveyard</span>
+      <span class="finder-chip" onclick="finderQuickSearch(this.textContent)">make my creatures unblockable</span>
+    </div>
+    <div id="finderResults"></div>
+  `;
+  finderResults = [];
+  finderNextPage = null;
+}
+
+function finderQuickSearch(text) {
+  document.getElementById('finderInput').value = text;
+  runCardFinder();
+}
+
+function buildFinderQuery(text) {
+  const lower = text.toLowerCase().replace(/[^\w\s'+\/-]/g, '');
+  // Split on "and", "that", "which", commas, "also", "plus" to get individual concepts
+  const parts = lower.split(/\band\b|\bthat\b|\bwhich\b|\balso\b|\bplus\b|,/).map(s => s.trim()).filter(Boolean);
+
+  let queryParts = [];
+  let unmapped = [];
+
+  for (const part of parts) {
+    let matched = false;
+    // Try longest concept match first
+    const sortedKeys = Object.keys(FINDER_CONCEPTS).sort((a, b) => b.length - a.length);
+    for (const key of sortedKeys) {
+      if (part.includes(key)) {
+        queryParts.push('(' + FINDER_CONCEPTS[key] + ')');
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      // Fall back to oracle text search with the raw words
+      const words = part.split(/\s+/).filter(w => w.length > 2);
+      if (words.length > 0) {
+        // Build fo: (full oracle) query for multi-word or o: for single
+        if (words.length >= 2) {
+          queryParts.push('fo:"' + words.join(' ') + '"');
+        } else {
+          queryParts.push('o:"' + words[0] + '"');
+        }
+      }
+    }
+  }
+
+  let q = queryParts.join(' ');
+  if (!q) q = 'o:"' + lower.trim() + '"';
+
+  // Always add commander legal
+  q += ' f:commander';
+
+  // Color identity filter from active deck's commander
+  const deck = activeDeck();
+  const filterCi = document.getElementById('finderCiFilter')?.checked;
+  if (deck && filterCi) {
+    const commander = deck.cards.find(c => c.isCommander);
+    if (commander) {
+      const cc = cachedCard(commander.name);
+      if (cc && cc.color_identity && cc.color_identity.length > 0) {
+        q += ' ci<=' + cc.color_identity.join('');
+      }
+    }
+  }
+
+  return q;
+}
+
+async function runCardFinder() {
+  const input = document.getElementById('finderInput');
+  const text = input.value.trim();
+  if (!text) return;
+
+  const btn = document.getElementById('finderGoBtn');
+  btn.disabled = true;
+  const resultsDiv = document.getElementById('finderResults');
+  resultsDiv.innerHTML = `<div class="finder-loading"><div class="spinner"></div><p>Searching for cards…</p></div>`;
+
+  finderResults = [];
+  finderNextPage = null;
+
+  try {
+    const query = buildFinderQuery(text);
+    const url = `${SCRYFALL_API}/cards/search?q=${encodeURIComponent(query)}&order=edhrec&unique=cards`;
+    const data = await fetchJson(url);
+
+    if (data.data && data.data.length > 0) {
+      finderResults = data.data;
+      finderNextPage = data.has_more ? data.next_page : null;
+      renderFinderResults();
+    } else {
+      resultsDiv.innerHTML = `<div class="finder-empty"><div class="icon">🤷</div>No cards found matching that description. Try different keywords or check the examples above.</div>`;
+    }
+  } catch (err) {
+    if (err.message && err.message.includes('404')) {
+      resultsDiv.innerHTML = `<div class="finder-empty"><div class="icon">🤷</div>No cards found. Try rewording your search or using the example chips above.</div>`;
+    } else {
+      resultsDiv.innerHTML = `<div class="finder-empty"><div class="icon">⚠️</div>Search failed: ${escapeHtml(err.message || 'Unknown error')}. Please try again.</div>`;
+    }
+  }
+  btn.disabled = false;
+}
+
+async function finderLoadMore() {
+  if (!finderNextPage) return;
+  const btn = document.querySelector('.finder-load-more');
+  if (btn) { btn.textContent = 'Loading…'; btn.disabled = true; }
+  try {
+    const data = await fetchJson(finderNextPage);
+    if (data.data) {
+      finderResults = finderResults.concat(data.data);
+      finderNextPage = data.has_more ? data.next_page : null;
+      renderFinderResults();
+    }
+  } catch(e) {
+    showToast('Failed to load more results');
+  }
+}
+
+function renderFinderResults() {
+  const resultsDiv = document.getElementById('finderResults');
+  const deck = activeDeck();
+  let html = `<div class="finder-results-count">${finderResults.length} cards found${finderNextPage ? ' (more available)' : ''}</div>`;
+
+  for (const card of finderResults) {
+    const imgUri = card.image_uris ? card.image_uris.normal : (card.card_faces && card.card_faces[0].image_uris ? card.card_faces[0].image_uris.normal : '');
+    const oracleText = card.oracle_text || (card.card_faces ? card.card_faces.map(f => f.oracle_text).join('\n---\n') : '');
+    const price = card.prices?.usd ? `$${card.prices.usd}` : (card.prices?.usd_foil ? `$${card.prices.usd_foil} foil` : '');
+    const rank = card.edhrec_rank ? `#${card.edhrec_rank.toLocaleString()} EDHREC` : '';
+    const safeName = escapeHtml(card.name).replace(/'/g, "\\'");
+    const pu = card.purchase_uris || {};
+    const inDeck = deck ? deck.cards.some(c => c.name.toLowerCase() === card.name.toLowerCase()) : false;
+
+    html += `<div class="finder-card">
+      <div class="finder-card-top">
+        ${imgUri ? `<img class="finder-card-img" src="${imgUri}" alt="${escapeHtml(card.name)}" loading="lazy"/>` : '<div class="finder-card-img"></div>'}
+        <div class="finder-card-details">
+          <div class="finder-card-name">${escapeHtml(card.name)}</div>
+          <div class="finder-card-typeline">${escapeHtml(card.type_line || '')}</div>
+          <div class="finder-card-oracle">${escapeHtml(oracleText).replace(/\n/g, '<br>')}</div>
+          <div class="finder-card-meta">
+            ${card.mana_cost ? `<span class="finder-card-mana">${escapeHtml(card.mana_cost)}</span>` : ''}
+            ${price ? `<span class="finder-card-price">${price}</span>` : ''}
+            ${rank ? `<span class="finder-card-rank">${rank}</span>` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="finder-card-bottom">
+        ${pu.tcgplayer ? `<a class="finder-buy-btn" href="${pu.tcgplayer}" target="_blank" rel="noopener">TCGPlayer</a>` : ''}
+        ${pu.cardmarket ? `<a class="finder-buy-btn" href="${pu.cardmarket}" target="_blank" rel="noopener">CardMarket</a>` : ''}
+        ${pu.cardhoarder ? `<a class="finder-buy-btn" href="${pu.cardhoarder}" target="_blank" rel="noopener">Cardhoarder</a>` : ''}
+        ${deck ? `<button class="finder-add-btn" onclick="finderAddCard('${safeName}')" ${inDeck ? 'disabled style="opacity:.5"' : ''}>${inDeck ? '✓ In deck' : '+ Add to deck'}</button>` : ''}
+        <button class="finder-proxy-btn" onclick="finderPrintProxy('${safeName}')">🖨 Proxy</button>
+      </div>
+    </div>`;
+  }
+
+  if (finderNextPage) {
+    html += `<button class="finder-load-more" onclick="finderLoadMore()">Load more results</button>`;
+  }
+
+  resultsDiv.innerHTML = html;
+}
+
+function finderAddCard(name) {
+  const deck = activeDeck();
+  if (!deck) { showToast('No active deck'); return; }
+  if (deck.cards.find(c => c.name.toLowerCase() === name.toLowerCase())) {
+    showToast('Already in deck');
+    return;
+  }
+  deck.cards.push({ name, qty: 1, type: '', subtype: '', isCommander: false, isBasic: false, paid: 0, category: '' });
+  saveDeck();
+  renderAll();
+  showToast(`Added ${name} to ${deck.name}`);
+  // Re-render finder to update button states
+  renderFinderResults();
+}
+
+function finderPrintProxy(singleName) {
+  // Collect card images for proxy printing
+  let cardsToPrint = [];
+  if (singleName) {
+    const card = finderResults.find(c => c.name === singleName);
+    if (card) {
+      const imgUri = card.image_uris ? card.image_uris.png : (card.card_faces && card.card_faces[0].image_uris ? card.card_faces[0].image_uris.png : '');
+      if (imgUri) cardsToPrint.push({ name: card.name, img: imgUri });
+    }
+  }
+  if (cardsToPrint.length === 0) {
+    showToast('No printable image found for this card');
+    return;
+  }
+
+  // Open print window
+  const printWin = window.open('', '_blank');
+  if (!printWin) { showToast('Pop-up blocked, please allow pop-ups'); return; }
+
+  printWin.document.write(`<!DOCTYPE html>
+<html><head><title>MTG Proxy - ${escapeHtml(cardsToPrint[0].name)}</title>
+<style>
+@page{margin:.25in}
+body{margin:0;padding:8px;font-family:sans-serif;background:#fff;color:#000}
+h3{margin:0 0 8px;font-size:14px}
+.proxy-grid{display:flex;flex-wrap:wrap;gap:4px}
+.proxy-card{width:2.5in;height:3.5in;overflow:hidden;border:1px solid #ccc;border-radius:4px;page-break-inside:avoid}
+.proxy-card img{width:100%;height:100%;object-fit:contain}
+.note{font-size:10px;color:#888;margin-top:12px}
+@media print{h3,.note{display:none}.proxy-card{border:1px solid #999}}
+</style></head><body>
+<h3>Proxy Print - ${escapeHtml(cardsToPrint[0].name)}</h3>
+<div class="proxy-grid">
+${cardsToPrint.map(c => `<div class="proxy-card"><img src="${c.img}" alt="${escapeHtml(c.name)}"/></div>`).join('')}
+</div>
+<p class="note">Print at 100% scale for proper card size (2.5" × 3.5"). Use with a real MTG card behind for proper weight.</p>
+<script>window.onload=()=>{setTimeout(()=>window.print(),500)}<\/script>
+</body></html>`);
+  printWin.document.close();
+}
+
+// Batch proxy for multiple selected cards (future enhancement hook)
+function finderPrintAllProxies() {
+  if (finderResults.length === 0) { showToast('No results to print'); return; }
+  const cards = finderResults.slice(0, 9).filter(c => {
+    return c.image_uris?.png || (c.card_faces && c.card_faces[0]?.image_uris?.png);
+  }).map(c => ({
+    name: c.name,
+    img: c.image_uris ? c.image_uris.png : c.card_faces[0].image_uris.png
+  }));
+  if (cards.length === 0) { showToast('No printable images'); return; }
+
+  const printWin = window.open('', '_blank');
+  if (!printWin) { showToast('Pop-up blocked'); return; }
+
+  printWin.document.write(`<!DOCTYPE html>
+<html><head><title>MTG Proxy Sheet</title>
+<style>
+@page{margin:.25in}
+body{margin:0;padding:8px;font-family:sans-serif;background:#fff;color:#000}
+h3{margin:0 0 8px;font-size:14px}
+.proxy-grid{display:flex;flex-wrap:wrap;gap:4px}
+.proxy-card{width:2.5in;height:3.5in;overflow:hidden;border:1px solid #ccc;border-radius:4px;page-break-inside:avoid}
+.proxy-card img{width:100%;height:100%;object-fit:contain}
+.note{font-size:10px;color:#888;margin-top:12px}
+@media print{h3,.note{display:none}.proxy-card{border:1px solid #999}}
+</style></head><body>
+<h3>Proxy Sheet (${cards.length} cards)</h3>
+<div class="proxy-grid">
+${cards.map(c => `<div class="proxy-card"><img src="${c.img}" alt="${escapeHtml(c.name)}"/></div>`).join('')}
+</div>
+<p class="note">Print at 100% scale. 3×3 grid fits on US Letter. Use with a real card behind for proper weight.</p>
+<script>window.onload=()=>{setTimeout(()=>window.print(),800)}<\/script>
+</body></html>`);
+  printWin.document.close();
 }
 
 // ==================== PODS / PLAYGROUPS (Phase 3.1) ====================

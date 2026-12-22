@@ -7638,7 +7638,8 @@ async function fetchCombos(deck) {
     ...mainCards
   ];
 
-  const url = 'https://backend.commanderspellbook.com/find-my-combos/';
+  // Proxy through our own backend to avoid CORS issues
+  const url = API_BASE + '/combos.php';
   const body = {
     commanders: commanders,
     main: allCards
@@ -7646,19 +7647,19 @@ async function fetchCombos(deck) {
 
   const resp = await fetch(url, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Accept': 'application/json'
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
   });
 
-  if (!resp.ok) throw new Error(`Commander Spellbook API returned ${resp.status}`);
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.error || `Combo lookup failed (${resp.status})`);
+  }
 
   const json = await resp.json();
   return {
-    included: json.results?.included || json.included || [],
-    almostIncluded: json.results?.almostIncluded || json.almostIncluded || []
+    included: json.included || [],
+    almostIncluded: json.almostIncluded || []
   };
 }
 

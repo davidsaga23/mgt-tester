@@ -1390,6 +1390,8 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
   <button class="more-item" data-tab="rules"><span class="tab-ico">📜</span>Rules</button>
   <button class="more-item" data-tab="wishlist" id="wishTab"><span class="tab-ico">⭐</span>Wishlist<span class="inv-badge wish-badge" id="wishCount">0</span></button>
   <button class="more-item" data-tab="pods"><span class="tab-ico">👥</span>Pods</button>
+  <div style="border-top:1px solid var(--line-2);margin:4px 0"></div>
+  <button class="more-item" id="moreProfile" onclick="openProfile();closeMore()"><span class="tab-ico">👤</span><span id="moreProfileLabel">Sign in</span></button>
 </div>
 
 <main>
@@ -5350,15 +5352,18 @@ function renderProfileBtn(status) {
   const btn = document.getElementById('profileBtn');
   if (!btn) return;
   if (status) sync.status = status;
+  const moreLabel = document.getElementById('moreProfileLabel');
   if (!auth) {
     btn.className = 'profile-btn signed-out';
     btn.innerHTML = 'Sign in';
+    if (moreLabel) moreLabel.textContent = 'Sign in';
     return;
   }
   const initial = (auth.user.display_name || auth.user.username || '?').trim().charAt(0).toUpperCase();
   const dot = sync.status === 'pending' ? 'pending' : sync.status === 'error' ? 'error' : 'ok';
   btn.className = 'profile-btn';
   btn.innerHTML = `<span class="avatar">${escapeHtml(initial)}</span><span class="pname">${escapeHtml(auth.user.display_name || auth.user.username)}</span><span class="sync-dot ${dot}" title="${dot === 'ok' ? 'Synced' : dot === 'pending' ? 'Saving…' : 'Not synced: ' + escapeHtml(sync.error)}"></span>`;
+  if (moreLabel) moreLabel.textContent = auth.user.display_name || auth.user.username || 'Profile';
   // Keep the open profile sheet's status line in step with the header dot.
   const line = document.querySelector('#profileModal.active .profile-sync');
   if (line) line.innerHTML = `<span class="sync-dot ${dot}"></span><span>${escapeHtml(syncStatusText())}</span>`;

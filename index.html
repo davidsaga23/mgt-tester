@@ -11153,18 +11153,32 @@ function aiNameOf(side) { return side === 'player' ? 'You' : 'AI'; }
 // "...the number of creature cards in your graveyard", "...the number of cards in your hand"
 function aiCountDefinedX(side, t) {
   const S = aiGame[side];
-  let m = t.match(/where x is (half )?the number of ([a-z ]+?) (you control|on the battlefield|cards? in your graveyard|in your graveyard|cards? in your hand)(?:,? rounded (up|down))?/);
+  let m = t.match(/where x is (half |twice |three times )?the number of ([a-z ]+?) (you control|on the battlefield|cards? in your graveyard|in your graveyard|cards? in your hand)(?:,? rounded (up|down))?/);
   if (!m) return null;
   const desc = m[2].replace(/\bcards?\b/g, '').trim();
   let pool = /graveyard/.test(m[3]) ? S.graveyard : /hand/.test(m[3]) ? S.hand : /battlefield/.test(m[3]) ? [...S.battlefield, ...aiGame[aiOther(side)].battlefield] : S.battlefield;
   let n = pool.filter(c => !desc || aiMatchesDesc(c, desc.replace(/\bcreatures\b/, 'creature'), null)).length;
-  if (m[1]) n = m[4] === 'up' ? Math.ceil(n / 2) : Math.floor(n / 2);
-  return { n, why: `X = ${n} (${m[1] ? 'half ' : ''}the number of ${m[2]} ${m[3]}${m[1] ? ', rounded ' + (m[4] || 'down') : ''})` };
+  const k = (m[1] || '').trim();
+  if (k === 'half') n = m[4] === 'up' ? Math.ceil(n / 2) : Math.floor(n / 2);
+  else if (k === 'twice') n *= 2;
+  else if (k === 'three times') n *= 3;
+  return { n, why: `X = ${n} (${k ? k + ' ' : ''}the number of ${m[2]} ${m[3]}${k === 'half' ? ', rounded ' + (m[4] || 'down') : ''})` };
 }
 function aiParseEffect(side, src, text, ctx) {
   ctx = ctx || {};
   const opp = aiOther(side);
   const t = text.toLowerCase().replace(/\([^)]*\)/g, '');
+  const thenAt = t.search(/\.\s*then,? /);
+  if (thenAt > 0 && !ctx.noSplit) {
+    const first = aiParseEffect(side, src, t.slice(0, thenAt + 1), { ...ctx, noSplit: true });
+    const restText = t.slice(thenAt + 1).replace(/^\s*then,?\s*/, '');
+    const preview = aiParseEffect(side, src, restText, { ...ctx, noSplit: true });
+    if (first.length || preview.length) {
+      first.push({ desc: `Then: ${preview.map(a => a.desc).join('; ') || restText}${/where x is/.test(restText) ? ' (X counted after the first part)' : ''}`,
+        run: () => aiRunActions(aiParseEffect(side, src, restText, { ...ctx, noSplit: true })) });
+      return first;
+    }
+  }
   const defX = aiCountDefinedX(side, t);
   if (defX) { ctx = { ...ctx, x: defX.n, xWhy: defX.why }; }
   const acts = [];
@@ -11201,8 +11215,8 @@ function aiParseEffect(side, src, text, ctx) {
       for (let i = 0; i < n && aiGame[opp].hand.length; i++) { const c = aiGame[opp].hand.splice(Math.floor(Math.random() * aiGame[opp].hand.length), 1)[0]; aiGame[opp].graveyard.push(c); aiLogEntry(`  → ${O} discard${opp === 'ai' ? 's' : ''} ${c.name}`); }
     });
   }
-  if ((m = t.match(/\b(each player|each opponent|target player|target opponent|you) mills? (\w+) cards?/))) {
-    const n = aiNum(m[2], ctx); const who = m[1] === 'you' ? [side] : m[1] === 'each player' ? [side, opp] : [opp];
+  if ((m = t.match(/(?:^|\b(each player|each opponent|target player|target opponent|you) |[.,] |^)mills? (\w+) cards?/))) {
+    const n = aiNum(m[2], ctx); const who = !m[1] || m[1] === 'you' ? [side] : m[1] === 'each player' ? [side, opp] : [opp];
     add(`${who.map(aiNameOf).join(' and ')} mill ${n}`, () => who.forEach(w => { const S = aiGame[w]; S.graveyard.push(...S.library.splice(0, n)); }));
   }
   // Tokens
@@ -11224,8 +11238,9 @@ function aiParseEffect(side, src, text, ctx) {
     if (n) add(`Create ${n} ${tpl.name} token${n === 1 ? '' : 's'}`, () => aiMakeToken(side, tpl, n));
   }
   // Counters & pump
-  if ((m = t.match(/\bput (a|an|one|two|three|four|five|x|\d+) \+1\/\+1 counters? on (each (?:other )?creature you control|target creature you control|target creature|it|each of up to [a-z]+ target creatures)/))) {
-    const n = aiNum(m[1], ctx); const who = m[2];
+  const selfRe = src ? aiSelfRe(src) : 'it';
+  if ((m = t.match(new RegExp(`\\bput (a|an|one|two|three|four|five|x|\\d+) \\+1\\/\\+1 counters? on (each (?:other )?creature you control|target creature you control|target creature|it|each of up to [a-z]+ target creatures|${selfRe})`)))) {
+    const n = aiNum(m[1], ctx); const who = new RegExp(`^${selfRe}$`).test(m[2]) ? 'it' : m[2];
     if (/each/.test(who) && !/up to/.test(who)) add(`+${n}/+${n} counters on each of ${W === 'You' ? 'your' : "the AI's"} creatures`, () => aiGame[side].battlefield.filter(aiIsCreature).forEach(c => { if (!(/other/.test(who) && c === src)) c.counters = (c.counters || 0) + n; }));
     else if (who === 'it' && src && aiIsCreature(src)) add(`${n} +1/+1 counter${n === 1 ? '' : 's'} on ${src.name}`, () => { src.counters = (src.counters || 0) + n; });
     else { const tg = aiBestCreature(side); if (tg) add(`${n} +1/+1 counter${n === 1 ? '' : 's'} on ${tg.name}`, () => { tg.counters = (tg.counters || 0) + n; }); }
@@ -12489,7 +12504,7 @@ function arHud(side) {
     <div class="ar-hud-info">
       <div class="ar-deckname">${escapeHtml(S.deckName)}</div>
       <div class="ar-piles">
-        <span title="Library">📚 ${S.library.length}</span>
+        <button onclick="arLibrarySheet('${side}')" title="Library: mill or draw">📚 ${S.library.length}</button>
         <span title="Hand">✋ ${S.hand.length}</span>
         <button onclick="arShowZone('${side}','graveyard')" title="Graveyard">🪦 ${S.graveyard.length}</button>
         <button onclick="arShowZone('${side}','exile')" title="Exile">⊘ ${S.exile.length}</button>
@@ -12682,6 +12697,32 @@ function arClickPile(uids) {
   const free = list.find(c => !c.tapped);
   if (!free) { showToast('Tapped permanents untap during your next untap step'); return; }
   aiPlayerTap(free.uid);
+}
+function arLibrarySheet(side) {
+  document.getElementById('arLib')?.remove();
+  const S = aiGame[side];
+  const ov = document.createElement('div');
+  ov.id = 'arLib';
+  ov.className = 'ai-mana-chooser';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet">
+    <div class="cs-name">${side === 'player' ? 'Your' : "AI's"} library · ${S.library.length} cards</div>
+    <div class="cs-hint" style="margin-bottom:8px">For card effects. Milling puts cards from the top of the library into the graveyard.</div>
+    <div class="tk-preset"><div><div class="cs-label">Mill</div><div class="cs-hint">Top cards to the graveyard</div></div>
+      <div class="tk-btns">${[1, 2, 3, 5].map(n => `<button onclick="arMill('${side}',${n})">${n}</button>`).join('')}<button onclick="arMill('${side}',parseInt(prompt('Mill how many cards?','4'),10)||0)">#</button></div></div>
+    ${side === 'player' ? `<div class="tk-preset"><div><div class="cs-label">Draw</div><div class="cs-hint">Draw from a card effect</div></div>
+      <div class="tk-btns">${[1, 2, 3].map(n => `<button onclick="document.getElementById('arLib')?.remove();aiDraw('player',${n});aiLogEntry('You drew ${n} (card effect)');aiRender()">${n}</button>`).join('')}</div></div>` : ''}
+    <button class="ai-btn-secondary cs-done" onclick="this.closest('.ai-mana-chooser').remove()">Close</button></div>`;
+  document.body.appendChild(ov);
+}
+function arMill(side, n) {
+  document.getElementById('arLib')?.remove();
+  if (!n || n < 1) return;
+  const S = aiGame[side];
+  const milled = S.library.splice(0, n);
+  S.graveyard.push(...milled);
+  aiLogEntry(`${side === 'player' ? 'You mill' : 'The AI mills'} ${milled.length}: ${milled.map(c => c.name).join(', ') || 'nothing (library empty)'}`);
+  aiRender();
 }
 function arClearBlocks() { aiGame.blockPlan = {}; arBlockSel = null; aiRender(); }
 function arShowZone(side, zone) {

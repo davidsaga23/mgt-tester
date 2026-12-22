@@ -857,6 +857,16 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .ai-card-mini{width:100%;aspect-ratio:5/7;border-radius:6px;overflow:hidden;position:relative;cursor:pointer;transition:transform .15s}
 .ai-card-mini:hover{transform:scale(1.05)}
 .ai-card-mini img{width:100%;height:100%;object-fit:cover}
+.ai-card-mini .ai-zoom-hint{position:absolute;bottom:2px;left:2px;background:rgba(0,0,0,.7);color:#fff;font-size:.55rem;padding:1px 4px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none}
+.ai-card-mini:hover .ai-zoom-hint{opacity:1}
+@media(hover:hover){
+.ai-card-hover-preview{position:fixed;z-index:9999;pointer-events:none;border-radius:12px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.6);transition:opacity .15s;opacity:0;width:250px}
+.ai-card-hover-preview.visible{opacity:1}
+.ai-card-hover-preview img{width:100%;display:block;border-radius:12px}
+}
+@media(hover:none){
+.ai-card-mini .ai-zoom-hint{opacity:.7}
+}
 .ai-card-mini.tapped{transform:rotate(12deg);opacity:.7}
 .ai-card-mini.face-down{background:linear-gradient(135deg,#2d1b4e,#1a1a2e);display:flex;align-items:center;justify-content:center}
 .ai-card-mini.face-down::after{content:'🂠';font-size:1.5rem;opacity:.4}
@@ -10644,7 +10654,7 @@ function aiRender() {
         <!-- AI battlefield -->
         ${a.battlefield.length ? `<div class="ai-zone">
           <div class="ai-zone-head">⚔️ Battlefield <span class="count">(${a.battlefield.length})</span></div>
-          <div class="ai-cards-row">${a.battlefield.map(c => `<div class="ai-card-mini${c.tapped ? ' tapped' : ''}" onclick="showCard('${escapeStr(c.name)}','ai-bf')">
+          <div class="ai-cards-row">${a.battlefield.map(c => `<div class="ai-card-mini${c.tapped ? ' tapped' : ''}" data-card-name="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','ai-bf')">
             <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
             ${c.counters ? `<span class="card-badge">+${c.counters}</span>` : ''}
           </div>`).join('')}</div>
@@ -10676,23 +10686,25 @@ function aiRender() {
         <!-- Player command zone -->
         ${p.commandZone.length ? `<div class="ai-zone">
           <div class="ai-zone-head">👑 Command Zone <span class="count">(${p.commandZone.length})</span></div>
-          <div class="ai-cards-row">${p.commandZone.map(c => `<div class="ai-card-mini" onclick="showCard('${escapeStr(c.name)}','cmd')">
+          <div class="ai-cards-row">${p.commandZone.map(c => `<div class="ai-card-mini" data-card-name="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','cmd')">
             <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
           </div>`).join('')}</div>
         </div>` : ''}
         <!-- Player hand -->
         ${p.hand.length ? `<div class="ai-zone">
           <div class="ai-zone-head">✋ Hand <span class="count">(${p.hand.length})</span></div>
-          <div class="ai-cards-row">${p.hand.map(c => `<div class="ai-card-mini" onclick="${aiGame.activePlayer === 'player' && !gameOver ? `aiPlayerPlayCard('${c.uid}')` : `showCard('${escapeStr(c.name)}','hand')`}">
+          <div class="ai-cards-row">${p.hand.map(c => `<div class="ai-card-mini" data-card-name="${escapeHtml(c.name)}" data-card-uid="${c.uid}" onclick="${aiGame.activePlayer === 'player' && !gameOver ? `aiPlayerPlayCard('${c.uid}')` : `showCard('${escapeStr(c.name)}','hand')`}">
             <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+            ${aiGame.activePlayer === 'player' && !gameOver ? '<span class="ai-zoom-hint">hold to read</span>' : ''}
           </div>`).join('')}</div>
         </div>` : ''}
         <!-- Player battlefield -->
         ${p.battlefield.length ? `<div class="ai-zone">
           <div class="ai-zone-head">⚔️ Battlefield <span class="count">(${p.battlefield.length})</span></div>
-          <div class="ai-cards-row">${p.battlefield.map(c => `<div class="ai-card-mini${c.tapped ? ' tapped' : ''}" onclick="aiPlayerTap('${c.uid}')">
+          <div class="ai-cards-row">${p.battlefield.map(c => `<div class="ai-card-mini${c.tapped ? ' tapped' : ''}" data-card-name="${escapeHtml(c.name)}" data-card-uid="${c.uid}" onclick="aiPlayerTap('${c.uid}')">
             <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
             ${c.counters ? `<span class="card-badge">+${c.counters}</span>` : ''}
+            <span class="ai-zoom-hint">hold to read</span>
           </div>`).join('')}</div>
         </div>` : ''}
         <!-- Player graveyard -->
@@ -10725,6 +10737,72 @@ function aiRender() {
       </div>` : ''}
     </div>`;
 }
+
+// --- Card hover preview (desktop) + long-press preview (mobile) ---
+(function(){
+  // Desktop: floating hover preview
+  const isTouch = matchMedia('(hover:none)').matches;
+  let hoverEl = null;
+  if (!isTouch) {
+    hoverEl = document.createElement('div');
+    hoverEl.className = 'ai-card-hover-preview';
+    hoverEl.innerHTML = '<img>';
+    document.body.appendChild(hoverEl);
+  }
+
+  document.addEventListener('mouseenter', function(e) {
+    if (isTouch || !hoverEl) return;
+    const card = e.target.closest('.ai-card-mini[data-card-name]');
+    if (!card || card.classList.contains('face-down')) return;
+    const name = card.dataset.cardName;
+    const img = hoverEl.querySelector('img');
+    img.src = cardImageUrl(name, 'normal');
+    const rect = card.getBoundingClientRect();
+    let left = rect.right + 12;
+    let top = rect.top;
+    // Keep on screen
+    if (left + 260 > window.innerWidth) left = rect.left - 262;
+    if (top + 350 > window.innerHeight) top = window.innerHeight - 360;
+    if (top < 8) top = 8;
+    hoverEl.style.left = left + 'px';
+    hoverEl.style.top = top + 'px';
+    hoverEl.classList.add('visible');
+  }, true);
+
+  document.addEventListener('mouseleave', function(e) {
+    if (!hoverEl) return;
+    const card = e.target.closest('.ai-card-mini[data-card-name]');
+    if (card) hoverEl.classList.remove('visible');
+  }, true);
+
+  // Mobile: long-press to preview (500ms hold)
+  let lpTimer = null, lpFired = false, lpCard = null;
+  document.addEventListener('touchstart', function(e) {
+    const card = e.target.closest('.ai-card-mini[data-card-name]');
+    if (!card || card.classList.contains('face-down')) return;
+    lpFired = false;
+    lpCard = card;
+    lpTimer = setTimeout(function() {
+      lpFired = true;
+      const name = card.dataset.cardName;
+      showCard(name, 'ai-preview');
+    }, 500);
+  }, {passive: true});
+
+  document.addEventListener('touchend', function(e) {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+    if (lpFired && lpCard) {
+      // Prevent the onclick from firing after long-press
+      e.preventDefault();
+      lpFired = false;
+      lpCard = null;
+    }
+  });
+
+  document.addEventListener('touchmove', function() {
+    if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
+  }, {passive: true});
+})();
 
 // ==================== COMBINED WEBCAM + AI (Phase 6.3) ====================
 /*

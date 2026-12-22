@@ -1913,6 +1913,9 @@ body.arena-open{overflow:hidden}
 .ai-friend-row{display:flex;gap:8px}
 .ai-friend-row input{flex:1;min-width:0;padding:9px 12px;background:var(--bg2);border:1px solid var(--line-2);border-radius:10px;color:var(--text);font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;font-size:.9rem}
 .ai-friend-info{font-size:.74rem;color:var(--text-muted);margin-top:6px}
+
+.ar-card.sacrificing .ar-card-in{box-shadow:0 0 0 3px #ff453a,0 0 26px rgba(255,69,58,.9);filter:grayscale(.4) brightness(.8)}
+.ar-card.sacrificing::after{content:'✕';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:900;color:#ff453a;text-shadow:0 0 10px #000;pointer-events:none;z-index:3}
 </style>
 </head>
 <body>
@@ -11411,13 +11414,19 @@ function aiParseEffect(side, src, text, ctx) {
   if ((m = t.match(/\buntap ((?:up to one )?target [a-z ']+?)(?:\.|,| and |$)/))) {
     const sp = spec(m[1]); if (sp) push(aiTargeted(side, sp, false, x => `Untap ${x ? aiTargetName(x) : sp.text}`, x => { if (x.type === 'perm') x.card.tapped = false; }));
   }
-  if ((m = t.match(/\b(each opponent|each player) sacrifices (a|an) (creature|permanent)/))) {
-    const both = m[1] === 'each player';
-    add(`${both ? 'Each player sacrifices' : O + ' sacrifice' + (opp === 'ai' ? 's' : '')} a creature (weakest)`, () => {
-      [opp, ...(both ? [side] : [])].forEach(w => { const c = aiWorstCreature(w); if (c) { aiLogEntry(`  → ${aiNameOf(w)} sacrifice${w === 'ai' ? 's' : ''} ${c.name}`); aiToGraveyard(w, c); } });
-    });
-  } else if ((m = t.match(/\b(target (?:player|opponent)) sacrifices (a|an) (creature|permanent)/))) {
-    push(aiTargeted(side, spec(m[1]), true, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} sacrifices a creature (weakest)`, x => { const c = aiWorstCreature(x.side); if (c) { aiLogEntry(`  → ${aiNameOf(x.side)} sacrifice${x.side === 'ai' ? 's' : ''} ${c.name}`); aiToGraveyard(x.side, c); } }));
+  // Sacrifice: not targeted, the sacrificing player chooses (701.21). The AI gives up its least valuable;
+  // you choose yours when your own effect makes you sacrifice.
+  if ((m = t.match(/\b(each opponent|each other player|each player|target player|target opponent|you|that player) sacrifices? (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+|all) (?:other )?([a-z ]+?)(?: of (?:their|your|his or her) choice)?(?: they control| you control)?(?:\.|,| and | then|$)/))) {
+    const all = m[2] === 'all';
+    const n = all ? 999 : (aiNum(m[2], ctx) || (m[2] === 'x' ? 0 : 1));
+    const desc = m[3].trim().replace(/\bnontoken\b/, 'nontoken');
+    const what = `${all ? 'all' : n} ${desc}`;
+    const mk = who => aiSacrificeAction(side, who, n, desc, what);
+    if (/^target/.test(m[1])) push(aiTargeted(side, spec(m[1]), true, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} sacrifices ${what}`, x => { const a = mk(x.side); if (a.choose) aiRunActions([a]); else a.run(); }));
+    else {
+      const whos = m[1] === 'you' ? [side] : m[1] === 'each player' ? [opp, side] : m[1] === 'that player' ? [opp] : [opp];
+      whos.forEach(w => push(mk(w)));
+    }
   }
   if ((m = t.match(/\breturn (?:up to one )?target creature card from your graveyard to (your hand|the battlefield)/))) {
     const S = aiGame[side];
@@ -11429,10 +11438,56 @@ function aiParseEffect(side, src, text, ctx) {
   if ((m = t.match(/\b(scry|surveil) (\w+)/))) { const n = aiNum(m[2], ctx); add(`${m[1].charAt(0).toUpperCase() + m[1].slice(1)} ${n} (not simulated)`, () => {}); }
   return acts;
 }
+
+// One player's sacrifice. Returns a plain action (AI chooses) or a "choose" action (you click which ones).
+function aiSacrificeAction(caster, who, n, desc, what) {
+  const test = c => aiMatchesDesc(c, desc.replace(/\bpermanents?\b/, ''), null) && (!/creature|artifact|enchantment|land|planeswalker|permanent/.test(desc) ? true : true);
+  const sac = cards => cards.forEach(c => { aiLogEntry(`  → ${aiNameOf(who)} sacrifice${who === 'ai' ? 's' : ''} ${c.name}`); aiToGraveyard(who, c); });
+  if (who === 'player' && caster === 'player') {
+    return { desc: `You sacrifice ${what} (you choose)`, choose: { n, test, what }, runChosen: sac };
+  }
+  return {
+    desc: `${aiNameOf(who)} sacrifice${who === 'ai' ? 's' : ''} ${what}${who === 'ai' ? '' : ' (weakest chosen for you)'}`,
+    run: () => {
+      const pool = aiGame[who].battlefield.filter(test)
+        .sort((a, b) => (a.tokenData ? -5 : 0) - (b.tokenData ? -5 : 0) || aiPermValue(a) - aiPermValue(b));
+      sac(pool.slice(0, n));
+    }
+  };
+}
+function arConfirmChoose() {
+  const ch = aiGame.choosing;
+  if (!ch) return;
+  const cards = ch.sel.map(u => aiGame.player.battlefield.find(c => c.uid === u)).filter(Boolean);
+  if (cards.length !== ch.need) { showToast(`Choose ${ch.need}`); return; }
+  aiGame.choosing = null;
+  aiGame.mode = ch.prevMode || null;
+  ch.action.runChosen(cards);
+  aiRunActions(ch.rest, ch.onDone, ch.source);
+  aiRender();
+}
+function arToggleChoose(u) {
+  const ch = aiGame.choosing;
+  const c = aiGame.player.battlefield.find(x => x.uid === u);
+  if (!ch || !c || !ch.action.choose.test(c)) { showToast(`Choose ${ch ? ch.action.choose.what : ''}`); return; }
+  const i = ch.sel.indexOf(u);
+  if (i >= 0) ch.sel.splice(i, 1); else if (ch.sel.length < ch.need) ch.sel.push(u);
+  aiRender();
+}
+
 // Run actions in order; a targeted action pauses until you click a target
 function aiRunActions(acts, onDone, source) {
   for (let i = 0; i < acts.length; i++) {
     const a = acts[i];
+    if (a.choose) {
+      const pool = aiGame.player.battlefield.filter(a.choose.test);
+      const need = Math.min(a.choose.n, pool.length);
+      if (pool.length <= a.choose.n) { a.runChosen(pool); aiLogEntry(`  → ${a.desc.replace(' (you choose)', '')}${pool.length ? '' : ': nothing to sacrifice'}`); continue; }
+      aiGame.choosing = { action: a, need, sel: [], rest: acts.slice(i + 1), onDone, source, prevMode: aiGame.mode };
+      aiGame.mode = 'choose';
+      if (typeof aiRender === 'function') aiRender();
+      return;
+    }
     if (a.target) {
       const legal = aiAllTargets(a.target.test);
       if (!legal.length) { aiLogEntry(`  → ${a.desc}: no legal target, no effect`); continue; }
@@ -11508,8 +11563,9 @@ function aiOfferSpellEffect(card) {
   const lines = aiAbilityLines(card).filter(l => !/^(flash|kicker|buyback|flashback|cycling|ward)\b/.test(l));
   const text = lines.join(' ');
   const acts = aiParseEffect('player', card, text, {});
-  // Targeted spells resolve right away: pick the target by clicking it (like Arena)
-  if (acts.some(a => a.target)) { aiRunActions(acts, null, card.name); return; }
+  // Your spells resolve as soon as they're cast, like Arena; targets and choices are asked for on the board.
+  // Only spells the engine can't read fall back to a "resolve by hand" reminder.
+  if (acts.length) { aiLogEntry(`${card.name} resolves`); aiRunActions(acts, null, card.name); return; }
   aiGame.reminders = aiGame.reminders || [];
   aiGame.reminders.push({ label: 'Spell', name: card.name, text, actions: acts });
 }
@@ -12676,6 +12732,7 @@ function arPerm(side, c) {
   if (side === 'ai' && mode === 'block' && (aiGame.pending || []).includes(c.uid)) cls.push('attacking', arBlockSel ? 'target' : '');
   if (side === 'player' && !mode && aiCanAct() && aiCanTapForMana(c, 'player')) cls.push('mana-ready');
   if (mode === 'target' && aiGame.targeting && aiGame.targeting.action.target.test({ type: 'perm', side, card: c })) cls.push('targetable');
+  if (mode === 'choose' && side === 'player' && aiGame.choosing && aiGame.choosing.action.choose.test(c)) cls.push(aiGame.choosing.sel.includes(c.uid) ? 'sacrificing' : 'targetable');
   let pt = '';
   if (creature) {
     const now = aiPT(c), base = aiBasePT(c);
@@ -12815,6 +12872,7 @@ function arActions() {
     return { primary: { label: n ? `Done (${n} block${n === 1 ? '' : 's'})` : 'No blocks', fn: n ? 'aiConfirmBlocks(false)' : 'aiConfirmBlocks(true)' }, secondary: n ? [{ label: 'Clear blocks', fn: 'arClearBlocks()' }] : [], hint: arBlockSel ? 'Now click the attacker it blocks.' : 'Click one of your creatures, then the attacker it blocks.' };
   }
   if (g.mode === 'target' && g.targeting) { const tg = g.targeting; return { primary: { label: tg.action.target.upTo ? 'No target' : 'Cancel', fn: 'arCancelTarget()' }, hint: `${tg.source ? tg.source + ': ' : ''}choose ${tg.action.target.spec.text}. Legal targets glow.` }; }
+  if (g.mode === 'choose' && g.choosing) { const ch = g.choosing; return { primary: { label: `Sacrifice ${ch.sel.length}/${ch.need}`, fn: 'arConfirmChoose()', disabled: ch.sel.length !== ch.need }, hint: `Choose ${ch.need} ${ch.action.choose.what.replace(/^\d+ |^all /, '')} to sacrifice. Click to select.` }; }
   if (g.mode === 'discard') return { primary: { label: `Discard ${P.hand.length - 7}`, fn: '', disabled: true }, hint: 'Hand size is 7: click cards in your hand to discard.' };
   if (g.activePlayer !== 'player') return { primary: { label: "Opponent's turn", fn: '', disabled: true } };
   const canAttack = P.battlefield.some(aiCanAttack);
@@ -12925,6 +12983,7 @@ function arClickOwn(u) {
   const c = aiGame.player.battlefield.find(x => x.uid === u);
   if (!c) return;
   if (aiGame.mode === 'target') { arPickTarget({ type: 'perm', side: 'player', card: c }); return; }
+  if (aiGame.mode === 'choose') { arToggleChoose(u); return; }
   if (aiGame.mode === 'block') {
     if (!aiIsCreature(c) || c.tapped) { showToast('Only untapped creatures can block'); return; }
     if (aiGame.blockPlan[u]) { delete aiGame.blockPlan[u]; arBlockSel = null; aiRender(); return; }

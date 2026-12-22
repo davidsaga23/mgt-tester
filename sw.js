@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mtg-kb-v2';
+const CACHE_NAME = 'mtg-kb-v3';
 const PRECACHE = [
   './',
   './index.html'
@@ -39,7 +39,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for app shell & assets
+  // Network-first for the app page itself, so updates show up on the next load.
+  // The cached copy is only used when offline.
+  if (event.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html')) {
+    event.respondWith(
+      fetch(event.request)
+        .then(resp => {
+          if (resp.ok) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then(c => c.put(event.request, clone));
+          }
+          return resp;
+        })
+        .catch(() => caches.match(event.request).then(r => r || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // Cache-first for other assets
   event.respondWith(
     caches.match(event.request).then(cached => {
       if (cached) return cached;

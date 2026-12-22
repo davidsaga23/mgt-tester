@@ -1286,9 +1286,286 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .ftu-dot.active{background:var(--gold);width:20px;border-radius:4px}
 .ftu-skip{color:var(--text-dim);font-size:.75rem;cursor:pointer;background:none;border:none;margin-top:8px}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+
+/* =====================================================================
+   DESIGN 2.0 — Apple-style refinement layer (overrides earlier rules)
+   ===================================================================== */
+:root{
+  --bg:#09090c;--bg2:#131317;--bg3:#1b1b21;--bg4:#26262e;
+  --surface:rgba(255,255,255,.045);--surface-2:rgba(255,255,255,.075);--surface-3:rgba(255,255,255,.115);
+  --line:rgba(255,255,255,.075);--line-2:rgba(255,255,255,.12);
+  --border:var(--line-2);--r-md:14px;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --text:#f5f5f7;--text-muted:#a1a1aa;--text-dim:#6e6e78;
+  --card-radius:16px;--r-sm:11px;--r-lg:22px;
+  --sidebar-w:256px;
+  --material:rgba(22,22,28,.72);
+  --material-strong:rgba(24,24,30,.9);
+  --shadow-1:0 1px 1px rgba(0,0,0,.3),0 6px 20px rgba(0,0,0,.28);
+  --shadow-2:0 2px 6px rgba(0,0,0,.35),0 24px 60px rgba(0,0,0,.5);
+  --spring:cubic-bezier(.32,.72,0,1);
+}
+body{letter-spacing:-.006em;font-feature-settings:"ss01","cv11"}
+body::before{background:
+  radial-gradient(1100px 520px at 70% -12%,rgba(124,92,255,.13),transparent 62%),
+  radial-gradient(800px 420px at 0% 0%,rgba(232,192,106,.05),transparent 60%)}
+:focus-visible{outline:2px solid var(--purple-light);outline-offset:2px}
+
+/* Icons */
+.ico{width:18px;height:18px;flex-shrink:0;display:block}
+.btn-sm .ico{width:15px;height:15px}
+.ico-side{display:none}
+
+/* ---------- App bar (shared) ---------- */
+.app-header{padding:12px 20px}
+.app-bar{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.app-header h1.brand{display:flex;align-items:center;gap:9px;margin:0;font-size:1.06rem;font-weight:700;letter-spacing:-.02em}
+.brand-mark{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;color:#fff;
+  background:linear-gradient(145deg,#9d84ff,#5b3fd9);box-shadow:0 4px 14px rgba(124,92,255,.35),inset 0 1px 0 rgba(255,255,255,.35)}
+.brand-mark .ico{width:18px;height:18px}
+.brand-name em{font-style:normal;color:var(--text-dim);font-weight:600}
+.deck-chip{font-size:.72rem;font-weight:600;color:var(--gold);background:rgba(232,192,106,.1);border:1px solid rgba(232,192,106,.22);
+  padding:3px 10px;border-radius:var(--pill);max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profile-btn{margin-left:auto}
+.nav-section{display:none}
+.nav-desk{display:none}
+.nav-tab .tab-ico{display:inline-flex;align-items:center}
+.nav-tab .tab-ico .ico{width:17px;height:17px}
+
+/* ---------- Buttons ---------- */
+.btn-sm{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:var(--pill);font-size:.78rem;font-weight:600;
+  background:var(--surface-2);border:1px solid transparent;color:var(--text);transition:background .2s,color .2s,transform .15s var(--spring)}
+.btn-sm:hover{background:var(--surface-3);border-color:transparent}
+.btn-sm .ico{color:var(--text-muted)}
+.btn-sm.btn-primary .ico{color:#fff}
+.btn-sm.btn-primary{box-shadow:0 4px 14px rgba(124,92,255,.28)}
+.btn-sm.btn-icon{padding:6px;width:34px;height:34px;justify-content:center}
+.btn-sm.btn-icon .ico{width:20px;height:20px}
+.btn-sm.on{background:rgba(124,92,255,.2);color:#fff;box-shadow:inset 0 0 0 1px rgba(124,92,255,.5)}
+.btn-sm.on .ico{color:var(--purple-light)}
+.btn-sm:active{transform:scale(.96)}
+
+/* ---------- Deck header ---------- */
+.deck-toolbar{display:block;margin-bottom:16px}
+.deck-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.deck-title-wrap{min-width:0;flex:1 1 280px}
+.eyebrow{font-size:.68rem;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--text-dim);margin-bottom:2px}
+.deck-select-wrap{position:relative;display:inline-flex;align-items:center;max-width:100%}
+.deck-toolbar select.deck-select{flex:none;min-width:0;max-width:100%;background:none;border:none;box-shadow:none;padding:2px 30px 2px 0;
+  font-size:1.9rem;font-weight:700;letter-spacing:-.035em;color:var(--text);cursor:pointer;text-overflow:ellipsis;border-radius:8px}
+.deck-toolbar select.deck-select:hover{background:none;color:#fff}
+.deck-toolbar select.deck-select:focus{box-shadow:none}
+.deck-select-chev{position:absolute;right:4px;pointer-events:none;color:var(--text-dim);width:20px;height:20px}
+.deck-primary{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.deck-tools{display:flex;flex-wrap:nowrap;gap:8px;overflow-x:auto;margin:14px -2px 0;padding:2px 2px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.deck-tools::-webkit-scrollbar{display:none}
+.deck-tools .btn-sm{background:var(--surface);box-shadow:inset 0 0 0 1px var(--line)}
+.deck-tools .btn-sm:hover{background:var(--surface-2)}
+.deck-tools .btn-sm.on,.deck-tools .btn-sm.btn-primary{background:rgba(124,92,255,.2);box-shadow:inset 0 0 0 1px rgba(124,92,255,.5)}
+.deck-desc{border-radius:14px!important}
+
+/* Pop-over menus (deck menu, More menu) */
+.menu-pop,.more-menu{position:fixed;z-index:400;background:var(--material-strong);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);
+  border:1px solid var(--line-2);border-radius:14px;padding:5px;min-width:220px;box-shadow:var(--shadow-2);animation:menuIn .18s var(--spring)}
+.menu-pop[hidden],.more-menu[hidden]{display:none}
+@keyframes menuIn{from{opacity:0;transform:scale(.96) translateY(-4px)}to{opacity:1;transform:none}}
+.menu-item,.more-item{display:flex;align-items:center;gap:11px;width:100%;padding:9px 11px;border-radius:9px;border:none;background:none;
+  color:var(--text);font-size:.88rem;font-weight:500;cursor:pointer;text-align:left}
+.menu-item:hover,.more-item:hover{background:rgba(124,92,255,.85);color:#fff}
+.menu-item:hover .ico,.more-item:hover .ico{color:#fff}
+.menu-item .ico,.more-item .ico{color:var(--text-muted);width:18px;height:18px}
+.menu-item.danger,.menu-item.danger .ico{color:#ff6961}
+.menu-item.danger:hover{background:#ff453a;color:#fff}
+.menu-sep{height:1px;background:var(--line-2);margin:5px 8px}
+
+/* ---------- Content ---------- */
+.section-title{font-size:1.75rem;font-weight:700;letter-spacing:-.035em}
+.section-subtitle{color:var(--text-muted)}
+.deck-stats{grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px}
+.deck-stats .shop-panel{grid-column:1/-1;margin:2px 0 0}
+.stat-box{border-radius:16px;background:var(--surface);border:1px solid var(--line);padding:14px 10px 12px;transition:background .2s}
+.stat-box .stat-num{font-size:1.75rem;font-weight:700;letter-spacing:-.04em}
+.stat-box .stat-desc{font-size:.6rem;letter-spacing:.07em}
+.card-item{border-radius:14px}
+.card-item:hover{box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.1)}
+.type-group-header h3{font-size:1.05rem;letter-spacing:-.02em}
+.filter-panel,.import-panel,.empty-state{border-radius:16px}
+.empty-state{border-style:solid;border-color:var(--line);background:var(--surface)}
+.search-bar input,.filter-field select{border-radius:12px}
+.filter-chip.active{box-shadow:none}
+.toast{border-radius:14px;border:1px solid var(--line-2);box-shadow:var(--shadow-2);font-weight:500}
+
+/* Modal: refined card sheet */
+.modal-overlay{background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}
+.modal-content{background:var(--material-strong);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);border-radius:24px;animation:sheetPop .35s var(--spring)}
+@keyframes sheetPop{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+.modal-actions button{border-radius:13px}
+
+/* AI game polish */
+.ai-player-board{border-radius:18px;border:1px solid var(--line);background:var(--surface);padding:14px}
+.ai-player-board.opponent{border-color:rgba(255,69,58,.28);background:linear-gradient(180deg,rgba(255,69,58,.06),rgba(255,69,58,.015))}
+.ai-life-bar{border-radius:14px}
+.ai-btn-row button{display:inline-flex;align-items:center;gap:6px}
+.ai-topbar{border-radius:16px;background:var(--material-strong)}
+.ai-card-mini{border-radius:7px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+
+/* ---------- Tablet (top bar with pill tabs) ---------- */
+@media(min-width:641px) and (max-width:1023px){
+  main{max-width:none;padding:24px 28px 48px}
+  .card-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+}
+
+/* ---------- Desktop: sidebar ---------- */
+@media(min-width:1024px){
+  body{padding-left:var(--sidebar-w)}
+  .app-header{position:fixed;top:0;left:0;bottom:0;width:var(--sidebar-w);z-index:120;display:flex;flex-direction:column;
+    padding:18px 12px 14px;border-bottom:none;border-right:1px solid var(--line);background:rgba(14,14,18,.78);overflow-y:auto;scrollbar-width:none}
+  .app-bar{display:contents}
+  .app-header h1.brand{order:0;padding:2px 8px 0;margin:0 0 8px;font-size:1.05rem}
+  .deck-chip{order:1;align-self:flex-start;margin:0 8px 6px;max-width:calc(100% - 16px)}
+  .nav-tabs{order:2;display:flex;flex-direction:column;align-items:stretch;gap:1px;background:none;border:none;border-radius:0;padding:0;overflow:visible}
+  .nav-section{display:block;font-size:.68rem;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--text-dim);padding:16px 10px 6px}
+  .nav-desk{display:flex}
+  .nav-more{display:none!important}
+  .nav-tab{display:flex;justify-content:flex-start;gap:10px;width:100%;padding:8px 10px;border-radius:9px;font-size:.9rem;font-weight:500;color:var(--text-muted);box-shadow:none;background:none}
+  .nav-tab .tab-ico{margin:0;width:20px;justify-content:center}
+  .nav-tab .tab-ico .ico{width:19px;height:19px;color:var(--purple-light);opacity:.9}
+  .nav-tab:hover{background:var(--surface-2);color:var(--text)}
+  .nav-tab.active{background:rgba(124,92,255,.22);color:#fff;box-shadow:none}
+  .nav-tab.active .tab-ico .ico{color:#c4b5fd;opacity:1}
+  .nav-tab .inv-badge{margin-left:auto;background:var(--surface-3);color:var(--text-muted)}
+  .nav-tab.active .inv-badge{background:rgba(255,255,255,.18);color:#fff}
+  .nav-tab.nav-cam .tab-ico{color:inherit}
+  .nav-tab.nav-cam .cam-glyph{display:none}
+  .nav-tab.nav-cam .ico-side{display:block}
+  .nav-tab .inv-badge:empty,.nav-tab .inv-badge[data-zero]{display:none}
+  /* Sidebar order: Deck · Discover · Play · Learn */
+  .nav-section:nth-of-type(1){order:0}
+  .nav-tab[data-tab="deck"]{order:1}.nav-tab[data-tab="inventory"]{order:2}.nav-tab[data-tab="wishlist"]{order:3}
+  .nav-section:nth-of-type(2){order:4}
+  .nav-tab[data-tab="search"]{order:5}.nav-tab[data-tab="scan"]{order:6}.nav-tab[data-tab="compare"]{order:7}
+  .nav-section:nth-of-type(3){order:8}
+  .nav-tab[data-tab="draw"]{order:9}.nav-tab[data-tab="pods"]{order:10}
+  .nav-section:nth-of-type(4){order:11}
+  .nav-tab[data-tab="keywords"]{order:12}.nav-tab[data-tab="rules"]{order:13}
+  .profile-btn{order:3;margin:auto 0 0;width:100%;justify-content:flex-start;gap:10px;padding:8px 10px;border-radius:12px;font-size:.86rem;background:var(--surface);border:1px solid var(--line)}
+  .profile-btn .avatar{width:28px;height:28px;font-size:.8rem}
+
+  main{max-width:none;margin:0;padding:34px 44px 64px}
+  main > .tab-content{max-width:1560px;margin:0 auto}
+  .section-title{font-size:2.15rem;margin-top:4px}
+  .section-subtitle{font-size:.95rem;max-width:760px}
+  .deck-toolbar select.deck-select{font-size:2.3rem}
+  .deck-tools{flex-wrap:wrap;overflow:visible}
+  .deck-stats{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+  .stat-box{padding:18px 12px 14px}
+  .stat-box .stat-num{font-size:2.1rem}
+  .card-grid{grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:18px}
+  .commander-feature{padding:24px 28px}
+  .commander-feature img{width:168px}
+  .commander-feature .cmd-info h2{font-size:1.8rem}
+  .commander-feature .cmd-info p{font-size:.9rem}
+  .filter-panel{padding:14px 18px}
+
+  /* Full-screen panels become an inspector sheet from the right */
+  .suggest-panel,.finder-panel{left:auto;width:min(640px,calc(100vw - var(--sidebar-w)));border-left:1px solid var(--line-2);
+    box-shadow:-30px 0 80px rgba(0,0,0,.55);padding:24px 28px 40px;transition:transform .38s var(--spring)}
+
+  /* AI game: boards side by side */
+  .ai-game-wrap{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  .ai-game-wrap > *{grid-column:1/-1}
+  .ai-game-wrap > .ai-player-board{grid-column:auto}
+  .ai-cards-row{grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+  .ai-log{max-height:240px}
+  .pt-cards{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+
+  .modal-content{max-width:560px}
+  .toast{bottom:28px;left:calc(50% + var(--sidebar-w) / 2)}
+  .pwa-install-banner{left:calc(50% + var(--sidebar-w) / 2)}
+}
+@media(min-width:1440px){
+  :root{--sidebar-w:272px}
+  .card-grid{grid-template-columns:repeat(auto-fill,minmax(188px,1fr))}
+}
+
+/* ---------- Mobile: iOS-style tab bar and sheets ---------- */
+@media(max-width:640px){
+  .app-header{padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:rgba(9,9,12,.96);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .nav-tabs{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
+  .app-bar{margin-bottom:0}
+  .deck-chip{display:none}
+  .app-header h1.brand{font-size:1rem}
+  .brand-mark{width:28px;height:28px;border-radius:8px}
+  .nav-tabs{background:rgba(14,14,18,.82);border-top:1px solid var(--line-2);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+  .nav-tab{height:52px;font-size:.62rem;font-weight:600;gap:3px;color:var(--text-dim);border-radius:12px}
+  .nav-tab .tab-ico .ico{width:24px;height:24px}
+  .nav-tab.active{background:transparent;color:var(--purple-light)}
+  .nav-tab.active .tab-ico{transform:none}
+  .nav-tab.nav-cam{width:56px;height:56px;min-width:56px}
+  .nav-tab.nav-cam .ico-side{display:none}
+  main{padding:16px 16px calc(104px + env(safe-area-inset-bottom))}
+  .section-title{font-size:1.6rem}
+  .deck-head{align-items:stretch;gap:10px}
+  .deck-toolbar select.deck-select{font-size:1.55rem}
+  .deck-primary{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
+  .deck-primary::-webkit-scrollbar{display:none}
+  .deck-tools{margin:10px -16px 0;padding:2px 16px 4px}
+  .deck-stats{grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat-box .stat-num{font-size:1.4rem}
+
+  /* More menu and deck menu become action sheets */
+  .more-menu{left:8px;right:8px;bottom:calc(84px + env(safe-area-inset-bottom));border-radius:18px;padding:6px}
+  .more-item{padding:13px 14px;font-size:1rem}
+  .menu-pop{left:8px!important;right:8px;top:auto!important;bottom:calc(84px + env(safe-area-inset-bottom));border-radius:18px;padding:6px;animation:sheetUp .28s var(--spring)}
+  .menu-item{padding:13px 14px;font-size:1rem}
+  @keyframes sheetUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+
+  /* Card modal becomes a bottom sheet */
+  .modal-overlay{padding:0;align-items:flex-end}
+  .modal-content{margin:auto 0 0;border-radius:24px 24px 0 0;max-height:94vh;overflow-y:auto;padding-bottom:env(safe-area-inset-bottom);animation:sheetUp .38s var(--spring)}
+  .modal-content::before{content:'';display:block;width:38px;height:5px;border-radius:3px;background:rgba(255,255,255,.25);margin:8px auto 0}
+
+  .ai-cards-row{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
+}
+
+.app-header h1.brand span.brand-name,.app-header h1.brand span.brand-mark{font-size:inherit;font-weight:inherit;letter-spacing:inherit;color:inherit;background:none;border:none;padding:0;max-width:none;border-radius:0;overflow:visible}
+.app-header h1.brand span.brand-mark{background:linear-gradient(145deg,#9d84ff,#5b3fd9);border-radius:9px;color:#fff}
+.app-header h1.brand span.brand-name em{color:var(--text-dim)}
+.deck-primary,.deck-tools{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.shop-header{gap:12px}.shop-header h3{flex:1}
+@media(min-width:1024px){
+  .deck-primary,.deck-tools{-webkit-mask-image:none;mask-image:none}
+  .deck-stats{grid-template-columns:repeat(auto-fit,minmax(108px,1fr))}
+}
+
+.inv-badge[data-zero]{display:none}
+.btn-photo{display:inline-flex;align-items:center;gap:7px}
+.btn-photo .ico{width:16px;height:16px}
+.btn-photo-primary{background:var(--purple)!important;border-color:transparent!important;color:#fff!important}
+.pt-start-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;max-width:640px;margin:0 auto 4px;text-align:left}
+.pt-start-card{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:20px;border-radius:20px;border:1px solid var(--line-2);
+  background:var(--surface);color:var(--text);cursor:pointer;transition:transform .2s var(--spring),background .2s,box-shadow .2s}
+.pt-start-card:hover{background:var(--surface-2);transform:translateY(-2px);box-shadow:var(--shadow-1)}
+.pt-start-card:active{transform:scale(.98)}
+.pt-start-ico{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#9d84ff,#5b3fd9);color:#fff;margin-bottom:6px;box-shadow:0 6px 18px rgba(124,92,255,.3)}
+.pt-start-card.vs .pt-start-ico{background:linear-gradient(145deg,#ff7a6e,#d92c22);box-shadow:0 6px 18px rgba(255,69,58,.3)}
+.pt-start-ico .ico{width:24px;height:24px}
+.pt-start-title{font-size:1.1rem;font-weight:700;letter-spacing:-.02em}
+.pt-start-sub{font-size:.82rem;color:var(--text-muted);line-height:1.4}
+
+@media(max-width:640px){
+  .deck-primary{overflow:visible;margin:0;padding:0;-webkit-mask-image:none;mask-image:none;gap:6px}
+  .deck-primary .btn-sm:not(.btn-primary){width:38px;height:38px;padding:0;justify-content:center}
+  .deck-primary .btn-sm:not(.btn-primary) span{display:none}
+  .deck-primary .btn-sm:not(.btn-primary) .ico{width:19px;height:19px}
+  .deck-primary .btn-sm.btn-primary{height:38px;padding:0 16px}
+  .deck-head{flex-direction:column;align-items:stretch}
+  .deck-title-wrap{flex:none}
+}
+@media(max-width:380px){ .deck-primary .btn-sm.btn-primary span{display:none} .deck-primary .btn-sm.btn-primary{width:38px;padding:0;justify-content:center} }
 </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><symbol id="i-deck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3.5" width="12" height="16" rx="2.2"/><path d="M4.5 7.5v10.8A2.7 2.7 0 0 0 7.2 21H15"/></symbol><symbol id="i-inventory" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.6"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></symbol><symbol id="i-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.2 7.5h3.1l1.9-2.7h5.6l1.9 2.7h3.1A1.7 1.7 0 0 1 21.5 9.2v8.6a2.2 2.2 0 0 1-2.2 2.2H4.7a2.2 2.2 0 0 1-2.2-2.2V9.2a1.7 1.7 0 0 1 1.7-1.7z"/><circle cx="12" cy="13.6" r="3.6"/></symbol><symbol id="i-compare" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14M15.5 4.5 19 8l-3.5 3.5"/><path d="M19 16H5M8.5 12.5 5 16l3.5 3.5"/></symbol><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.8" cy="10.8" r="6.3"/><path d="m20 20-4.6-4.6"/></symbol><symbol id="i-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.5" fill="currentColor" stroke="none"/></symbol><symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.2 7.5h9.6a4.2 4.2 0 0 1 4.1 4.8l-.6 4.2a2.6 2.6 0 0 1-4.6 1.2l-1.3-1.7H9.6l-1.3 1.7a2.6 2.6 0 0 1-4.6-1.2l-.6-4.2a4.2 4.2 0 0 1 4.1-4.8z"/><path d="M8.2 10.6v3.2M6.6 12.2h3.2"/><circle cx="15.6" cy="11.4" r=".9" fill="currentColor" stroke="none"/><circle cx="17.4" cy="13.4" r=".9" fill="currentColor" stroke="none"/></symbol><symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 2-2h12v15.5H7a2 2 0 0 0-2 2z"/><path d="M5 20.5A1.5 1.5 0 0 0 6.5 22H19v-3.5"/><path d="M9 7.5h6"/></symbol><symbol id="i-rules" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="3" width="15" height="18" rx="2.6"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></symbol><symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.6 2.55 5.17 5.7.83-4.12 4.02.97 5.68L12 16.6l-5.1 2.7.97-5.68L3.75 9.6l5.7-.83z"/></symbol><symbol id="i-pods" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.1"/><path d="M6.6 19.5a5.4 5.4 0 0 1 10.8 0"/><circle cx="5" cy="10" r="2.1"/><circle cx="19" cy="10" r="2.1"/><path d="M1.9 18.2a3.4 3.4 0 0 1 3.9-3.1M22.1 18.2a3.4 3.4 0 0 0-3.9-3.1"/></symbol><symbol id="i-person" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.2" r="3.8"/><path d="M4.8 20.5a7.2 7.2 0 0 1 14.4 0"/></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol><symbol id="i-duplicate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.4"/><path d="M15.5 8.5V6.4A2.4 2.4 0 0 0 13.1 4H6.4A2.4 2.4 0 0 0 4 6.4v6.7a2.4 2.4 0 0 0 2.4 2.4h2.1"/></symbol><symbol id="i-dollar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M16.3 7.6c0-1.6-1.9-2.9-4.3-2.9S7.7 6 7.7 7.6c0 1.7 1.6 2.5 4.3 3.1s4.3 1.5 4.3 3.3c0 1.7-1.9 3.1-4.3 3.1s-4.3-1.3-4.3-3"/></symbol><symbol id="i-export" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.5V3.5M8 7.3l4-3.8 4 3.8"/><path d="M8.5 10H7a2.5 2.5 0 0 0-2.5 2.5v6A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5v-6A2.5 2.5 0 0 0 17 10h-1.5"/></symbol><symbol id="i-import" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M8 10.7l4 3.8 4-3.8"/><path d="M8.5 10H7a2.5 2.5 0 0 0-2.5 2.5v6A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5v-6A2.5 2.5 0 0 0 17 10h-1.5"/></symbol><symbol id="i-viewfinder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5V6.2A2.2 2.2 0 0 1 6.2 4h2.3M15.5 4h2.3A2.2 2.2 0 0 1 20 6.2v2.3M20 15.5v2.3a2.2 2.2 0 0 1-2.2 2.2h-2.3M8.5 20H6.2A2.2 2.2 0 0 1 4 17.8v-2.3"/><rect x="9" y="7.5" width="6" height="9" rx="1.2"/></symbol><symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13l-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></symbol><symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3.8 12a8.2 8.2 0 1 0 2.4-5.8"/><path d="M3.5 4.5v4h4"/><path d="M12 8v4.2l2.8 1.8"/></symbol><symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13.2 2.8 5 13.2h6.6l-1 8 8.4-10.6h-6.6z"/></symbol><symbol id="i-drop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2s6.2 6.4 6.2 11.1a6.2 6.2 0 0 1-12.4 0C5.8 9.6 12 3.2 12 3.2z"/></symbol><symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 13.8a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.1 1.1"/><path d="M13.8 10.2a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.1-1.1"/></symbol><symbol id="i-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m10 3.5 1.7 4.6 4.6 1.7-4.6 1.7L10 16.1l-1.7-4.6L3.7 9.8l4.6-1.7z"/><path d="m18 13.8.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z"/></symbol><symbol id="i-find" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 10.5h6.5M4 15h5"/><circle cx="15.8" cy="14.8" r="3.6"/><path d="m18.5 17.5 2.8 2.8"/></symbol><symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M10 3.5h4M6.5 7l.9 12.3a2 2 0 0 0 2 1.9h5.2a2 2 0 0 0 2-1.9L17.5 7"/><path d="M10 11v6M14 11v6"/></symbol><symbol id="i-ellipsis-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/><circle cx="16" cy="12" r="1.1" fill="currentColor" stroke="none"/></symbol><symbol id="i-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.6 20.2 7.3v9.4L12 21.4l-8.2-4.7V7.3z"/><path d="M12 7.2 16 9.5v5L12 16.8 8 14.5v-5z"/></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 9.5 5.5 5.5 5.5-5.5"/></symbol></svg>
 
 <!-- FTU Onboarding Overlay (multi-step) -->
 <div class="ftu-overlay hidden" id="ftuOverlay">
@@ -1367,7 +1644,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
     <!-- Step 4: Playtesting -->
     <div class="ftu-step" data-ftu-step="4">
       <div class="ftu-step-title"><span class="ftu-step-icon">🎮</span> Playtest Your Deck</div>
-      <div class="ftu-step-desc">Find it in <b>More > Playtest</b></div>
+      <div class="ftu-step-desc">Find it under <b>Playtest</b> in the sidebar (on phones: <b>More > Playtest</b>)</div>
       <div class="ftu-features">
         <div class="ftu-feat"><span class="ftu-feat-icon">🃏</span><div><h4>Goldfish (Solo)</h4><p>Practice draws, mulligans, and combos against no opponent</p></div></div>
         <div class="ftu-feat"><span class="ftu-feat-icon">🤖</span><div><h4>AI Opponent</h4><p>Play against an AI that pilots one of your decks</p></div></div>
@@ -1384,7 +1661,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
     <!-- Step 5: Social & Tracking -->
     <div class="ftu-step" data-ftu-step="5">
       <div class="ftu-step-title"><span class="ftu-step-icon">👥</span> Pods, Trades & More</div>
-      <div class="ftu-step-desc">Social features in the <b>More</b> menu</div>
+      <div class="ftu-step-desc">Under <b>Play</b> in the sidebar (on phones: the <b>More</b> menu)</div>
       <div class="ftu-features">
         <div class="ftu-feat"><span class="ftu-feat-icon">🏠</span><div><h4>Playgroups</h4><p>Create pods, invite friends, track game history and win rates</p></div></div>
         <div class="ftu-feat"><span class="ftu-feat-icon">🔄</span><div><h4>Trade Matching</h4><p>Auto-find trades: your inventory vs. their wishlist</p></div></div>
@@ -1423,52 +1700,76 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 </div>
 
 <header class="app-header">
-  <h1>MTG Commander KB <span id="deckNameHeader">Wretched Ranks</span><button class="profile-btn" id="profileBtn" onclick="openProfile()" title="Profile &amp; sync">Sign in</button></h1>
-  <div class="nav-tabs" id="navTabs">
-    <button class="nav-tab active" data-tab="deck"><span class="tab-ico">🃏</span><span class="tab-lbl">My Deck</span></button>
-    <button class="nav-tab" data-tab="inventory" id="invTab"><span class="tab-ico">📦</span><span class="tab-lbl">Inventory</span><span class="inv-badge" id="invCount">0</span></button>
-    <button class="nav-tab nav-cam" data-tab="scan" id="scanTab" title="Scan cards with the camera"><span class="tab-ico"><svg class="cam-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.1 3.5c-.65 0-1.25.33-1.6.88L6.7 5.6H5A3.2 3.2 0 0 0 1.8 8.8v8.4A3.2 3.2 0 0 0 5 20.4h14a3.2 3.2 0 0 0 3.2-3.2V8.8A3.2 3.2 0 0 0 19 5.6h-1.7l-.8-1.22a1.9 1.9 0 0 0-1.6-.88H9.1z"/><circle class="cam-ring" cx="12" cy="13" r="4.3"/><circle class="cam-lens" cx="12" cy="13" r="2.6"/></svg></span><span class="tab-lbl">Scan</span><span class="inv-badge scan-badge" id="scanCount">0</span></button>
-    <button class="nav-tab" data-tab="compare"><span class="tab-ico">⚖️</span><span class="tab-lbl">Compare</span></button>
-    <button class="nav-tab" data-tab="search"><span class="tab-ico">🔍</span><span class="tab-lbl">Search</span></button>
-    <button class="nav-tab nav-more" data-tab="more" id="moreTab" aria-haspopup="true" aria-expanded="false"><span class="tab-ico">⋯</span><span class="tab-lbl">More</span><span class="inv-badge more-badge" id="moreBadge">0</span></button>
+  <div class="app-bar">
+    <h1 class="brand"><span class="brand-mark"><svg class="ico" aria-hidden="true"><use href="#i-brand"/></svg></span><span class="brand-name">Commander <em>KB</em></span></h1>
+    <span class="deck-chip" id="deckNameHeader">Wretched Ranks</span>
+    <button class="profile-btn" id="profileBtn" onclick="openProfile()" title="Profile &amp; sync">Sign in</button>
   </div>
+  <nav class="nav-tabs" id="navTabs" aria-label="Sections">
+    <div class="nav-section">Deck</div>
+    <button class="nav-tab active" data-tab="deck"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-deck"/></svg></span><span class="tab-lbl">My Deck</span></button>
+    <button class="nav-tab" data-tab="inventory" id="invTab"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-inventory"/></svg></span><span class="tab-lbl">Inventory</span><span class="inv-badge" id="invCount">0</span></button>
+    <button class="nav-tab nav-cam" data-tab="scan" id="scanTab" title="Scan cards with the camera"><span class="tab-ico"><svg class="cam-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.1 3.5c-.65 0-1.25.33-1.6.88L6.7 5.6H5A3.2 3.2 0 0 0 1.8 8.8v8.4A3.2 3.2 0 0 0 5 20.4h14a3.2 3.2 0 0 0 3.2-3.2V8.8A3.2 3.2 0 0 0 19 5.6h-1.7l-.8-1.22a1.9 1.9 0 0 0-1.6-.88H9.1z"/><circle class="cam-ring" cx="12" cy="13" r="4.3"/><circle class="cam-lens" cx="12" cy="13" r="2.6"/></svg><svg class="ico ico-side" aria-hidden="true"><use href="#i-camera"/></svg></span><span class="tab-lbl">Scan</span><span class="inv-badge scan-badge" id="scanCount">0</span></button>
+    <button class="nav-tab" data-tab="compare"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-compare"/></svg></span><span class="tab-lbl">Compare</span></button>
+    <button class="nav-tab" data-tab="search"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-search"/></svg></span><span class="tab-lbl">Search</span></button>
+    <button class="nav-tab nav-more" data-tab="more" id="moreTab" aria-haspopup="true" aria-expanded="false"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-more"/></svg></span><span class="tab-lbl">More</span><span class="inv-badge more-badge" id="moreBadge">0</span></button>
+    <button class="nav-tab nav-desk" data-tab="wishlist"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg></span><span class="tab-lbl">Wishlist</span><span class="inv-badge wish-badge" id="wishCountSide">0</span></button>
+    <div class="nav-section">Discover</div>
+    <div class="nav-section">Play</div>
+    <button class="nav-tab nav-desk" data-tab="draw"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg></span><span class="tab-lbl">Playtest</span></button>
+    <button class="nav-tab nav-desk" data-tab="pods"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-pods"/></svg></span><span class="tab-lbl">Pods</span></button>
+    <div class="nav-section">Learn</div>
+    <button class="nav-tab nav-desk" data-tab="keywords"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg></span><span class="tab-lbl">Keywords</span></button>
+    <button class="nav-tab nav-desk" data-tab="rules"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-rules"/></svg></span><span class="tab-lbl">Rules</span></button>
+  </nav>
 </header>
 
 <!-- MORE MENU (Test Draw, Keywords, Rules, Strategy, Wishlist) -->
 <div class="more-menu" id="moreMenu" hidden>
-  <button class="more-item" data-tab="draw"><span class="tab-ico">🎮</span>Playtest</button>
-  <button class="more-item" data-tab="keywords"><span class="tab-ico">📖</span>Keywords</button>
-  <button class="more-item" data-tab="rules"><span class="tab-ico">📜</span>Rules</button>
-  <button class="more-item" data-tab="wishlist" id="wishTab"><span class="tab-ico">⭐</span>Wishlist<span class="inv-badge wish-badge" id="wishCount">0</span></button>
-  <button class="more-item" data-tab="pods"><span class="tab-ico">👥</span>Pods</button>
+  <button class="more-item" data-tab="draw"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg></span>Playtest</button>
+  <button class="more-item" data-tab="keywords"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-book"/></svg></span>Keywords</button>
+  <button class="more-item" data-tab="rules"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-rules"/></svg></span>Rules</button>
+  <button class="more-item" data-tab="wishlist" id="wishTab"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg></span>Wishlist<span class="inv-badge wish-badge" id="wishCount">0</span></button>
+  <button class="more-item" data-tab="pods"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-pods"/></svg></span>Pods</button>
   <div style="border-top:1px solid var(--line-2);margin:4px 0"></div>
-  <button class="more-item" id="moreProfile" onclick="openProfile();closeMore()"><span class="tab-ico">👤</span><span id="moreProfileLabel">Sign in</span></button>
+  <button class="more-item" id="moreProfile" onclick="openProfile();closeMore()"><span class="tab-ico"><svg class="ico" aria-hidden="true"><use href="#i-person"/></svg></span><span id="moreProfileLabel">Sign in</span></button>
 </div>
 
 <main>
   <!-- MY DECK TAB -->
   <div id="tab-deck" class="tab-content active">
     <div class="deck-toolbar">
-      <select id="deckSelect" onchange="switchDeck(this.value)" aria-label="Active deck"></select>
-      <div class="deck-actions">
-        <button class="btn-sm btn-primary" onclick="newDeck()">+ New</button>
-        <button class="btn-sm" onclick="renameDeck()">Rename</button>
-        <button class="btn-sm" onclick="duplicateDeck()">Duplicate</button>
-        <button class="btn-sm" onclick="setDeckCost()">Cost</button>
-        <button class="btn-sm" onclick="exportDeck()">Export</button>
-        <button class="btn-sm" onclick="toggleImport()">Import</button>
-        <button class="btn-sm" onclick="startDeckScan()">📷 Scan deck</button>
-        <button class="btn-sm" id="strategyBtn" onclick="toggleStrategy()">Strategy</button>
-        <button class="btn-sm" id="historyBtn" onclick="toggleHistory()">📜 History</button>
-        <button class="btn-sm" id="powerBtn" onclick="togglePowerPanel()">⚡ Power</button>
-        <button class="btn-sm" id="manaBtn" onclick="toggleManaPanel()">🌊 Mana</button>
-        <button class="btn-sm" id="comboBtn" onclick="toggleComboPanel()">🔗 Combos</button>
-        <button class="btn-sm" id="suggestBtn" onclick="toggleSuggestPanel()">💡 Suggest</button>
-        <button class="btn-sm" id="finderBtn" onclick="toggleFinderPanel()">🔍 Find Card</button>
-        <button class="btn-sm" id="shareBtn" onclick="shareDeck()">Share deck</button>
-        <button class="btn-sm" id="copyLinkBtn" onclick="copyDeckLink()">Copy Deck URL</button>
-        <button class="btn-sm" id="shareUrlBtn" onclick="shareDeckUrl()" style="display:none">Share URL…</button>
-        <button class="btn-sm btn-sm-danger" onclick="deleteDeck()">Delete</button>
+      <div class="deck-head">
+        <div class="deck-title-wrap">
+          <div class="eyebrow">Commander deck</div>
+          <div class="deck-select-wrap"><select id="deckSelect" class="deck-select" onchange="switchDeck(this.value)" aria-label="Active deck"></select><svg class="ico deck-select-chev" aria-hidden="true"><use href="#i-chevron-down"/></svg></div>
+        </div>
+        <div class="deck-primary">
+          <button class="btn-sm btn-primary" onclick="newDeck()"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg><span>New</span></button>
+          <button class="btn-sm" onclick="toggleImport()" aria-label="Import" title="Import"><svg class="ico" aria-hidden="true"><use href="#i-import"/></svg><span>Import</span></button>
+          <button class="btn-sm" onclick="exportDeck()" aria-label="Export" title="Export"><svg class="ico" aria-hidden="true"><use href="#i-export"/></svg><span>Export</span></button>
+          <button class="btn-sm" id="shareBtn" onclick="shareDeck()" aria-label="Share deck" title="Share deck"><svg class="ico" aria-hidden="true"><use href="#i-link"/></svg><span>Share deck</span></button>
+          <button class="btn-sm btn-icon" id="deckMoreBtn" onclick="toggleDeckMenu(event)" aria-label="More deck actions" aria-haspopup="true" title="More"><svg class="ico" aria-hidden="true"><use href="#i-ellipsis-circle"/></svg></button>
+        </div>
+      </div>
+      <div class="deck-actions deck-tools" role="toolbar" aria-label="Deck tools">
+        <button class="btn-sm" id="suggestBtn" onclick="toggleSuggestPanel()"><svg class="ico" aria-hidden="true"><use href="#i-sparkles"/></svg><span>Suggest</span></button>
+        <button class="btn-sm" id="finderBtn" onclick="toggleFinderPanel()"><svg class="ico" aria-hidden="true"><use href="#i-find"/></svg><span>Find card</span></button>
+        <button class="btn-sm" id="powerBtn" onclick="togglePowerPanel()"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg><span>Power</span></button>
+        <button class="btn-sm" id="manaBtn" onclick="toggleManaPanel()"><svg class="ico" aria-hidden="true"><use href="#i-drop"/></svg><span>Mana</span></button>
+        <button class="btn-sm" id="comboBtn" onclick="toggleComboPanel()"><svg class="ico" aria-hidden="true"><use href="#i-link"/></svg><span>Combos</span></button>
+        <button class="btn-sm" id="strategyBtn" onclick="toggleStrategy()"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><span>Strategy</span></button>
+        <button class="btn-sm" id="historyBtn" onclick="toggleHistory()"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg><span>History</span></button>
+        <button class="btn-sm" onclick="startDeckScan()"><svg class="ico" aria-hidden="true"><use href="#i-viewfinder"/></svg><span>Scan deck</span></button>
+      </div>
+      <div class="menu-pop" id="deckMenu" hidden>
+        <button class="menu-item" onclick="closeDeckMenu();renameDeck()"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg><span>Rename</span></button>
+        <button class="menu-item" onclick="closeDeckMenu();duplicateDeck()"><svg class="ico" aria-hidden="true"><use href="#i-duplicate"/></svg><span>Duplicate</span></button>
+        <button class="menu-item" onclick="closeDeckMenu();setDeckCost()"><svg class="ico" aria-hidden="true"><use href="#i-dollar"/></svg><span>Set deck cost</span></button>
+        <button class="menu-item" id="copyLinkBtn" onclick="closeDeckMenu();copyDeckLink()"><svg class="ico" aria-hidden="true"><use href="#i-link"/></svg><span>Copy deck URL</span></button>
+        <button class="menu-item" id="shareUrlBtn" onclick="closeDeckMenu();shareDeckUrl()" style="display:none"><svg class="ico" aria-hidden="true"><use href="#i-export"/></svg><span>Share URL…</span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item danger" onclick="closeDeckMenu();deleteDeck()"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg><span>Delete deck</span></button>
       </div>
     </div>
     <textarea class="deck-desc" id="deckDesc" rows="2" placeholder="Describe this deck: what it specializes in, how it wins, what to mulligan for…" oninput="deckDescChanged()"></textarea>
@@ -1555,9 +1856,9 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
     <h2 class="section-title">Scan Cards</h2>
     <p class="section-subtitle">Photograph cards, singly or several at a time. Every card found is listed; untick anything wrong, then add them all at once. Photos stay here until you add or remove them.</p>
     <div class="scan-controls">
-      <button class="btn-photo" onclick="openScanCamera()">📷 Take photo</button>
-      <button class="btn-photo" onclick="lsOpen()" style="background:linear-gradient(135deg,var(--purple-deep),var(--purple));border-color:var(--purple)">📹 Live Scan</button>
-      <label class="btn-photo" for="scanGallery">🖼 Choose photos</label>
+      <button class="btn-photo" onclick="openScanCamera()"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Take photo</button>
+      <button class="btn-photo btn-photo-primary" onclick="lsOpen()"><svg class="ico" aria-hidden="true"><use href="#i-viewfinder"/></svg>Live scan</button>
+      <label class="btn-photo" for="scanGallery"><svg class="ico" aria-hidden="true"><use href="#i-import"/></svg>Choose photos</label>
       <button class="btn-sm" id="scanGuideBtn" onclick="toggleScanGuide()">How to scan a whole deck</button>
       <input type="file" id="scanCamera" accept="image/*" capture="environment" hidden>
       <input type="file" id="scanGallery" accept="image/*" multiple hidden>
@@ -1629,8 +1930,8 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
     <h2 class="section-title">Search Cards (Scryfall)</h2>
     <p class="section-subtitle">Search for any Magic card, or snap a photo of one. Tap a card to see details or add it to your deck, inventory or wishlist.</p>
     <div class="photo-row">
-      <label class="btn-photo" id="photoBtn" for="photoInput">📷 Take a photo</label>
-      <label class="btn-photo" id="photoUploadBtn" for="photoUpload">🖼 Upload photo</label>
+      <label class="btn-photo" id="photoBtn" for="photoInput"><svg class="ico" aria-hidden="true"><use href="#i-camera"/></svg>Take a photo</label>
+      <label class="btn-photo" id="photoUploadBtn" for="photoUpload"><svg class="ico" aria-hidden="true"><use href="#i-import"/></svg>Upload photo</label>
       <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
       <input type="file" id="photoUpload" accept="image/*" multiple hidden>
       <span class="api-chip" id="apiChip"></span>
@@ -2017,6 +2318,32 @@ let activeColorFilter = 'any';
 let apiStatus = { available: false, db: false, identify: false, compare: false };
 const cardCache = new Map(); // lowercase name -> normalized card record
 
+function ico(name, cls) { return `<svg class="${cls || 'ico'}" aria-hidden="true"><use href="#i-${name}"/></svg>`; }
+function toggleDeckMenu(e) {
+  if (e) e.stopPropagation();
+  const m = document.getElementById('deckMenu');
+  if (!m.hidden) { closeDeckMenu(); return; }
+  m.hidden = false;
+  const r = document.getElementById('deckMoreBtn').getBoundingClientRect();
+  const w = m.offsetWidth;
+  m.style.top = Math.round(r.bottom + 8) + 'px';
+  m.style.left = Math.round(Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8))) + 'px';
+}
+const DECK_TOOL_PANELS = { suggestBtn: 'suggestPanel', finderBtn: 'finderPanel', powerBtn: 'powerPanel', manaBtn: 'manaPanel', comboBtn: 'comboPanel', strategyBtn: 'strategyPanel', historyBtn: 'historyPanel' };
+function syncDeckTools() {
+  for (const [b, p] of Object.entries(DECK_TOOL_PANELS)) {
+    const btn = document.getElementById(b), panel = document.getElementById(p);
+    if (!btn || !panel) continue;
+    const cs = getComputedStyle(panel);
+    const open = panel.classList.contains('open') || (cs.position !== 'fixed' && cs.display !== 'none' && panel.offsetHeight > 0);
+    btn.classList.toggle('on', open);
+  }
+}
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.deck-tools, .suggest-panel, .finder-panel, .power-panel, .mana-panel, .combo-panel, .history-panel, .strategy-panel')) setTimeout(syncDeckTools, 60); });
+function closeDeckMenu() { const m = document.getElementById('deckMenu'); if (m) m.hidden = true; }
+document.addEventListener('click', e => { const m = document.getElementById('deckMenu'); if (m && !m.hidden && !m.contains(e.target)) closeDeckMenu(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDeckMenu(); });
+window.addEventListener('resize', () => closeDeckMenu());
 function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
 function escapeStr(s) { return String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;'); }
@@ -2101,7 +2428,10 @@ function saveWishlist() { persist(); }
 
 function updateBadges() {
   document.getElementById('invCount').textContent = cardCount(currentInventory);
+  document.getElementById('invCount').toggleAttribute('data-zero', !cardCount(currentInventory));
   document.getElementById('wishCount').textContent = state.wishlist.length;
+  document.getElementById('wishCount').toggleAttribute('data-zero', !state.wishlist.length);
+  const wcs = document.getElementById('wishCountSide'); if (wcs) { wcs.textContent = state.wishlist.length; wcs.toggleAttribute('data-zero', !state.wishlist.length); }
   const mb = document.getElementById('moreBadge');
   mb.textContent = state.wishlist.length;
   mb.style.display = state.wishlist.length ? '' : 'none';
@@ -2411,7 +2741,7 @@ function renderDeckSelect() {
   document.getElementById('deckNameHeader').textContent = activeDeck().name;
   document.title = `${activeDeck().name} · MTG Commander KB`;
   const shareBtn = document.getElementById('shareBtn');
-  if (shareBtn) shareBtn.textContent = activeDeck().shareId ? `Shared · ${activeDeck().shareId}` : 'Share deck';
+  if (shareBtn) shareBtn.innerHTML = ico('link') + `<span>${activeDeck().shareId ? 'Shared · ' + activeDeck().shareId : 'Share deck'}</span>`;
   const shareUrlBtn = document.getElementById('shareUrlBtn');
   if (shareUrlBtn) shareUrlBtn.style.display = navigator.share ? '' : 'none';
   const desc = document.getElementById('deckDesc');
@@ -3896,7 +4226,7 @@ function renderShoppingList(container) {
   panel.className = 'shop-panel';
   panel.innerHTML = `
     <div class="shop-header" onclick="this.querySelector('.shop-arrow').classList.toggle('open');this.nextElementSibling.classList.toggle('open')">
-      <h3>🛒 Shopping List (${missing.length} card${missing.length === 1 ? '' : 's'})</h3>
+      <h3>Shopping list (${missing.length} card${missing.length === 1 ? '' : 's'})</h3>
       <span class="shop-total">${totalCost > 0 ? money(totalCost) : '—'}${unpriced ? ` +${unpriced}?` : ''}</span>
       <span class="shop-arrow">▼</span>
     </div>
@@ -6053,9 +6383,10 @@ function ptInit() {
   if (!el) return;
   if (!pt) {
     el.innerHTML = `<div style="text-align:center;padding:30px 0">
-      <button class="pt-btn-start" style="padding:14px 32px;font-size:1rem" onclick="ptStartGame()">🎮 Start New Game</button>
-      <button class="ai-btn-danger" style="padding:14px 32px;font-size:1rem;border-radius:var(--pill);margin-left:8px" onclick="aiPickOpponentDeck()">🤖 Play vs AI</button>
-      <p style="font-size:.82rem;color:var(--text-muted);margin-top:10px">Goldfish solo or play against an AI opponent that fights back.</p>
+      <div class="pt-start-grid">
+        <button class="pt-start-card" onclick="ptStartGame()"><span class="pt-start-ico">${ico('play')}</span><span class="pt-start-title">Goldfish</span><span class="pt-start-sub">Practice solo: draw, play and track your board</span></button>
+        <button class="pt-start-card vs" onclick="aiPickOpponentDeck()"><span class="pt-start-ico">${ico('bolt')}</span><span class="pt-start-title">Play vs AI</span><span class="pt-start-sub">1v1 Commander with real rules: mana, combat, commander tax</span></button>
+      </div>
       ${ptSavedStates.length ? '<div style="margin-top:16px"><p style="font-size:.82rem;color:var(--text-muted);margin-bottom:8px">Or load a saved game state:</p>' + ptRenderSaves() + '</div>' : ''}
     </div>`;
   } else {

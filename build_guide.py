@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate MTG Commander KB User Guide PDF"""
+"""Generate MTG Commander KB User Guide PDF with embedded screenshots"""
 
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.units import inch
@@ -8,9 +8,67 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.enums import TA_LEFT, TA_CENTER
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
-    PageBreak, KeepTogether, HRFlowable
+    PageBreak, KeepTogether, HRFlowable, Image
 )
 from reportlab.pdfgen import canvas as pdfcanvas
+import os
+
+# ── Screenshot directory ──
+SS = "screenshots"
+
+def ss_path(name):
+    """Return screenshot path if it exists, None otherwise"""
+    p = os.path.join(SS, f"{name}.png")
+    return p if os.path.exists(p) else None
+
+def screenshot(name, width=2.6*inch, caption=None):
+    """Return a list of flowables: bordered screenshot image + optional caption"""
+    p = ss_path(name)
+    if not p:
+        return []
+    items = []
+    # Create image with border via table
+    img = Image(p, width=width, height=width * 1.9)  # ~iPhone aspect ratio
+    img.hAlign = 'CENTER'
+    img_table = Table([[img]], colWidths=[width + 8])
+    img_table.setStyle(TableStyle([
+        ('BOX', (0,0), (-1,-1), 1.5, PURPLE_LIGHT),
+        ('TOPPADDING', (0,0), (-1,-1), 4),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
+        ('LEFTPADDING', (0,0), (-1,-1), 4),
+        ('RIGHTPADDING', (0,0), (-1,-1), 4),
+        ('BACKGROUND', (0,0), (-1,-1), HexColor('#1a1a2e')),
+        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
+        ('ROUNDEDCORNERS', [6,6,6,6]),
+    ]))
+    items.append(img_table)
+    if caption:
+        items.append(Paragraph(caption, sCaption))
+    items.append(Spacer(1, 8))
+    return items
+
+def screenshot_pair(name1, name2, width=2.2*inch, caption1=None, caption2=None):
+    """Two screenshots side by side"""
+    p1 = ss_path(name1)
+    p2 = ss_path(name2)
+    if not p1 or not p2:
+        # Fallback to single if one is missing
+        if p1: return screenshot(name1, width=2.6*inch, caption=caption1)
+        if p2: return screenshot(name2, width=2.6*inch, caption=caption2)
+        return []
+    img1 = Image(p1, width=width, height=width * 1.9)
+    img2 = Image(p2, width=width, height=width * 1.9)
+    cap1 = Paragraph(caption1 or "", sCaption) if caption1 else Paragraph("", sCaption)
+    cap2 = Paragraph(caption2 or "", sCaption) if caption2 else Paragraph("", sCaption)
+    t = Table([[img1, img2], [cap1, cap2]], colWidths=[width + 16, width + 16])
+    t.setStyle(TableStyle([
+        ('ALIGN', (0,0), (-1,-1), 'CENTER'),
+        ('VALIGN', (0,0), (1,0), 'TOP'),
+        ('TOPPADDING', (0,0), (-1,-1), 2),
+        ('BOTTOMPADDING', (0,0), (-1,-1), 2),
+    ]))
+    return [t, Spacer(1, 8)]
 
 # ── Colors ──
 PURPLE = HexColor('#7c3aed')
@@ -50,6 +108,8 @@ sTip = ParagraphStyle('sTip', fontName='Helvetica-Oblique', fontSize=9,
     textColor=PURPLE, leading=13, spaceAfter=6,
     leftIndent=12, borderWidth=1, borderColor=PURPLE_LIGHT,
     borderPadding=8, backColor=HexColor('#f5f3ff'))
+sCaption = ParagraphStyle('sCaption', fontName='Helvetica-Oblique', fontSize=8,
+    textColor=TEXT_MUTED, alignment=TA_CENTER, spaceAfter=4, spaceBefore=2)
 sNav = ParagraphStyle('sNav', fontName='Helvetica-Bold', fontSize=10,
     textColor=WHITE, leading=14, spaceAfter=2, alignment=TA_CENTER)
 sNavDesc = ParagraphStyle('sNavDesc', fontName='Helvetica', fontSize=8.5,
@@ -67,33 +127,6 @@ def tip(text):
 
 def bullet(text):
     return Paragraph(f"<bullet>&bull;</bullet>{text}", sBullet)
-
-def nav_cell(icon, label, desc):
-    return [
-        Paragraph(f"<font size='16'>{icon}</font>", sNav),
-        Paragraph(f"<b>{label}</b>", sNav),
-        Paragraph(desc, sNavDesc),
-    ]
-
-def section_box(title, items):
-    """Create a feature box with title and bullet items"""
-    rows = [[Paragraph(f"<b>{title}</b>", ParagraphStyle('boxHead',
-        fontName='Helvetica-Bold', fontSize=10, textColor=PURPLE_DARK))]]
-    for item in items:
-        rows.append([Paragraph(f"&bull; {item}", ParagraphStyle('boxItem',
-            fontName='Helvetica', fontSize=9, textColor=BLACK, leading=13,
-            leftIndent=10))])
-    t = Table(rows, colWidths=[5.5*inch])
-    t.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,0), HexColor('#ede9fe')),
-        ('BACKGROUND', (0,1), (-1,-1), WHITE),
-        ('BOX', (0,0), (-1,-1), 0.5, PURPLE_LIGHT),
-        ('TOPPADDING', (0,0), (-1,-1), 4),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 4),
-        ('LEFTPADDING', (0,0), (-1,-1), 10),
-        ('RIGHTPADDING', (0,0), (-1,-1), 10),
-    ]))
-    return t
 
 class FooterCanvas(pdfcanvas.Canvas):
     def __init__(self, *args, **kwargs):
@@ -124,36 +157,18 @@ def build():
     # ════════════════════════════════════════════
     # COVER PAGE
     # ════════════════════════════════════════════
-    story.append(Spacer(1, 1.5*inch))
+    story.append(Spacer(1, 0.6*inch))
     story.append(Paragraph("MTG Commander KB", sTitle))
     story.append(Paragraph("User Guide", ParagraphStyle('sub2',
         fontName='Helvetica', fontSize=18, textColor=GOLD, alignment=TA_CENTER, spaceAfter=8)))
     story.append(Paragraph("Your personal Commander deck companion", sSubtitle))
     story.append(hr())
-    story.append(Spacer(1, 0.3*inch))
+    story.append(Spacer(1, 0.2*inch))
 
-    # Nav overview table
-    nav_data = [
-        [Paragraph("<font size='14'>&#x1F0CF;</font><br/><b>My Deck</b><br/><font size='8' color='#6b7280'>Build, analyze, optimize</font>", sNav),
-         Paragraph("<font size='14'>&#x1F4E6;</font><br/><b>Inventory</b><br/><font size='8' color='#6b7280'>Cards you own</font>", sNav),
-         Paragraph("<font size='14'>&#x1F4F7;</font><br/><b>Scan</b><br/><font size='8' color='#6b7280'>Photo card lookup</font>", sNav)],
-        [Paragraph("<font size='14'>&#x2696;</font><br/><b>Compare</b><br/><font size='8' color='#6b7280'>Side-by-side cards</font>", sNav),
-         Paragraph("<font size='14'>&#x1F50D;</font><br/><b>Search</b><br/><font size='8' color='#6b7280'>Find any card</font>", sNav),
-         Paragraph("<font size='14'>&#x22EF;</font><br/><b>More</b><br/><font size='8' color='#6b7280'>Playtest, Pods, Rules</font>", sNav)],
-    ]
-    nav_table = Table(nav_data, colWidths=[W/3]*3, rowHeights=[0.9*inch]*2)
-    nav_table.setStyle(TableStyle([
-        ('BACKGROUND', (0,0), (-1,-1), SURFACE),
-        ('BOX', (0,0), (-1,-1), 1, PURPLE),
-        ('INNERGRID', (0,0), (-1,-1), 0.5, PURPLE_LIGHT),
-        ('VALIGN', (0,0), (-1,-1), 'MIDDLE'),
-        ('TOPPADDING', (0,0), (-1,-1), 8),
-        ('BOTTOMPADDING', (0,0), (-1,-1), 8),
-        ('ROUNDEDCORNERS', [8,8,8,8]),
-    ]))
-    story.append(nav_table)
-    story.append(Spacer(1, 0.4*inch))
+    # Cover screenshot - My Deck view
+    story += screenshot("01_my_deck", width=2.4*inch, caption="My Deck: your command center")
 
+    story.append(Spacer(1, 0.2*inch))
     story.append(Paragraph("All features available at <b>mtg.davidsaga.com</b>",
         ParagraphStyle('url', fontName='Helvetica', fontSize=11,
             textColor=PURPLE, alignment=TA_CENTER, spaceAfter=6)))
@@ -209,14 +224,24 @@ def build():
     story.append(Spacer(1, 6))
     story.append(tip("Sign in to sync your decks across devices. Without an account, data is stored locally on your device only."))
 
+    # FTU screenshots
+    story.append(Spacer(1, 8))
+    story.append(Paragraph("First-Time Walkthrough", sH2))
+    story.append(Paragraph(
+        "New users see a guided walkthrough covering all features. "
+        "Here are the first steps:", sBody))
+    story += screenshot_pair("14_ftu_welcome", "15_ftu_build",
+        caption1="Welcome screen", caption2="Deck building guide")
+
+    story.append(PageBreak())
+
     # ════════════════════════════════════════════
     # 2. NAVIGATION
     # ════════════════════════════════════════════
-    story.append(Spacer(1, 10))
     story.append(Paragraph("2. Navigation Overview", sH1))
     story.append(hr())
     story.append(Paragraph(
-        "The app has six main tabs at the top of the screen. "
+        "The app has six main tabs at the bottom of the screen. "
         "The last tab (<b>More ...</b>) opens a dropdown with additional features.", sBody))
     story.append(Spacer(1, 6))
 
@@ -246,6 +271,10 @@ def build():
     story.append(tab_table)
     story.append(Spacer(1, 6))
 
+    # More menu screenshot
+    story += screenshot("08_more_menu", width=2.4*inch, caption="The More menu reveals additional features")
+
+    story.append(Spacer(1, 6))
     more_items = [
         ["Sub-tab", "Icon", "What It Does"],
         ["Playtest", "Gamepad", "Goldfish solo or play against an AI opponent"],
@@ -282,6 +311,10 @@ def build():
         "This is your home base. It shows all cards in your active deck organized by "
         "category (creatures, lands, artifacts, etc.) or by custom tags you assign.", sBody))
 
+    # My Deck screenshots side by side
+    story += screenshot_pair("01_my_deck", "02_my_deck_cards",
+        caption1="Deck overview with stats", caption2="Card list organized by type")
+
     story.append(Paragraph("Deck Management", sH2))
     story.append(bullet("<b>Deck Selector</b> (dropdown at top): Switch between your saved decks"))
     story.append(bullet("<b>+ New</b>: Create a new deck from scratch"))
@@ -294,18 +327,16 @@ def build():
     story.append(Paragraph("Import & Export", sH2))
     story.append(Paragraph(
         "Bring decks from other platforms or share yours. Tap <b>Import</b> to open the import panel.", sBody))
+
+    # Import screenshot
+    story += screenshot("17_import", width=2.4*inch, caption="Import from text, file, or URL")
+
     story.append(bullet("<b>Paste List</b>: Paste a deck list from Moxfield, Archidekt, Arena, or MTGO. Format is auto-detected"))
     story.append(bullet("<b>File</b>: Upload .txt, .csv, .dek, or .json deck files"))
     story.append(bullet("<b>URL</b>: Paste a public Moxfield or Archidekt deck URL to import directly"))
     story.append(bullet("<b>Export</b>: Download your deck as a text file compatible with other platforms"))
     story.append(Spacer(1, 4))
     story.append(tip("You can also scan an entire physical deck using the \"Scan deck\" button, which opens batch photo mode."))
-
-    story.append(Paragraph("Card Categories", sH2))
-    story.append(Paragraph(
-        "Each card in your deck is automatically categorized by type (Creature, Land, Instant, etc.). "
-        "You can also assign custom categories like Ramp, Removal, Card Draw, Win Condition, etc. "
-        "Tap any card to open its detail modal, where you can change its category.", sBody))
 
     story.append(PageBreak())
 
@@ -317,23 +348,22 @@ def build():
     story.append(Paragraph(
         "The deck toolbar (below the deck selector) has powerful analysis and building tools. "
         "Each button opens a panel below the toolbar.", sBody))
-    story.append(Spacer(1, 6))
 
-    # Strategy
+    # Strategy screenshot
+    story += screenshot("03_strategy", width=2.4*inch, caption="Strategy guide generated from your actual deck")
+
     story.append(Paragraph("Strategy Guide", sH2))
     story.append(Paragraph(
         "Button: <b>Strategy</b>. Generates an AI-powered strategy breakdown of your deck, "
         "including win conditions, key combos, mulligan advice, and gameplay tips based on "
         "your actual card list.", sBody))
 
-    # History
     story.append(Paragraph("Deck Evolution Timeline (History)", sH2))
     story.append(Paragraph(
         "Button: <b>History</b>. Track every change to your deck over time. "
         "See which cards were added or removed, compare versions, and restore previous builds. "
         "Great for seeing how your deck evolved after playtesting.", sBody))
 
-    # Power Level
     story.append(Paragraph("Power Level & Bracket Rating", sH2))
     story.append(Paragraph(
         "Button: <b>Power</b>. Automatically rates your deck on the official Commander bracket system. "
@@ -341,28 +371,24 @@ def build():
         "you can share with your playgroup before a game.", sBody))
     story.append(tip("Use this before sitting down at a new table so everyone knows what power level to expect."))
 
-    # Mana Base
     story.append(Paragraph("Mana Base Analysis", sH2))
     story.append(Paragraph(
         "Button: <b>Mana</b>. Deep analysis of your mana base: color distribution pie chart, "
         "mana curve bar chart, land count recommendations, color pip requirements vs. sources, "
         "and suggestions for mana base improvements.", sBody))
 
-    # Combos
     story.append(Paragraph("Combo & Synergy Detection", sH2))
     story.append(Paragraph(
         "Button: <b>Combos</b>. Scans your deck for known infinite combos using the Commander Spellbook database. "
         "Also detects synergy clusters: groups of cards that work particularly well together even if they "
-        "are not infinite combos. Helps you discover interactions you might have missed.", sBody))
+        "are not infinite combos.", sBody))
 
-    # AI Suggestions
     story.append(Paragraph("AI Deck Suggestions", sH2))
     story.append(Paragraph(
         "Button: <b>Suggest</b>. Recommends cards to add to your deck based on your commander, "
         "existing cards, and strategy. Shows popular cards from EDHREC data, budget alternatives, "
-        "and cards that fill gaps in your deck (e.g., not enough removal, card draw, or ramp).", sBody))
+        "and cards that fill gaps in your deck.", sBody))
 
-    # Natural Language Card Finder
     story.append(Paragraph("Natural Language Card Finder", sH2))
     story.append(Paragraph(
         "Button: <b>Find Card</b>. Describe what you need in plain English: "
@@ -371,7 +397,6 @@ def build():
         "into a Scryfall query and shows matching cards with prices, buy links, and a proxy print option.", sBody))
     story.append(tip("This is your best tool when you know WHAT you need but not WHICH card does it."))
 
-    # Share
     story.append(Paragraph("Share & Copy Link", sH2))
     story.append(Paragraph(
         "Buttons: <b>Share deck</b> / <b>Copy Deck URL</b>. Generate a shareable link to your deck "
@@ -408,7 +433,9 @@ def build():
     story.append(Paragraph(
         "Track every MTG card you physically own, not just what is in your decks. "
         "The inventory badge on the tab shows your total card count.", sBody))
-    story.append(Spacer(1, 6))
+
+    story += screenshot("04_inventory", width=2.4*inch, caption="Your card inventory with search and totals")
+
     story.append(bullet("<b>Add cards</b>: Use the search bar at the top, or add from card detail modals"))
     story.append(bullet("<b>Quantity tracking</b>: Adjust how many copies you own"))
     story.append(bullet("<b>Total value</b>: See the estimated value of your entire collection"))
@@ -416,12 +443,16 @@ def build():
     story.append(Spacer(1, 4))
     story.append(tip("When building a deck, the app shows which cards you already own in your inventory so you know what to buy."))
 
+    story.append(PageBreak())
+
     # ════════════════════════════════════════════
     # 7. SCAN TAB & LIVE CAMERA
     # ════════════════════════════════════════════
-    story.append(Spacer(1, 10))
     story.append(Paragraph("7. Scan Tab & Live Camera Scanner", sH1))
     story.append(hr())
+
+    story += screenshot("05_scan", width=2.4*inch, caption="Scan tab: photo and live camera modes")
+
     story.append(Paragraph("Photo Scan (Batch Mode)", sH2))
     story.append(Paragraph(
         "The <b>Scan</b> tab lets you take photos of individual cards. "
@@ -441,25 +472,31 @@ def build():
     story.append(Spacer(1, 4))
     story.append(tip("Use Live Scan to quickly catalog a pile of cards. Turn on auto-scan, then slide cards under the camera one by one."))
 
-    story.append(PageBreak())
-
     # ════════════════════════════════════════════
     # 8. COMPARE TAB
     # ════════════════════════════════════════════
+    story.append(Spacer(1, 10))
     story.append(Paragraph("8. Compare Tab", sH1))
     story.append(hr())
+
+    story += screenshot("06_compare", width=2.4*inch, caption="Side-by-side card comparison")
+
     story.append(Paragraph(
         "Put two cards side by side to compare stats, abilities, mana cost, and price. "
         "Great for deciding between two similar cards for a deck slot. "
         "Search for each card using the search boxes, and the comparison view shows "
         "differences highlighted.", sBody))
 
+    story.append(PageBreak())
+
     # ════════════════════════════════════════════
     # 9. SEARCH TAB
     # ════════════════════════════════════════════
-    story.append(Spacer(1, 10))
     story.append(Paragraph("9. Search Tab", sH1))
     story.append(hr())
+
+    story += screenshot("07_search", width=2.4*inch, caption="Search Scryfall's entire card database")
+
     story.append(Paragraph(
         "Full-text search powered by Scryfall's database of every MTG card ever printed. "
         "Type a card name, keyword, or type line and get instant results with card images, "
@@ -478,6 +515,8 @@ def build():
     story.append(hr())
     story.append(Paragraph(
         "Find it: <b>More ... > Playtest</b>. Two playtesting modes to practice your deck.", sBody))
+
+    story += screenshot("09_playtest", width=2.4*inch, caption="Playtest: solo goldfish or vs AI opponent")
 
     story.append(Paragraph("Goldfish Mode (Solo)", sH2))
     story.append(Paragraph(
@@ -498,10 +537,8 @@ def build():
         "Tap <b>Play vs AI</b> on the Playtest screen to start.", sBody))
     story.append(bullet("<b>Deck picker</b>: Choose which of your decks the AI will play"))
     story.append(bullet("<b>AI turn structure</b>: The AI untaps, draws, plays lands, casts spells (prioritizing by mana cost), and attacks with creatures"))
-    story.append(bullet("<b>Combat</b>: AI blocks incoming attacks with heuristic logic (biggest blocker on biggest attacker)"))
-    story.append(bullet("<b>Spell resolution</b>: AI resolves draw, life gain, damage, and destroy effects based on card text"))
+    story.append(bullet("<b>Combat</b>: AI blocks incoming attacks with heuristic logic"))
     story.append(bullet("<b>Two-player board</b>: See both your board and the AI's side by side"))
-    story.append(bullet("<b>Game log</b>: Full play-by-play log of all actions"))
     story.append(bullet("<b>Scan cards into the game</b>: Use the camera button to scan physical cards and add them to your hand or battlefield mid-game"))
     story.append(Spacer(1, 4))
     story.append(tip("The AI opponent is great for testing if your deck can deal with pressure. Try different decks as the AI to simulate various matchups."))
@@ -513,6 +550,10 @@ def build():
     # ════════════════════════════════════════════
     story.append(Paragraph("11. Keywords, Rules & Strategy", sH1))
     story.append(hr())
+
+    story += screenshot_pair("10_keywords", "11_rules",
+        caption1="Keyword glossary", caption2="Commander rules reference")
+
     story.append(Paragraph("Keywords Glossary", sH2))
     story.append(Paragraph(
         "Find it: <b>More ... > Keywords</b>. A searchable glossary of every MTG keyword ability "
@@ -537,6 +578,9 @@ def build():
     story.append(Spacer(1, 10))
     story.append(Paragraph("12. Wishlist", sH1))
     story.append(hr())
+
+    story += screenshot("12_wishlist", width=2.4*inch, caption="Wishlist with price tracking")
+
     story.append(Paragraph(
         "Find it: <b>More ... > Wishlist</b>. Track cards you want to buy. "
         "Add cards from search results, card detail modals, or AI suggestions. "
@@ -547,12 +591,16 @@ def build():
     story.append(bullet("<b>Buy links</b>: Direct links to TCGPlayer/CardKingdom"))
     story.append(bullet("<b>Move to inventory</b>: Once purchased, move cards to your inventory"))
 
+    story.append(PageBreak())
+
     # ════════════════════════════════════════════
     # 13. PODS & PLAYGROUPS
     # ════════════════════════════════════════════
-    story.append(Spacer(1, 10))
     story.append(Paragraph("13. Pods & Playgroups", sH1))
     story.append(hr())
+
+    story += screenshot("13_pods", width=2.4*inch, caption="Create and manage playgroups")
+
     story.append(Paragraph(
         "Find it: <b>More ... > Pods</b>. Create and manage playgroups to coordinate with "
         "your Commander friends.", sBody))
@@ -563,11 +611,10 @@ def build():
     story.append(bullet("<b>Pod stats</b>: See win rates and most played commanders in your group"))
     story.append(bullet("<b>Join pods</b>: Accept invitations from other players"))
 
-    story.append(PageBreak())
-
     # ════════════════════════════════════════════
     # 14. TRADE MATCHING
     # ════════════════════════════════════════════
+    story.append(Spacer(1, 10))
     story.append(Paragraph("14. Trade Matching", sH1))
     story.append(hr())
     story.append(Paragraph(
@@ -590,17 +637,20 @@ def build():
     story.append(hr())
     story.append(Paragraph(
         "Tap the <b>Sign in</b> button in the top right corner of the header to access your profile.", sBody))
-    story.append(Spacer(1, 6))
+
+    story += screenshot("18_profile", width=2.4*inch, caption="Profile and cloud sync panel")
+
     story.append(bullet("<b>Create account</b>: Register with a username and password"))
     story.append(bullet("<b>Cloud sync</b>: Your decks, inventory, and wishlist sync to the server"))
     story.append(bullet("<b>Multi-device</b>: Access your collection from any device by signing in"))
     story.append(bullet("<b>Display name</b>: Set a display name visible to other players in your pods"))
     story.append(bullet("<b>Passcode</b>: Set a photo scan passcode for your identify API access"))
 
+    story.append(PageBreak())
+
     # ════════════════════════════════════════════
     # 16. INSTALL AS APP (PWA)
     # ════════════════════════════════════════════
-    story.append(Spacer(1, 10))
     story.append(Paragraph("16. Install as App (PWA)", sH1))
     story.append(hr())
     story.append(Paragraph(

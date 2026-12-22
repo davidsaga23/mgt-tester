@@ -11126,6 +11126,7 @@ function aiTriggerEffect(event, line, card, ctx) {
       if (kind.includes('noncreature') && aiIsCreature(sp)) return null;
       else if (/^creature/.test(kind) && !aiIsCreature(sp)) return null;
       if (kind.includes('instant or sorcery') && !(aiIsInstant(sp) || aiIsSorcery(sp))) return null;
+      else if (kind && !/noncreature|^creature|instant or sorcery/.test(kind) && !aiMatchesDesc(sp, kind, null)) return null;
       return m[2];
     }
     return m[1];
@@ -11148,10 +11149,24 @@ function aiWorstCreature(side) {
 function aiNameOf(side) { return side === 'player' ? 'You' : 'AI'; }
 
 // Turn effect text into concrete actions: [{desc, run}]
+// Count things the card defines X as: "where X is (half) the number of Zombies you control(, rounded down)",
+// "...the number of creature cards in your graveyard", "...the number of cards in your hand"
+function aiCountDefinedX(side, t) {
+  const S = aiGame[side];
+  let m = t.match(/where x is (half )?the number of ([a-z ]+?) (you control|on the battlefield|cards? in your graveyard|in your graveyard|cards? in your hand)(?:,? rounded (up|down))?/);
+  if (!m) return null;
+  const desc = m[2].replace(/\bcards?\b/g, '').trim();
+  let pool = /graveyard/.test(m[3]) ? S.graveyard : /hand/.test(m[3]) ? S.hand : /battlefield/.test(m[3]) ? [...S.battlefield, ...aiGame[aiOther(side)].battlefield] : S.battlefield;
+  let n = pool.filter(c => !desc || aiMatchesDesc(c, desc.replace(/\bcreatures\b/, 'creature'), null)).length;
+  if (m[1]) n = m[4] === 'up' ? Math.ceil(n / 2) : Math.floor(n / 2);
+  return { n, why: `X = ${n} (${m[1] ? 'half ' : ''}the number of ${m[2]} ${m[3]}${m[1] ? ', rounded ' + (m[4] || 'down') : ''})` };
+}
 function aiParseEffect(side, src, text, ctx) {
   ctx = ctx || {};
   const opp = aiOther(side);
   const t = text.toLowerCase().replace(/\([^)]*\)/g, '');
+  const defX = aiCountDefinedX(side, t);
+  if (defX) { ctx = { ...ctx, x: defX.n, xWhy: defX.why }; }
   const acts = [];
   const add = (desc, run) => acts.push({ desc, run });
   const W = aiNameOf(side), O = aiNameOf(opp);
@@ -11162,7 +11177,7 @@ function aiParseEffect(side, src, text, ctx) {
     const n = aiNum(m[2], ctx); const both = m[1] === 'each player';
     add(`${both ? 'Each player loses' : O + ' lose' + (opp === 'ai' ? 's' : '')} ${n} life`, () => { aiGame[opp].life -= n; if (both) aiGame[side].life -= n; });
   }
-  if ((m = t.match(/\byou lose (\w+) life/))) { const n = aiNum(m[1], ctx); add(`${W} lose${side === 'ai' ? 's' : ''} ${n} life`, () => { aiGame[side].life -= n; }); }
+  if ((m = t.match(/\byou lose (\w+) life/)) && m[1] !== 'the') { const n = aiNum(m[1], ctx); add(`${W} lose${side === 'ai' ? 's' : ''} ${n} life`, () => { aiGame[side].life -= n; }); }
   if ((m = t.match(/\byou gain (\w+) life/))) { const n = aiNum(m[1], ctx); add(`${W} gain${side === 'ai' ? 's' : ''} ${n} life`, () => { aiGame[side].life += n; }); }
   // Damage
   if ((m = t.match(/deals? (\w+) damage to ([a-z ,]+?)(?:\.|$| and )/))) {
@@ -11252,6 +11267,8 @@ function aiParseEffect(side, src, text, ctx) {
   if ((m = t.match(/\btap target creature(?: an opponent controls)?/)) && !/untap/.test(m[0])) {
     const v = aiBestCreature(opp, c => !c.tapped); if (v) add(`Tap ${v.name}`, () => { v.tapped = true; });
   }
+  if (defX) acts.forEach(a => { a.desc += ` [${defX.why}]`; });
+  if (defX && !acts.length) acts.push({ desc: defX.why, run: () => {} });
   if ((m = t.match(/\b(scry|surveil) (\w+)/))) { const n = aiNum(m[2], ctx); add(`${m[1].charAt(0).toUpperCase() + m[1].slice(1)} ${n} (not simulated)`, () => {}); }
   return acts;
 }
@@ -11446,8 +11463,17 @@ function aiToggleEotKw(side, u, kw) {
 const AI_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 // Automatic only where the card's own text fixes the number: "enters with three +1/+1 counters",
 // and a planeswalker's starting loyalty (306.5b). Anything that depends on a choice or a count (X) is left to you.
-function aiApplyEntryCounters(card) {
+function aiApplyEntryCounters(card, side) {
   const d = aiData(card);
+  const fe = aiOracle(card).toLowerCase().match(/enters(?: the battlefield)? with (?:a|an|one) \+1\/\+1 counter on it for each (other )?([a-z ]+?) (?:card )?(you control|in your graveyard)/);
+  if (fe && side) {
+    const S = aiGame[side];
+    const pool = fe[3] === 'you control' ? S.battlefield.filter(c => c !== card) : S.graveyard;
+    const n = pool.filter(c => aiMatchesDesc(c, fe[2], null)).length;
+    card.counters = (card.counters || 0) + n;
+    aiLogEntry(`  → ${card.name} enters with ${n} +1/+1 counter${n === 1 ? '' : 's'} (one per ${fe[2]} ${fe[3]})`);
+    return;
+  }
   if (aiIsPlaneswalker(card) && d && d.loyalty && !isNaN(parseInt(d.loyalty, 10))) card.loyalty = parseInt(d.loyalty, 10);
   const m = aiOracle(card).toLowerCase().match(/enters(?: the battlefield)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) ([+-]1\/[+-]1|[a-z]+) counters? on it/);
   if (!m) return;
@@ -11592,7 +11618,7 @@ function aiEnterBattlefield(side, card) {
   card.tapped = aiEntersTapped(card);
   card.summonSick = aiIsCreature(card);
   card.counters = card.counters || 0;
-  aiApplyEntryCounters(card);
+  aiApplyEntryCounters(card, side);
   S.battlefield.push(card);
   if (aiIsLegendary(card)) {
     const older = S.battlefield.filter(c => c !== card && c.name === card.name);
@@ -12524,8 +12550,9 @@ function arActions() {
   if (g.mode === 'discard') return { primary: { label: `Discard ${P.hand.length - 7}`, fn: '', disabled: true }, hint: 'Hand size is 7: click cards in your hand to discard.' };
   if (g.activePlayer !== 'player') return { primary: { label: "Opponent's turn", fn: '', disabled: true } };
   const canAttack = P.battlefield.some(aiCanAttack);
-  if (g.step === 'main1' && canAttack) return { primary: { label: 'Attack', fn: 'aiGoToCombat()' }, secondary: [{ label: 'End turn', fn: 'aiEndPlayerTurn()' }] };
-  return { primary: { label: 'End turn', fn: 'aiEndPlayerTurn()' } };
+  const tok = { label: '+ Token', fn: 'aiOpenTokenSheet()' };
+  if (g.step === 'main1' && canAttack) return { primary: { label: 'Attack', fn: 'aiGoToCombat()' }, secondary: [tok, { label: 'End turn', fn: 'aiEndPlayerTurn()' }] };
+  return { primary: { label: 'End turn', fn: 'aiEndPlayerTurn()' }, secondary: [tok] };
 }
 function arCenter() {
   const g = aiGame;
@@ -12539,7 +12566,7 @@ function arCenter() {
   }
   (g.reminders || []).forEach((r, i) => parts.push(`<div class="ar-trigger"><div class="ar-trigger-body"><b>${escapeHtml(r.label)} · ${escapeHtml(r.name)}</b><span>${escapeHtml(arCap(r.text))}</span>
     ${r.actions && r.actions.length ? `<small>Apply will: ${escapeHtml(r.actions.map(a => a.desc).join('; '))}</small>` : '<small>Resolve this by hand (life, ±, tokens).</small>'}</div>
-    <div class="ar-trigger-btns">${r.actions && r.actions.length ? `<button class="go" onclick="aiApplyReminder(${i})">Apply</button>` : ''}<button onclick="aiDismissReminder(${i})">${r.actions && r.actions.length ? 'Skip' : 'Done'}</button></div></div>`));
+    <div class="ar-trigger-btns">${r.actions && r.actions.length ? `<button class="go" onclick="aiApplyReminder(${i})">Apply</button>` : ''}${/token|amass/i.test(r.text) ? `<button onclick="aiOpenTokenSheet()">Tokens…</button>` : ''}<button onclick="aiDismissReminder(${i})">${r.actions && r.actions.length ? 'Skip' : 'Done'}</button></div></div>`));
   const a = arActions();
   if (a.hint) parts.push(`<div class="ar-hint">${a.hint}</div>`);
   return parts.join('');

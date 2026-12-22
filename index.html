@@ -1864,6 +1864,40 @@ body.arena-open{overflow:hidden}
   .ar-edit{opacity:.55}
   .ar-mull-card{width:28vw}
 }
+
+/* Card back (original design) and zone piles */
+.ar-cardback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:inherit;overflow:hidden;
+  background:
+    radial-gradient(ellipse 58% 40% at 50% 50%,rgba(176,150,255,.55),rgba(124,92,255,.18) 55%,transparent 72%),
+    repeating-linear-gradient(45deg,rgba(255,255,255,.045) 0 2px,transparent 2px 7px),
+    repeating-linear-gradient(-45deg,rgba(255,255,255,.03) 0 2px,transparent 2px 7px),
+    linear-gradient(160deg,#2b1f5e,#120d29 70%);
+  box-shadow:inset 0 0 0 3px #0c0a16,inset 0 0 0 4px rgba(214,196,255,.35),inset 0 0 18px rgba(0,0,0,.6)}
+.ar-cardback .ico{width:42%;height:auto;aspect-ratio:1;color:#e9e1ff;filter:drop-shadow(0 0 6px rgba(157,132,255,.9));stroke-width:1.4}
+.ar-back-card{position:relative;overflow:hidden;background:none}
+.ar-zones{display:flex;gap:8px;align-items:flex-end}
+.ar-zpile{--pw:50px;position:relative;width:var(--pw);height:calc(var(--pw)*1.395);padding:0;border:none;background:none;cursor:pointer;color:#fff;flex-shrink:0;margin-right:calc(var(--d)*1.5px)}
+.ar-zpile-card{position:absolute;inset:0;border-radius:5px;overflow:hidden;background:#1d1d27;
+  box-shadow:calc(var(--d)*1px) calc(var(--d)*1px) 0 -1px #2c2c38,calc(var(--d)*1.6px) calc(var(--d)*1.6px) 0 -1px #1f1f29,0 4px 12px rgba(0,0,0,.6);transition:transform .2s var(--spring)}
+.ar-zpile:hover .ar-zpile-card{transform:translateY(-3px)}
+.ar-zpile-card img{width:100%;height:100%;object-fit:cover;display:block}
+.ar-zpile.z-graveyard .ar-zpile-card img{filter:saturate(.75) brightness(.85)}
+.ar-zpile.z-exile:not(.empty) .ar-zpile-card::after{content:'';position:absolute;inset:0;background:linear-gradient(160deg,rgba(90,170,255,.45),rgba(30,60,140,.35));mix-blend-mode:screen}
+.ar-zpile.empty .ar-zpile-card{background:none;border:1px dashed rgba(255,255,255,.22);box-shadow:none}
+.ar-pile-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.5rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.35);text-align:center}
+.ar-zpile-count{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);z-index:2;min-width:22px;font-size:.66rem;font-weight:800;padding:1px 6px;border-radius:9px;background:#14141c;border:1px solid rgba(255,255,255,.3)}
+.ar-zpile.z-library .ar-zpile-count{background:#3a2a8c;border-color:#9d84ff}
+.ar-zpile-label{position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);font-size:.55rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.5);white-space:nowrap}
+.ar-hud .ar-piles{margin-top:14px}
+.ar-hud.opp .ar-zones{order:0}
+@media(max-width:760px){
+  .ar-zpile{--pw:30px}
+  .ar-zpile-label{display:none}
+  .ar-zpile-count{font-size:.56rem;padding:0 4px;min-width:16px;bottom:-5px}
+  .ar-zones{gap:5px}
+  .ar-hud .ar-piles{margin-top:0}
+  .ar-cardback{box-shadow:inset 0 0 0 2px #0c0a16,inset 0 0 0 3px rgba(214,196,255,.35)}
+}
 </style>
 </head>
 <body>
@@ -12503,13 +12537,10 @@ function arHud(side) {
     </div>
     <div class="ar-hud-info">
       <div class="ar-deckname">${escapeHtml(S.deckName)}</div>
-      <div class="ar-piles">
-        <button onclick="arLibrarySheet('${side}')" title="Library: mill or draw">📚 ${S.library.length}</button>
-        <span title="Hand">✋ ${S.hand.length}</span>
-        <button onclick="arShowZone('${side}','graveyard')" title="Graveyard">🪦 ${S.graveyard.length}</button>
-        <button onclick="arShowZone('${side}','exile')" title="Exile">⊘ ${S.exile.length}</button>
-        ${cmd}
+      <div class="ar-zones">
+        ${arPile(side, 'library')}${arPile(side, 'graveyard')}${arPile(side, 'exile')}
       </div>
+      <div class="ar-piles"><span title="Cards in hand">Hand ${S.hand.length}</span>${cmd}</div>
       ${pool ? `<div class="ar-pool">${pool}</div>` : ''}
     </div>
     ${S.commandZone.length ? `<div class="ar-cz">${S.commandZone.map(c => {
@@ -12536,11 +12567,32 @@ function arHand() {
     </div>`;
   }).join('');
 }
+// An original card back for the app (not the official Magic back, which is Wizards of the Coast's artwork)
+function arCardBack() { return '<div class="ar-cardback"><svg class="ico" aria-hidden="true"><use href="#i-brand"/></svg></div>'; }
+// Physical-looking piles: library face down, graveyard and exile with their top card face up
+function arPile(side, zone) {
+  const S = aiGame[side];
+  const list = S[zone];
+  const n = list.length;
+  const depth = Math.min(5, Math.ceil(n / 12));
+  const label = { library: 'Library', graveyard: 'Graveyard', exile: 'Exile' }[zone];
+  const click = zone === 'library' ? `arLibrarySheet('${side}')` : `arShowZone('${side}','${zone}')`;
+  const top = list[list.length - 1];
+  let face;
+  if (!n) face = '<div class="ar-pile-empty"></div>';
+  else if (zone === 'library') face = arCardBack();
+  else face = top.tokenData ? arFace(top) : `<img src="${cardImageUrl(top.name, 'small')}" alt="${escapeHtml(top.name)}" loading="lazy" draggable="false" onerror="imgRetry(this)">`;
+  return `<button class="ar-zpile z-${zone}${n ? '' : ' empty'}" style="--d:${depth}" onclick="${click}" title="${label}: ${n} card${n === 1 ? '' : 's'}${zone === 'library' ? ' (tap to mill or draw)' : top ? ' · top: ' + escapeHtml(top.name) : ''}" ${top && zone !== 'library' && !top.tokenData ? `data-card-name="${escapeHtml(top.name)}"` : ''}>
+    <span class="ar-zpile-card">${face}</span>
+    <span class="ar-zpile-count">${n}</span>
+    <span class="ar-zpile-label">${label}</span>
+  </button>`;
+}
 function arOppHand() {
   const n = aiGame.ai.hand.length;
   return aiGame.ai.hand.map((_, i) => {
     const off = i - (n - 1) / 2;
-    return `<div class="ar-back-card" style="--r:${-off * 3}deg;--y:${-Math.abs(off) * Math.abs(off) * .8}px"></div>`;
+    return `<div class="ar-back-card" style="--r:${-off * 3}deg;--y:${-Math.abs(off) * Math.abs(off) * .8}px">${arCardBack()}</div>`;
   }).join('');
 }
 function arPhaseLadder() {

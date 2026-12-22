@@ -3620,9 +3620,6 @@ function clearCardFilters(scope) {
 // ==================== DECK TAB ====================
 function renderDeckTab() {
   const totalCards = cardCount(currentDeck);
-  const creatures = cardCount(currentDeck.filter(c => c.type === 'creature'));
-  const lands = cardCount(currentDeck.filter(c => c.type === 'land'));
-  const spells = totalCards - creatures - lands;
 
   const deck = activeDeck();
   const invested = deckInvested(deck);
@@ -3640,12 +3637,18 @@ function renderDeckTab() {
     roiBadge = `<div class="roi-badge ${cls}">${sign}${pct}% ROI</div>`;
   }
 
+  // Build type breakdown: count every TYPE_GROUPS entry
+  const typeCounts = TYPE_GROUPS.map(t => ({
+    label: t.label, count: cardCount(currentDeck.filter(c => c.type === t.key))
+  })).filter(t => t.count > 0);
+  const typeSum = typeCounts.reduce((s, t) => s + t.count, 0);
+
   const stats = document.getElementById('deckStats');
-  stats.innerHTML = `
-    <div class="stat-box"><div class="stat-num">${totalCards}</div><div class="stat-desc">Total Cards</div></div>
-    <div class="stat-box"><div class="stat-num">${creatures}</div><div class="stat-desc">Creatures</div></div>
-    <div class="stat-box"><div class="stat-num">${spells}</div><div class="stat-desc">Spells</div></div>
-    <div class="stat-box"><div class="stat-num">${lands}</div><div class="stat-desc">Lands</div></div>
+  let statsHtml = `<div class="stat-box"><div class="stat-num">${totalCards}</div><div class="stat-desc">Total Cards</div></div>`;
+  for (const t of typeCounts) {
+    statsHtml += `<div class="stat-box"><div class="stat-num">${t.count}</div><div class="stat-desc">${t.label}</div></div>`;
+  }
+  statsHtml += `
     <div class="stat-box stat-action" onclick="setDeckCost()" title="What you paid for this deck">
       <div class="stat-num money">${invested > 0 ? money(invested) : '—'}</div>
       <div class="stat-desc">${investedDesc}</div>
@@ -3656,6 +3659,7 @@ function renderDeckTab() {
       ${roiBadge}
     </div>
   `;
+  stats.innerHTML = statsHtml;
 
   const deckCountEl = document.createElement('div');
   if (totalCards === 100) {

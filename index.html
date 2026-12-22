@@ -1627,6 +1627,243 @@ body::before{background:
 .tk-kws label{font-size:.72rem;display:flex;align-items:center;gap:4px;background:var(--surface-2);padding:4px 8px;border-radius:var(--pill);text-transform:capitalize}
 .cs-kws button{font-size:.72rem;padding:5px 10px;border-radius:var(--pill);border:1px solid var(--line-2);background:var(--surface-2);color:var(--text-muted);cursor:pointer;text-transform:capitalize}
 .cs-kws button.on{background:#d99a1e;color:#1a1200;border-color:transparent;font-weight:700}
+
+/* ===================== ARENA MATCH VIEW ===================== */
+body.arena-open{overflow:hidden}
+.arena{position:fixed;inset:0;z-index:180;color:#fff;user-select:none;-webkit-user-select:none;overflow:hidden;
+  --cw:clamp(62px,5.4vw,104px);--lw:calc(var(--cw)*.78);--hw:clamp(92px,7.6vw,138px);
+  background:
+    radial-gradient(1200px 420px at 50% 100%,rgba(124,92,255,.16),transparent 70%),
+    radial-gradient(1200px 420px at 50% 0%,rgba(255,80,70,.10),transparent 70%),
+    radial-gradient(900px 600px at 50% 50%,#1b1b26,#0b0b10 75%);
+  display:grid;grid-template-columns:230px 1fr 200px;
+  grid-template-rows:44px minmax(0,1fr) auto minmax(0,1fr) calc(var(--hw)*1.06);
+  grid-template-areas:"top top top" "ohud obf phase" "mid mid phase" "yhud ybf act" "yhud hand act"}
+.arena[hidden]{display:none}
+.arena::before{content:'';position:absolute;left:230px;right:200px;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);pointer-events:none}
+.ar-top{grid-area:top;display:flex;align-items:center;justify-content:space-between;padding:6px 12px;z-index:3}
+.ar-title{font-size:.82rem;font-weight:700;color:rgba(255,255,255,.75);letter-spacing:.02em}
+.ar-icon-btn{width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;font-size:1rem;cursor:pointer}
+.ar-icon-btn:hover{background:rgba(255,255,255,.14)}
+
+/* Opponent hand peeking from the top edge */
+.ar-opp-hand{position:absolute;top:-38px;left:50%;transform:translateX(-50%);display:flex;z-index:2;pointer-events:none}
+.ar-back-card{width:46px;height:64px;margin:0 -9px;border-radius:5px;transform:translateY(var(--y)) rotate(var(--r));
+  background:linear-gradient(145deg,#3b2a6b,#17112e);border:1px solid rgba(255,255,255,.22);box-shadow:0 3px 10px rgba(0,0,0,.6)}
+
+/* Player panels */
+.ar-hud{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:10px 14px;z-index:2;min-width:0}
+.ar-hud.opp{grid-area:ohud;justify-content:flex-start}
+.ar-hud.you{grid-area:yhud;justify-content:flex-end}
+.ar-avatar{position:relative;width:86px;height:86px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 35% 30%,#8a74ff,#3a2a8c 70%);box-shadow:0 0 0 3px rgba(255,255,255,.12),0 10px 30px rgba(0,0,0,.6)}
+.ar-hud.opp .ar-avatar{background:radial-gradient(circle at 35% 30%,#ff7b6e,#7a1d17 70%)}
+.ar-avatar.low{box-shadow:0 0 0 3px #ff453a,0 0 24px rgba(255,69,58,.6)}
+.ar-life{font-size:1.9rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+.ar-who{font-size:.62rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.8}
+.ar-life-btn{position:absolute;bottom:-6px;width:26px;height:26px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:#1c1c26;color:#fff;font-weight:800;cursor:pointer;opacity:0;transition:opacity .15s}
+.ar-life-btn.minus{left:-6px}.ar-life-btn.plus{right:-6px}
+.ar-avatar:hover .ar-life-btn{opacity:1}
+.ar-hud-info{display:flex;flex-direction:column;gap:5px;min-width:0}
+.ar-deckname{font-size:.74rem;font-weight:700;color:rgba(255,255,255,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:190px}
+.ar-piles{display:flex;flex-wrap:wrap;gap:5px}
+.ar-piles span,.ar-piles button{font-size:.72rem;font-weight:700;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1);color:#fff;padding:3px 7px;border-radius:8px}
+.ar-piles button{cursor:pointer}.ar-piles button:hover{background:rgba(255,255,255,.12)}
+.ar-cmd-dmg{color:#ffb02e!important}
+.ar-pool{display:flex;gap:3px;flex-wrap:wrap}
+.ar-cz{display:flex;gap:6px}
+.ar-cz-card{--cw:58px}
+.ar-tax{position:absolute;top:-6px;right:-6px;background:#ffb02e;color:#1a1200;font-size:.62rem;font-weight:800;padding:2px 5px;border-radius:8px;z-index:2}
+
+/* Battlefields */
+.ar-bf{display:flex;flex-direction:column;justify-content:center;gap:clamp(6px,1.2vh,14px);padding:4px 10px;min-height:0;z-index:1}
+.ar-bf.opp{grid-area:obf;padding-top:30px}
+.ar-bf.you{grid-area:ybf}
+.ar-row{display:flex;justify-content:center;align-items:center;gap:8px;min-height:0}
+.ar-creatures{flex-wrap:wrap;min-height:calc(var(--cw)*1.395)}
+.ar-back{justify-content:space-between;gap:20px}
+.ar-lands,.ar-others{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ar-lands{--cw:var(--lw)}
+.ar-others{--cw:var(--lw);justify-content:flex-end}
+.ar-empty{height:calc(var(--cw)*1.395)}
+
+/* Cards */
+.ar-card{position:relative;width:var(--cw);height:calc(var(--cw)*1.395);flex-shrink:0;cursor:pointer;transition:transform .22s var(--spring),width .22s var(--spring),height .22s var(--spring)}
+.ar-card-in{position:absolute;left:50%;top:50%;width:var(--cw);height:calc(var(--cw)*1.395);transform:translate(-50%,-50%);border-radius:calc(var(--cw)*.06);overflow:hidden;
+  box-shadow:0 4px 14px rgba(0,0,0,.55);background:#222;transition:transform .22s var(--spring),box-shadow .2s}
+.ar-card-in img{width:100%;height:100%;object-fit:cover;display:block}
+.ar-card:hover .ar-card-in{box-shadow:0 0 0 2px rgba(255,255,255,.6),0 8px 22px rgba(0,0,0,.6)}
+.ar-card.tapped{width:calc(var(--cw)*1.395);height:var(--cw)}
+.ar-card.tapped .ar-card-in{transform:translate(-50%,-50%) rotate(90deg);filter:brightness(.78)}
+.ar-bf.you .ar-card.attacking{transform:translateY(-22px)}
+.ar-bf.opp .ar-card.attacking{transform:translateY(22px)}
+.ar-card.attacking .ar-card-in{box-shadow:0 0 0 2px #ff5a4e,0 0 22px rgba(255,90,78,.7)}
+.ar-card.can-act .ar-card-in{box-shadow:0 0 0 2px #4fc3ff,0 0 16px rgba(79,195,255,.55)}
+.ar-card.blocking .ar-card-in{box-shadow:0 0 0 2px #ffb02e,0 0 18px rgba(255,176,46,.6)}
+.ar-card.blocking{transform:translateY(-14px)}
+.ar-card.picked .ar-card-in{box-shadow:0 0 0 3px #fff,0 0 24px rgba(255,255,255,.7)}
+.ar-card.target .ar-card-in{animation:arPulse 1s ease-in-out infinite}
+@keyframes arPulse{50%{box-shadow:0 0 0 3px #ffb02e,0 0 26px rgba(255,176,46,.9)}}
+.ar-card.mana-ready:hover .ar-card-in{box-shadow:0 0 0 2px #7bd88f,0 0 14px rgba(123,216,143,.5)}
+.ar-card.will-tap .ar-card-in{box-shadow:0 0 0 3px #7bd88f,0 0 20px rgba(123,216,143,.8);transform:translate(-50%,-50%) translateY(-6px)}
+.ar-pt{position:absolute;right:-4px;bottom:-4px;z-index:2;font-size:calc(var(--cw)*.15);min-width:calc(var(--cw)*.42);text-align:center;font-weight:800;padding:2px 5px;border-radius:6px;
+  background:#f1ece0;color:#111;box-shadow:0 2px 6px rgba(0,0,0,.6);font-variant-numeric:tabular-nums}
+.ar-pt.up{background:#3ccf6e;color:#06200f}.ar-pt.down{background:#ff6a5e;color:#2a0603}
+.ar-card.tapped .ar-pt{right:-2px;bottom:-6px}
+.ar-card .ai-chips{left:-4px;top:-4px;z-index:2}
+.ar-sick{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:.7rem;font-weight:800;color:#bfe0ff;text-shadow:0 0 6px #0a84ff;pointer-events:none;z-index:2;opacity:.85}
+.ar-kws{position:absolute;left:-4px;bottom:-4px;z-index:2;display:flex;gap:1px;background:rgba(0,0,0,.75);border-radius:6px;padding:1px 3px;font-size:.62rem;font-style:normal}
+.ar-kws i{font-style:normal}
+.ar-edit{position:absolute;top:-8px;right:-8px;z-index:3;width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,255,255,.3);background:#1c1c26;color:#fff;font-size:.75rem;font-weight:800;cursor:pointer;opacity:0;transition:opacity .15s}
+.ar-card:hover .ar-edit{opacity:1}
+.ar-pile .ar-card-in{box-shadow:3px 3px 0 -1px #2c2c38,6px 6px 0 -2px #23232d,0 4px 14px rgba(0,0,0,.55)}
+.ar-count{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);z-index:2;background:#1c1c26;border:1px solid rgba(255,255,255,.3);font-size:.68rem;font-weight:800;padding:1px 7px;border-radius:9px}
+.ar-cz-card.playable .ar-card-in,.ar-hcard.playable .ar-card-in{box-shadow:0 0 0 2px #4fc3ff,0 0 18px rgba(79,195,255,.65)}
+
+/* Center strip */
+.ar-mid{grid-area:mid;display:flex;flex-direction:column;align-items:center;gap:8px;padding:4px 10px;z-index:4;max-height:46vh;overflow-y:auto}
+.ar-hint{font-size:.78rem;font-weight:600;color:#ffd27a;background:rgba(0,0,0,.55);padding:5px 12px;border-radius:999px}
+.ar-trigger{display:flex;gap:12px;align-items:center;max-width:640px;width:100%;background:rgba(30,26,12,.9);border:1px solid rgba(255,176,46,.5);border-radius:14px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.ar-trigger-body{flex:1;display:flex;flex-direction:column;gap:2px;font-size:.8rem}
+.ar-trigger-body b{color:#ffb02e}
+.ar-trigger-body small{color:rgba(255,255,255,.6)}
+.ar-trigger-btns{display:flex;gap:6px}
+.ar-trigger-btns button{border:none;border-radius:999px;padding:7px 14px;font-weight:700;font-size:.78rem;cursor:pointer;background:rgba(255,255,255,.14);color:#fff}
+.ar-trigger-btns button.go{background:#ff8a1f;color:#1a0d00}
+.ar-reveal{background:rgba(14,14,20,.92);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:10px 12px;box-shadow:0 14px 40px rgba(0,0,0,.6);max-width:96%}
+.ar-reveal-head{display:flex;justify-content:space-between;align-items:center;gap:20px;font-size:.78rem;font-weight:700;color:rgba(255,255,255,.75);margin-bottom:8px}
+.ar-reveal-head button{border:none;border-radius:999px;padding:5px 16px;font-weight:800;background:#ff8a1f;color:#1a0d00;cursor:pointer}
+.ar-reveal-cards{display:flex;gap:10px;overflow-x:auto}
+.ar-reveal-card{--cw:clamp(70px,6vw,110px);width:var(--cw);flex-shrink:0;cursor:zoom-in;position:relative}
+.ar-reveal-card .ar-card-in{position:relative;left:auto;top:auto;transform:none}
+.ar-reveal-card small{display:block;font-size:.62rem;color:rgba(255,255,255,.65);margin-top:4px;line-height:1.25;max-height:3.6em;overflow:hidden}
+.ar-over{text-align:center;padding:22px 34px;border-radius:20px;background:rgba(10,10,16,.92);border:1px solid rgba(255,255,255,.18);box-shadow:0 20px 60px rgba(0,0,0,.7)}
+.ar-over h2{font-size:2.4rem;letter-spacing:-.03em;margin-bottom:4px}
+.ar-over.win h2{color:#ffd27a}.ar-over.lose h2{color:#ff6a5e}
+.ar-over p{color:rgba(255,255,255,.7);margin-bottom:12px}
+
+/* Hand */
+.ar-hand{grid-area:hand;display:flex;justify-content:center;align-items:flex-end;padding-bottom:0;z-index:5;min-width:0}
+.ar-hcard{position:relative;width:var(--hw);height:calc(var(--hw)*1.395);margin:0 calc(var(--hw)*-.22);flex-shrink:0;cursor:pointer;
+  transform:translateY(calc(var(--y) + var(--hw)*.28)) rotate(var(--r));transform-origin:50% 120%;transition:transform .2s var(--spring);z-index:var(--i)}
+.ar-hcard .ar-card-in{position:absolute;inset:0;transform:none;left:0;top:0;width:100%;height:100%;border-radius:calc(var(--hw)*.055)}
+.ar-hcard:hover,.ar-hcard.selected{transform:translateY(calc(var(--hw)*-.32)) rotate(0) scale(1.22);z-index:50}
+.ar-hcard.discard .ar-card-in{box-shadow:0 0 0 2px #ff5a4e}
+.ar-hand-actions{position:absolute;left:50%;top:-40px;transform:translateX(-50%);display:flex;gap:6px;z-index:60}
+.ar-hand-actions button{border:none;border-radius:999px;padding:7px 14px;font-weight:800;font-size:.78rem;background:#ff8a1f;color:#1a0d00;box-shadow:0 6px 16px rgba(0,0,0,.5);white-space:nowrap}
+.ar-hand-actions button+button{background:#2a2a36;color:#fff}
+
+/* Phase ladder and big button */
+.ar-phases{grid-area:phase;align-self:center;justify-self:end;margin-right:14px;display:flex;flex-direction:column;gap:3px;padding:10px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.08);z-index:2}
+.ar-phase-who{font-size:.66rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6);margin-bottom:4px}
+.ar-phase{display:flex;align-items:center;gap:8px;font-size:.76rem;font-weight:600;color:rgba(255,255,255,.4);padding:3px 6px;border-radius:7px}
+.ar-phase i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.2)}
+.ar-phase.on{color:#fff;background:rgba(255,138,31,.18)}
+.ar-phase.on i{background:#ff8a1f;box-shadow:0 0 10px #ff8a1f}
+.ar-phases.theirs .ar-phase.on{background:rgba(79,195,255,.18)}
+.ar-phases.theirs .ar-phase.on i{background:#4fc3ff;box-shadow:0 0 10px #4fc3ff}
+.ar-actions{grid-area:act;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;gap:8px;padding:14px 18px 22px;z-index:6}
+.ar-big{min-width:150px;padding:14px 22px;border-radius:14px;border:none;font-size:1rem;font-weight:800;letter-spacing:.01em;cursor:pointer;color:#1a0d00;
+  background:linear-gradient(180deg,#ffb04a,#ff7a12);box-shadow:0 8px 24px rgba(255,122,18,.45),inset 0 1px 0 rgba(255,255,255,.5);transition:transform .15s var(--spring)}
+.ar-big:hover{transform:translateY(-1px)}
+.ar-big:active{transform:scale(.97)}
+.ar-big:disabled{background:#3a3a46;color:rgba(255,255,255,.55);box-shadow:none;cursor:default}
+.ar-big.ghost{background:rgba(255,255,255,.1);color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,.2)}
+.ar-small{padding:8px 16px;border-radius:11px;border:1px solid rgba(255,255,255,.18);background:rgba(20,20,28,.85);color:#fff;font-weight:700;font-size:.8rem;cursor:pointer}
+.ar-small:hover{background:rgba(255,255,255,.14)}
+
+/* Arrows, log, menu, zone viewer, resume */
+.ar-arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7}
+.ar-arrows path{fill:none;stroke-width:4;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(0,0,0,.6))}
+.ar-arrows path.atk{stroke:#ff5a4e}.ar-arrows path.blk{stroke:#ffb02e}
+.ar-log{position:absolute;top:44px;right:0;bottom:0;width:min(360px,92vw);z-index:20;background:rgba(12,12,18,.96);border-left:1px solid rgba(255,255,255,.12);display:flex;flex-direction:column}
+.ar-log-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;font-weight:700;border-bottom:1px solid rgba(255,255,255,.1)}
+.ar-log-head button{background:none;border:none;color:#fff;font-size:1rem;cursor:pointer}
+.ar-log-body{flex:1;overflow-y:auto;padding:8px 14px;font-family:var(--mono);font-size:.72rem;line-height:1.55;user-select:text}
+.ar-log-body .log-ai{color:#ff8a80}.ar-log-body .log-you{color:#b4a7ff}.ar-log-body .log-turn{color:#ffd27a;font-weight:700;margin-top:6px}
+.ar-menu{z-index:400}
+.ar-zone-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:60vh;overflow-y:auto}
+.ar-zone-card img{width:100%;border-radius:6px;display:block;cursor:zoom-in}
+.ar-zone-acts button{width:100%;margin-top:4px;font-size:.68rem;padding:4px;border-radius:7px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);cursor:pointer}
+.ar-resume{text-align:center;padding:40px 10px}
+.ar-resume p{color:var(--text-muted);margin-bottom:12px}
+
+/* Mulligan */
+.ar-mull{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px}
+.ar-mull-top{position:absolute;top:10px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:center;color:rgba(255,255,255,.6);font-size:.8rem;font-weight:600}
+.ar-mull h2{font-size:1.8rem;letter-spacing:-.03em}
+.ar-mull p{color:rgba(255,255,255,.65);font-size:.9rem;text-align:center}
+.ar-mull-cards{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:1100px}
+.ar-mull-card{width:clamp(80px,11vw,150px);cursor:zoom-in;transition:transform .2s var(--spring)}
+.ar-mull-card:hover{transform:translateY(-8px)}
+.ar-mull-card img{width:100%;border-radius:8px;display:block;box-shadow:0 10px 30px rgba(0,0,0,.6)}
+.ar-mull-card.sel{opacity:.45;transform:translateY(14px)}
+.ar-mull-btns{display:flex;gap:12px;margin-top:6px}
+
+/* Phone (portrait): stacked board, hand at the bottom, button floating above it */
+@media(max-width:760px){
+  .arena{--cw:clamp(44px,12.5vw,60px);--lw:calc(var(--cw)*.8);--hw:clamp(56px,16vw,76px);
+    grid-template-columns:1fr;grid-template-rows:42px auto minmax(0,1fr) auto minmax(0,1fr) auto calc(var(--hw)*1.15);
+    grid-template-areas:"top" "ohud" "obf" "mid" "ybf" "yhud" "hand"}
+  .arena::before{left:0;right:0}
+  .ar-opp-hand{display:none}
+  .ar-hud{flex-direction:row;align-items:center;gap:10px;padding:4px 12px}
+  .ar-hud.you{justify-content:flex-start;padding-right:150px}
+  .ar-avatar{width:50px;height:50px;flex-shrink:0}
+  .ar-life{font-size:1.25rem}.ar-who{font-size:.5rem}
+  .ar-life-btn{opacity:1;width:22px;height:22px;bottom:-4px;font-size:.75rem}
+  .ar-deckname{display:none}
+  .ar-piles span,.ar-piles button{font-size:.64rem;padding:2px 5px}
+  .ar-cz{margin-left:auto}.ar-cz-card{--cw:38px}
+  .ar-bf{padding:2px 6px;gap:6px;overflow-y:auto}
+  .ar-bf.opp{padding-top:2px}
+  .ar-back{gap:8px}
+  .ar-row{gap:5px}
+  .ar-edit{opacity:.9;width:18px;height:18px;font-size:.62rem;top:-6px;right:-6px}
+  .ar-pt{font-size:.6rem;padding:1px 3px}
+  .ar-kws{display:none}
+  .ar-phases{position:absolute;top:44px;right:6px;flex-direction:row;padding:4px 6px;gap:2px;margin:0}
+  .ar-phase-who{display:none}
+  .ar-phase{font-size:0;padding:3px}
+  .ar-phase i{width:7px;height:7px}
+  .ar-phase.on{font-size:.6rem;padding:2px 6px}
+  .ar-actions{position:absolute;right:10px;bottom:calc(var(--hw)*1.15 + 8px);padding:0;grid-area:auto;flex-direction:row-reverse;align-items:center}
+  .ar-big{min-width:0;padding:11px 16px;font-size:.88rem}
+  .ar-small{padding:7px 10px;font-size:.72rem}
+  .ar-mid{max-height:34vh;padding:2px 8px}
+  .ar-trigger{flex-direction:column;align-items:stretch;padding:8px 10px}
+  .ar-trigger-btns{justify-content:flex-end}
+  .ar-hcard{margin:0 calc(var(--hw)*-.16)}
+  .ar-hcard:hover{transform:translateY(calc(var(--y) + var(--hw)*.28)) rotate(var(--r))}
+  .ar-hcard.selected{transform:translateY(calc(var(--hw)*-.55)) rotate(0) scale(1.6)}
+  .ar-hand-actions{top:-34px}
+  .ar-hand-actions button{padding:5px 10px;font-size:.62rem}
+  .ar-mull h2{font-size:1.3rem}
+  .ar-mull-card{width:27vw}
+}
+
+.arena{--cw:clamp(64px,6.4vw,122px);--hw:clamp(96px,8.4vw,150px)}
+.ar-top{justify-content:flex-start;gap:12px}
+.ar-top .ar-icon-btn:last-child{margin-left:auto}
+.ar-opp-hand{top:-44px}
+.ar-sick{top:6px;transform:translateX(-50%);background:rgba(10,132,255,.85);color:#fff;text-shadow:none;padding:1px 6px;border-radius:7px;font-size:.6rem}
+.ar-mull-card img{aspect-ratio:488/680;background:#24242e;object-fit:cover}
+.ar-focus{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px}
+.ar-focus-in{display:flex;flex-direction:column;align-items:center;gap:10px;max-width:340px;width:100%;animation:sheetPop .3s var(--spring)}
+.ar-focus-in img{width:min(72vw,300px);aspect-ratio:488/680;object-fit:cover;border-radius:14px;background:#24242e;box-shadow:0 20px 60px rgba(0,0,0,.7)}
+.ar-focus-name{font-weight:800;font-size:1rem}
+.ar-focus-name span{color:#ffd27a;font-weight:700;margin-left:6px}
+.ar-focus-why{font-size:.8rem;color:#ff9a90;text-align:center}
+.ar-focus-btns{display:flex;gap:8px;align-items:center}
+@media(max-width:760px){
+  .ar-mid{position:absolute;left:8px;right:8px;top:36%;max-height:52vh;pointer-events:none;z-index:9;grid-area:auto}
+  .ar-mid > *{pointer-events:auto}
+  .ar-reveal{max-width:100%}
+  .ar-hint{font-size:.68rem}
+  .ar-hcard.selected{transform:translateY(calc(var(--hw)*-.2)) rotate(0)}
+  .ar-edit{opacity:.55}
+  .ar-mull-card{width:28vw}
+}
 </style>
 </head>
 <body>
@@ -10731,6 +10968,242 @@ function aiMaxX(side, cost, tax) {
 
 
 
+
+// ---------- Triggered abilities & effect parser ----------
+/*
+  Triggers recognised (for permanents on the battlefield):
+  upkeep, end step, this enters, another creature enters, this dies, a creature dies,
+  this attacks, you attack, this deals combat damage to a player, you cast a spell.
+  The AI's triggers resolve automatically. Yours appear as reminders with an Apply button
+  that shows exactly what the engine will do; you can also resolve them by hand.
+  Effects understood: life loss/gain, damage, card draw, discard, mill, tokens, Treasure,
+  amass, +1/+1 counters, pump until end of turn, destroy/exile/bounce, edicts, reanimation, tap.
+  Anything else is logged so you can see the AI's card did something the engine can't apply.
+*/
+function aiReEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function aiSelfRe(card) {
+  const n = card.name.split(' // ')[0].toLowerCase();
+  const short = n.split(',')[0];
+  return `(?:this (?:creature|enchantment|artifact|land|permanent|planeswalker|token)|${aiReEsc(n)}|${aiReEsc(short)})`;
+}
+function aiAbilityLines(card) {
+  return aiOracle(card).toLowerCase().replace(/\([^)]*\)/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+}
+// Returns the effect text of a line if it triggers on this event, else null
+function aiTriggerEffect(event, line, card, ctx) {
+  const self = aiSelfRe(card);
+  const P = {
+    upkeep: [/^at the beginning of (?:your|each) upkeep, (.+)$/, /^at the beginning of each player's upkeep, (.+)$/],
+    end: [/^at the beginning of (?:your|each) end step, (.+)$/, /^at the beginning of the end step, (.+)$/],
+    etb: [new RegExp(`^when(?:ever)? ${self} enters(?: the battlefield)?, (.+)$`)],
+    'other-etb': [/^whenever another (?:nontoken )?creature (?:you control )?enters(?: the battlefield)?(?: under your control)?, (.+)$/, /^whenever a (?:nontoken )?creature (?:you control )?enters(?: the battlefield)?(?: under your control)?, (.+)$/],
+    dies: [new RegExp(`^when(?:ever)? ${self} dies, (.+)$`)],
+    'other-dies': [/^whenever (?:another|a) (?:nontoken )?creature you control dies, (.+)$/, /^whenever another creature dies, (.+)$/, /^whenever a creature dies, (.+)$/],
+    attacks: [new RegExp(`^whenever ${self} attacks, (.+)$`)],
+    'you-attack': [/^whenever you attack, (.+)$/, /^whenever one or more creatures you control attack, (.+)$/],
+    'combat-damage': [new RegExp(`^whenever ${self} deals combat damage to a player, (.+)$`)],
+    cast: [/^whenever you cast (?:a|an) ([a-z ,]*?)spell, (.+)$/]
+  }[event] || [];
+  for (const re of P) {
+    const m = line.match(re);
+    if (!m) continue;
+    if ((event === 'upkeep' || event === 'end') && /your (?:upkeep|end step)/.test(line) && ctx.active && ctx.active !== ctx.side) return null;
+    if ((event === 'other-etb' || event === 'other-dies') && ctx.card && !aiIsCreature(ctx.card)) return null;
+    if (event === 'other-dies' && /you control/.test(line) && ctx.who !== ctx.side) return null;
+    if (event === 'other-dies' && /another/.test(line) && ctx.card === card) return null;
+    if (event === 'other-etb' && /another/.test(line) && ctx.card === card) return null;
+    if (event === 'other-etb' && /nontoken/.test(line) && ctx.card && ctx.card.tokenData) return null;
+    if (event === 'other-dies' && /nontoken/.test(line) && ctx.card && ctx.card.tokenData) return null;
+    if (event === 'cast') {
+      const kind = m[1].trim(); const sp = ctx.card;
+      if (kind.includes('noncreature') && aiIsCreature(sp)) return null;
+      else if (/^creature/.test(kind) && !aiIsCreature(sp)) return null;
+      if (kind.includes('instant or sorcery') && !(aiIsInstant(sp) || aiIsSorcery(sp))) return null;
+      return m[2];
+    }
+    return m[1];
+  }
+  return null;
+}
+
+const AI_COLOR_WORDS = ['white', 'blue', 'black', 'red', 'green', 'colorless'];
+function aiNum(w, ctx) {
+  if (w === 'x') return ctx && ctx.x ? ctx.x : 0;
+  return AI_NUM[w] !== undefined ? AI_NUM[w] : (parseInt(w, 10) || 0);
+}
+function aiBestCreature(side, pred) {
+  return aiGame[side].battlefield.filter(c => aiIsCreature(c) && (!pred || pred(c)))
+    .sort((a, b) => (aiPT(b).power + aiPT(b).toughness + (b.isCommander ? 4 : 0)) - (aiPT(a).power + aiPT(a).toughness + (a.isCommander ? 4 : 0)))[0];
+}
+function aiWorstCreature(side) {
+  return aiGame[side].battlefield.filter(aiIsCreature).sort((a, b) => (aiPT(a).power + aiPT(a).toughness) - (aiPT(b).power + aiPT(b).toughness))[0];
+}
+function aiNameOf(side) { return side === 'player' ? 'You' : 'AI'; }
+
+// Turn effect text into concrete actions: [{desc, run}]
+function aiParseEffect(side, src, text, ctx) {
+  ctx = ctx || {};
+  const opp = aiOther(side);
+  const t = text.toLowerCase().replace(/\([^)]*\)/g, '');
+  const acts = [];
+  const add = (desc, run) => acts.push({ desc, run });
+  const W = aiNameOf(side), O = aiNameOf(opp);
+  let m;
+
+  // Life
+  if ((m = t.match(/\b(each opponent|target opponent|target player|each player|that player|defending player) loses (\w+) life/))) {
+    const n = aiNum(m[2], ctx); const both = m[1] === 'each player';
+    add(`${both ? 'Each player loses' : O + ' lose' + (opp === 'ai' ? 's' : '')} ${n} life`, () => { aiGame[opp].life -= n; if (both) aiGame[side].life -= n; });
+  }
+  if ((m = t.match(/\byou lose (\w+) life/))) { const n = aiNum(m[1], ctx); add(`${W} lose${side === 'ai' ? 's' : ''} ${n} life`, () => { aiGame[side].life -= n; }); }
+  if ((m = t.match(/\byou gain (\w+) life/))) { const n = aiNum(m[1], ctx); add(`${W} gain${side === 'ai' ? 's' : ''} ${n} life`, () => { aiGame[side].life += n; }); }
+  // Damage
+  if ((m = t.match(/deals? (\w+) damage to ([a-z ,]+?)(?:\.|$| and )/))) {
+    const n = aiNum(m[1], ctx), tgt = m[2];
+    const killable = aiBestCreature(opp, c => !aiHasKw(c, 'indestructible') && aiPT(c).toughness <= n);
+    if (/each opponent|target opponent|target player|each player/.test(tgt) && !/creature/.test(tgt)) {
+      add(`${n} damage to ${O === 'You' ? 'you' : 'the AI'}`, () => { aiGame[opp].life -= n; if (/each player/.test(tgt)) aiGame[side].life -= n; });
+    } else if (/any target/.test(tgt)) {
+      if (killable && aiPT(killable).power >= 3) add(`${n} damage to ${killable.name}`, () => { if (aiGame[opp].battlefield.includes(killable)) { aiLogEntry(`  → ${killable.name} is destroyed`); aiToGraveyard(opp, killable); } });
+      else add(`${n} damage to ${O === 'You' ? 'you' : 'the AI'}`, () => { aiGame[opp].life -= n; });
+    } else if (/creature/.test(tgt) && killable) {
+      add(`${n} damage to ${killable.name}`, () => { if (aiGame[opp].battlefield.includes(killable)) { aiLogEntry(`  → ${killable.name} is destroyed`); aiToGraveyard(opp, killable); } });
+    }
+  }
+  // Cards
+  if ((m = t.match(/\beach player draws (\w+) cards?/))) { const n = aiNum(m[1], ctx); add(`Each player draws ${n}`, () => { aiDraw(side, n); aiDraw(opp, n); }); }
+  else if ((m = t.match(/\b(?:you )?draws? (a|an|\w+) cards?/)) && !/opponent draws/.test(t)) { const n = aiNum(m[1], ctx) || 1; add(`${W} draw${side === 'ai' ? 's' : ''} ${n} card${n === 1 ? '' : 's'}`, () => aiDraw(side, n)); }
+  if ((m = t.match(/\b(each opponent|target opponent|target player) discards (a|an|\w+) cards?/))) {
+    const n = aiNum(m[2], ctx) || 1;
+    add(`${O} discard${opp === 'ai' ? 's' : ''} ${n} card${n === 1 ? '' : 's'} at random`, () => {
+      for (let i = 0; i < n && aiGame[opp].hand.length; i++) { const c = aiGame[opp].hand.splice(Math.floor(Math.random() * aiGame[opp].hand.length), 1)[0]; aiGame[opp].graveyard.push(c); aiLogEntry(`  → ${O} discard${opp === 'ai' ? 's' : ''} ${c.name}`); }
+    });
+  }
+  if ((m = t.match(/\b(each player|each opponent|target player|target opponent|you) mills? (\w+) cards?/))) {
+    const n = aiNum(m[2], ctx); const who = m[1] === 'you' ? [side] : m[1] === 'each player' ? [side, opp] : [opp];
+    add(`${who.map(aiNameOf).join(' and ')} mill ${n}`, () => who.forEach(w => { const S = aiGame[w]; S.graveyard.push(...S.library.splice(0, n)); }));
+  }
+  // Tokens
+  if ((m = t.match(/\bamass (\w+) (\w+)/))) { const type = m[1].replace(/s$/, ''); const n = aiNum(m[2], ctx); add(`Amass ${m[1]} ${n}`, () => aiAmass(side, n, type.charAt(0).toUpperCase() + type.slice(1))); }
+  const tokRe = /\bcreate (a|an|one|two|three|four|five|x|\d+) (tapped )?(\d+)\/(\d+) ([a-z ]+?) (?:artifact )?creature tokens?(?: with ([a-z, ]+?))?(?=\.|,| and | that|$)/g;
+  while ((m = tokRe.exec(t))) {
+    const n = aiNum(m[1], ctx); if (!n) continue;
+    const words = m[5].split(' ').filter(w => !AI_COLOR_WORDS.includes(w) && w !== 'and');
+    const name = words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || 'Token';
+    const color = /black/.test(m[5]) ? 'B' : /white/.test(m[5]) ? 'W' : 'C';
+    const kw = (m[6] || '').split(/,\s*|\s+and\s+/).map(s => s.trim()).filter(k => ['flying', 'vigilance', 'haste', 'lifelink', 'deathtouch', 'trample', 'menace', 'reach', 'first strike', 'defender', 'indestructible'].includes(k));
+    const tpl = { name, type: `Creature — ${name}`, p: +m[3], t: +m[4], color, kw };
+    const tapped = !!m[2];
+    add(`Create ${n} ${name} ${m[3]}/${m[4]} token${n === 1 ? '' : 's'}${kw.length ? ' with ' + kw.join(', ') : ''}`, () => { const made = aiMakeToken(side, tpl, n); made.forEach(x => { x.tapped = tapped; }); aiFireTokenEtb(side, made); });
+  }
+  if ((m = t.match(/\bcreate (a|an|one|two|three|x|\d+) (treasure|food|clue|blood|map) tokens?/))) {
+    const n = aiNum(m[1], ctx); const kind = m[2];
+    const tpl = kind === 'treasure' ? AI_TOKEN_PRESETS.treasure : { name: kind.charAt(0).toUpperCase() + kind.slice(1), type: `Artifact — ${kind}`, color: 'C' };
+    if (n) add(`Create ${n} ${tpl.name} token${n === 1 ? '' : 's'}`, () => aiMakeToken(side, tpl, n));
+  }
+  // Counters & pump
+  if ((m = t.match(/\bput (a|an|one|two|three|four|five|x|\d+) \+1\/\+1 counters? on (each (?:other )?creature you control|target creature you control|target creature|it|each of up to [a-z]+ target creatures)/))) {
+    const n = aiNum(m[1], ctx); const who = m[2];
+    if (/each/.test(who) && !/up to/.test(who)) add(`+${n}/+${n} counters on each of ${W === 'You' ? 'your' : "the AI's"} creatures`, () => aiGame[side].battlefield.filter(aiIsCreature).forEach(c => { if (!(/other/.test(who) && c === src)) c.counters = (c.counters || 0) + n; }));
+    else if (who === 'it' && src && aiIsCreature(src)) add(`${n} +1/+1 counter${n === 1 ? '' : 's'} on ${src.name}`, () => { src.counters = (src.counters || 0) + n; });
+    else { const tg = aiBestCreature(side); if (tg) add(`${n} +1/+1 counter${n === 1 ? '' : 's'} on ${tg.name}`, () => { tg.counters = (tg.counters || 0) + n; }); }
+  }
+  if ((m = t.match(/\bcreatures you control get \+(\d+)\/\+(\d+) until end of turn/))) {
+    const p = +m[1], q = +m[2];
+    add(`${W === 'You' ? 'Your' : "AI's"} creatures get +${p}/+${q} until end of turn`, () => aiGame[side].battlefield.filter(aiIsCreature).forEach(c => { c.eot = c.eot || { p: 0, t: 0 }; c.eot.p += p; c.eot.t += q; }));
+  } else if ((m = t.match(/\btarget creature (?:you control )?gets \+(\d+)\/\+(\d+) until end of turn/))) {
+    const tg = aiBestCreature(side); const p = +m[1], q = +m[2];
+    if (tg) add(`${tg.name} gets +${p}/+${q} until end of turn`, () => { tg.eot = tg.eot || { p: 0, t: 0 }; tg.eot.p += p; tg.eot.t += q; });
+  }
+  // Removal
+  const victimOf = (kind) => {
+    const pool = aiGame[opp].battlefield.filter(c => !aiIsLand(c) && (kind === 'permanent' || kind === 'nonland permanent' ? true : kind === 'creature' ? aiIsCreature(c) : new RegExp('\\b' + kind + '\\b').test(aiTypeLine(c))));
+    return pool.sort((a, b) => (aiPT(b).power + aiPT(b).toughness + (b.isCommander ? 6 : 0) + aiCostValue(aiCostOf(b) || aiParseCost(''), 0)) - (aiPT(a).power + aiPT(a).toughness + (a.isCommander ? 6 : 0) + aiCostValue(aiCostOf(a) || aiParseCost(''), 0)))[0];
+  };
+  if ((m = t.match(/\bdestroy target (nonland permanent|creature|permanent|artifact|enchantment|planeswalker)/))) {
+    const v = victimOf(m[1]); if (v && !aiHasKw(v, 'indestructible')) add(`Destroy ${v.name}`, () => { if (aiGame[opp].battlefield.includes(v)) aiToGraveyard(opp, v); });
+  }
+  if ((m = t.match(/\bexile target (nonland permanent|creature|permanent|artifact|enchantment|planeswalker)/))) {
+    const v = victimOf(m[1]);
+    if (v) add(`Exile ${v.name}`, () => { const S = aiGame[opp]; if (!S.battlefield.includes(v)) return; aiRemove(S.battlefield, v); aiReset(v); if (v.tokenData) return; if (v.isCommander) S.commandZone.push(v); else S.exile.push(v); });
+  }
+  if ((m = t.match(/\breturn target (nonland permanent|creature|permanent) (?:an opponent controls )?to its owner's hand/))) {
+    const v = victimOf(m[1]);
+    if (v) add(`Return ${v.name} to its owner's hand`, () => { const S = aiGame[opp]; if (!S.battlefield.includes(v)) return; aiRemove(S.battlefield, v); aiReset(v); if (v.tokenData) return; (v.isCommander ? S.commandZone : S.hand).push(v); });
+  }
+  if ((m = t.match(/\b(each opponent|target opponent|target player|each player) sacrifices (a|an) (creature|permanent)/))) {
+    const both = m[1] === 'each player';
+    add(`${both ? 'Each player sacrifices' : O + ' sacrifice' + (opp === 'ai' ? 's' : '')} a creature (weakest)`, () => {
+      [opp, ...(both ? [side] : [])].forEach(w => { const c = aiWorstCreature(w); if (c) { aiLogEntry(`  → ${aiNameOf(w)} sacrifice${w === 'ai' ? 's' : ''} ${c.name}`); aiToGraveyard(w, c); } });
+    });
+  }
+  if ((m = t.match(/\breturn (?:up to one )?target creature card from your graveyard to (your hand|the battlefield)/))) {
+    const S = aiGame[side];
+    const pick = S.graveyard.filter(aiIsCreature).sort((a, b) => aiCostValue(aiCostOf(b) || aiParseCost(''), 0) - aiCostValue(aiCostOf(a) || aiParseCost(''), 0))[0];
+    if (pick) add(`Return ${pick.name} from the graveyard to ${m[1]}`, () => { if (!S.graveyard.includes(pick)) return; aiRemove(S.graveyard, pick); if (m[1] === 'your hand') S.hand.push(pick); else aiEnterBattlefield(side, pick); });
+  }
+  if ((m = t.match(/\btap target creature(?: an opponent controls)?/)) && !/untap/.test(m[0])) {
+    const v = aiBestCreature(opp, c => !c.tapped); if (v) add(`Tap ${v.name}`, () => { v.tapped = true; });
+  }
+  if ((m = t.match(/\b(scry|surveil) (\w+)/))) { const n = aiNum(m[2], ctx); add(`${m[1].charAt(0).toUpperCase() + m[1].slice(1)} ${n} (not simulated)`, () => {}); }
+  return acts;
+}
+function aiRunActions(acts) {
+  acts.forEach(a => { try { a.run(); aiLogEntry(`  → ${a.desc}`); } catch (e) { console.warn(e); } });
+  ['player', 'ai'].forEach(aiCheckPermanents);
+  aiCheckState();
+}
+
+// Fire an event for permanents controlled by `side`
+function aiFireTriggers(event, side, ctx) {
+  if (!aiGame || aiGame.over) return;
+  aiGame.trigDepth = (aiGame.trigDepth || 0) + 1;
+  if (aiGame.trigDepth > 6) { aiGame.trigDepth--; return; }
+  ctx = { ...(ctx || {}), side };
+  const sources = event === 'etb' || event === 'dies' || event === 'attacks' || event === 'combat-damage' ? [ctx.card] : [...aiGame[side].battlefield];
+  const label = { upkeep: 'Upkeep', end: 'End step', etb: 'Enters', 'other-etb': 'Creature enters', dies: 'Dies', 'other-dies': 'Creature dies', attacks: 'Attacks', 'you-attack': 'Attack', 'combat-damage': 'Combat damage', cast: 'Cast' }[event];
+  for (const src of sources) {
+    if (!src) continue;
+    for (const line of aiAbilityLines(src)) {
+      const eff = aiTriggerEffect(event, line, src, ctx);
+      if (!eff) continue;
+      const acts = aiParseEffect(side, src, eff, ctx);
+      if (side === 'ai') {
+        aiLogEntry(`AI's ${src.name} triggers (${label.toLowerCase()}): ${arCap(eff)}`);
+        if (acts.length) aiRunActions(acts);
+        else aiLogEntry('  → effect not simulated by the engine');
+        aiRememberAIPlay(src, `${label}: ${eff}`);
+      } else {
+        aiGame.reminders = aiGame.reminders || [];
+        aiGame.reminders.push({ label, name: src.name, text: eff, actions: acts });
+        aiLogEntry(`${label}: your ${src.name} triggers. ${arCap(eff)}`);
+      }
+    }
+  }
+  aiGame.trigDepth--;
+}
+// Your spells: offer the parsed effect as an Apply button
+function aiOfferSpellEffect(card) {
+  const lines = aiAbilityLines(card).filter(l => !/^(flash|kicker|buyback|flashback|cycling|ward)\b/.test(l));
+  const text = lines.join(' ');
+  const acts = aiParseEffect('player', card, text, {});
+  aiGame.reminders = aiGame.reminders || [];
+  aiGame.reminders.push({ label: 'Spell', name: card.name, text, actions: acts });
+}
+function aiApplyReminder(i) {
+  const r = aiGame.reminders[i];
+  if (!r) return;
+  aiLogEntry(`You resolve ${r.name}: ${r.actions.map(a => a.desc).join('; ')}`);
+  aiRunActions(r.actions);
+  aiGame.reminders.splice(i, 1);
+  aiRender();
+}
+// Opponent's plays this turn, shown big in the middle of the board (like Arena's reveal)
+function aiRememberAIPlay(card, note) {
+  aiGame.aiPlays = aiGame.aiPlays || [];
+  aiGame.aiPlays.push({ name: card.name, token: !!card.tokenData, note: note || '' });
+}
+
 // ---------- Reminders, tokens, amass ----------
 function aiTriggerReminders(side, re, label) {
   const out = [];
@@ -10753,6 +11226,7 @@ const AI_TOKEN_PRESETS = {
   spirit: { name: 'Spirit', type: 'Creature — Spirit', p: 1, t: 1, color: 'W', kw: ['flying'] },
   treasure: { name: 'Treasure', type: 'Artifact — Treasure', color: 'C', treasure: true, text: '{T}, Sacrifice this artifact: Add one mana of any color.' }
 };
+function aiFireTokenEtb(side, made) { made.filter(aiIsCreature).forEach(t => { if (aiGame[side].battlefield.includes(t)) aiFireTriggers('other-etb', side, { card: t }); }); }
 function aiMakeToken(side, tpl, n) {
   const S = aiGame[side];
   const made = [];
@@ -10767,7 +11241,8 @@ function aiMakeToken(side, tpl, n) {
 function aiCreateToken(side, key, n) {
   const tpl = AI_TOKEN_PRESETS[key];
   if (!tpl) return;
-  aiMakeToken(side, tpl, n);
+  const made = aiMakeToken(side, tpl, n);
+  aiFireTokenEtb(side, made);
   aiLogEntry(`${side === 'player' ? 'You create' : 'AI creates'} ${n} ${tpl.name}${tpl.p !== undefined ? ` ${tpl.p}/${tpl.t}` : ''} token${n === 1 ? '' : 's'}`);
   document.getElementById('aiTokenSheet')?.remove();
   aiCheckPermanents(side);
@@ -10783,7 +11258,7 @@ function aiCreateCustomToken(side) {
     kw: [...f.querySelectorAll('input[name=tkw]:checked')].map(x => x.value), color: 'C'
   };
   const n = Math.max(1, Math.min(50, parseInt(f.tn.value, 10) || 1));
-  aiMakeToken(side, tpl, n);
+  aiFireTokenEtb(side, aiMakeToken(side, tpl, n));
   aiLogEntry(`You create ${n} ${name}${isCreature ? ` ${tpl.p}/${tpl.t}` : ''} token${n === 1 ? '' : 's'}${tpl.kw.length ? ' with ' + tpl.kw.join(', ') : ''}`);
   document.getElementById('aiTokenSheet')?.remove();
   aiCheckPermanents(side);
@@ -10794,11 +11269,14 @@ function aiCreateCustomToken(side) {
 function aiAmass(side, n, type) {
   const S = aiGame[side];
   let army = S.battlefield.find(c => /\barmy\b/.test(aiTypeLine(c)));
+  let fresh = null;
   if (!army) {
     army = aiMakeToken(side, { ...AI_TOKEN_PRESETS.army, name: `${type || 'Zombie'} Army`, type: `Creature — ${type || 'Zombie'} Army` }, 1)[0];
+    fresh = army;
     aiLogEntry(`${side === 'player' ? 'You' : 'AI'} create${side === 'player' ? '' : 's'} a 0/0 ${type || 'Zombie'} Army token`);
   }
   army.counters = (army.counters || 0) + n;
+  if (fresh) aiFireTokenEtb(side, [fresh]);
   aiLogEntry(`Amass ${type || 'Zombies'} ${n}: ${army.name} gets ${n} +1/+1 counter${n === 1 ? '' : 's'} (now ${aiPT(army).power}/${aiPT(army).toughness})`);
   document.getElementById('aiTokenSheet')?.remove();
   aiCheckPermanents(side);
@@ -10864,9 +11342,9 @@ const AI_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6
 function aiApplyEntryCounters(card) {
   const d = aiData(card);
   if (aiIsPlaneswalker(card) && d && d.loyalty && !isNaN(parseInt(d.loyalty, 10))) card.loyalty = parseInt(d.loyalty, 10);
-  const m = aiOracle(card).toLowerCase().match(/enters(?: the battlefield)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) ([+-]1\/[+-]1|[a-z]+) counters? on it/);
+  const m = aiOracle(card).toLowerCase().match(/enters(?: the battlefield)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) ([+-]1\/[+-]1|[a-z]+) counters? on it/);
   if (!m) return;
-  const n = AI_NUM[m[1]] || parseInt(m[1], 10) || 0;
+  const n = m[1] === 'x' ? (card.xPaid || 0) : (AI_NUM[m[1]] || parseInt(m[1], 10) || 0);
   if (m[2] === '+1/+1') card.counters = (card.counters || 0) + n;
   else if (m[2] === '-1/-1') card.minus = (card.minus || 0) + n;
   else if (m[2] === 'loyalty') card.loyalty = (card.loyalty || 0) + n;
@@ -10984,11 +11462,18 @@ function aiReset(card) { card.tapped = false; card.summonSick = false; card.coun
 // A commander that would go to the graveyard or exile goes to the command zone instead (903.9a).
 function aiToGraveyard(side, card, from) {
   const S = aiGame[side];
+  const died = (from || 'battlefield') === 'battlefield' && aiIsCreature(card);
   aiRemove(S[from || 'battlefield'], card);
   aiReset(card);
-  if (card.tokenData) return;
-  if (card.isCommander) { S.commandZone.push(card); aiLogEntry(`  → ${card.name} returns to the command zone`); }
-  else S.graveyard.push(card);
+  if (!card.tokenData) {
+    if (card.isCommander) { S.commandZone.push(card); aiLogEntry(`  → ${card.name} returns to the command zone`); }
+    else S.graveyard.push(card);
+  }
+  if (died) {
+    aiFireTriggers('dies', side, { card });
+    aiFireTriggers('other-dies', side, { card, who: side });
+    aiFireTriggers('other-dies', aiOther(side), { card, who: side });
+  }
 }
 function aiEnterBattlefield(side, card) {
   const S = aiGame[side];
@@ -11001,6 +11486,8 @@ function aiEnterBattlefield(side, card) {
     const older = S.battlefield.filter(c => c !== card && c.name === card.name);
     older.forEach(o => { aiToGraveyard(side, o); aiLogEntry(`  → Legend rule: older ${o.name} is put into the graveyard`); });
   }
+  aiFireTriggers('etb', side, { card });
+  aiFireTriggers('other-etb', side, { card });
 }
 function aiDraw(side, n) {
   const S = aiGame[side];
@@ -11021,16 +11508,16 @@ function aiCheckState() {
   for (const side of ['player', 'ai']) {
     const S = aiGame[side];
     let reason = null;
-    if (S.life <= 0) reason = 'life total reached 0';
-    else if (S.drewFromEmpty) reason = 'drew from an empty library';
+    if (S.life <= 0) reason = side === 'player' ? 'Your life total reached 0' : "The AI's life total reached 0";
+    else if (S.drewFromEmpty) reason = `${side === 'player' ? 'You' : 'The AI'} drew from an empty library`;
     else {
       const hit = Object.entries(S.cmdDamage).find(([, v]) => v >= 21);
-      if (hit) reason = `took 21 combat damage from ${hit[0]}`;
+      if (hit) reason = `${side === 'player' ? 'You' : 'The AI'} took 21 combat damage from ${hit[0]}`;
     }
     if (reason) {
-      aiGame.over = { winner: aiOther(side), reason: `${side === 'player' ? 'You' : 'The AI'} ${reason}` };
+      aiGame.over = { winner: aiOther(side), reason };
       aiGame.mode = null;
-      aiLogEntry(side === 'player' ? `💀 Defeat: you ${reason}` : `🏆 Victory: the AI ${reason}`);
+      aiLogEntry(side === 'player' ? `Defeat: ${reason}` : `Victory: ${reason}`);
       return true;
     }
   }
@@ -11176,7 +11663,9 @@ function aiStartPlayerTurn() {
   P.landPlayed = false; P.stormCount = 0; P.pool = aiEmptyPool();
   const skip = aiGame.turn === 1 && aiGame.starting === 'player';
   aiLogEntry(`Turn ${aiGame.turn}: your turn${skip ? ' (no draw on the first turn)' : ''}`);
-  aiGame.reminders = aiTriggerReminders('player', /at the beginning of (your|each) upkeep|at the beginning of each player's upkeep/i, 'Upkeep');
+  aiGame.reminders = [];
+  aiFireTriggers('upkeep', 'player', { active: 'player' });
+  aiFireTriggers('upkeep', 'ai', { active: 'player' });
   if (!skip) aiDraw('player');
   aiGame.step = 'main1';
   aiCheckState();
@@ -11242,13 +11731,18 @@ function aiCastSpell(side, card, from) {
   if (from === 'commandZone') card.casts = (card.casts || 0) + 1;
   S.stormCount++;
   const costTxt = aiCostText(cost, x, tax);
+  if (!isPlayer) aiRememberAIPlay(card, `Cast for ${costTxt}`);
   if (aiIsInstant(card) || aiIsSorcery(card)) {
-    if (!isPlayer) aiResolveSpell(card);
-    S.graveyard.push(card);
     aiLogEntry(`${aiWho(side)} cast ${card.name} for ${costTxt}${paid ? ' — tapped ' + paid : ''}`);
+    aiFireTriggers('cast', side, { card, x });
+    if (!isPlayer) aiResolveSpell(card, x);
+    else aiOfferSpellEffect(card);
+    S.graveyard.push(card);
   } else {
-    aiEnterBattlefield(side, card);
     aiLogEntry(`${aiWho(side)} cast ${card.name}${tax ? ' from the command zone' : ''} for ${costTxt}${tax ? ` (includes {${tax}} commander tax)` : ''}${paid ? ' — tapped ' + paid : ''}`);
+    aiFireTriggers('cast', side, { card, x });
+    card.xPaid = x;
+    aiEnterBattlefield(side, card);
   }
   aiCheckState();
   if (isPlayer) aiRender();
@@ -11367,6 +11861,8 @@ function aiConfirmAttack() {
   if (!attackers.length) { aiSkipCombat(); return; }
   attackers.forEach(a => { if (!aiHasKw(a, 'vigilance')) a.tapped = true; a.attacking = true; });
   aiLogEntry(`You attack with ${attackers.map(a => a.name).join(', ')}`);
+  attackers.forEach(a => aiFireTriggers('attacks', 'player', { card: a }));
+  aiFireTriggers('you-attack', 'player', {});
   const blocks = aiChooseBlocksAI(attackers);
   aiResolveCombat('player', attackers, blocks);
   attackers.forEach(a => a.attacking = false);
@@ -11440,7 +11936,7 @@ function aiResolveCombat(attSide, attackers, blocks) {
         });
         if (power > 0 && aiHasKw(atk, 'trample')) hit = power;
       }
-      if (hit > 0) { toPlayer += hit; if (atk.isCommander) cmdHits.push([atk.name, hit]); }
+      if (hit > 0) { toPlayer += hit; if (atk.isCommander) cmdHits.push([atk.name, hit]); (aiGame._dmgHits = aiGame._dmgHits || []).push(atk); }
       lifelink(atk, attSide, dealt + hit);
     }
     blocks.forEach((bls, au) => {
@@ -11469,6 +11965,8 @@ function aiResolveCombat(attSide, attackers, blocks) {
       });
     }
   }
+  const hits = aiGame._dmgHits || []; aiGame._dmgHits = [];
+  hits.forEach(atk => { if (aiGame[attSide].battlefield.includes(atk)) aiFireTriggers('combat-damage', attSide, { card: atk }); });
   aiCheckState();
 }
 
@@ -11478,9 +11976,9 @@ function aiEndPlayerTurn() {
   if (aiGame.mode === 'attack') { aiSkipCombat(); }
   aiEmptyPoolStep('player');
   aiGame.step = 'end';
-  const endTriggers = aiTriggerReminders('player', /at the beginning of (your|each) end step|at the beginning of the end step/i, 'End step');
-  if (endTriggers.length && !aiGame.endAck) {
-    aiGame.reminders = endTriggers;
+  const before = (aiGame.reminders || []).length;
+  if (!aiGame.endAck) { aiFireTriggers('end', 'player', { active: 'player' }); aiFireTriggers('end', 'ai', { active: 'player' }); }
+  if ((aiGame.reminders || []).length > before && !aiGame.endAck) {
     aiGame.endAck = true;
     aiGame.step = 'main2';
     aiRender();
@@ -11521,6 +12019,11 @@ function aiTakeTurn() {
   A.landPlayed = false; A.stormCount = 0; A.pool = aiEmptyPool();
   const skip = aiGame.turn === 1 && aiGame.starting === 'ai';
   aiLogEntry(`Turn ${aiGame.turn}: AI's turn`);
+  aiGame.aiPlays = [];
+  aiGame.playsSeen = false;
+  aiFireTriggers('upkeep', 'ai', { active: 'ai' });
+  aiFireTriggers('upkeep', 'player', { active: 'ai' });
+  if (aiCheckState()) { aiRender(); return; }
   if (!skip) { if (!aiDraw('ai')) { aiRender(); return; } }
 
   aiPlayBestLand();
@@ -11542,6 +12045,9 @@ function aiTakeTurn() {
   if (!attackers.length) { aiFinishTurn(); return; }
   attackers.forEach(a => { if (!aiHasKw(a, 'vigilance')) a.tapped = true; a.attacking = true; });
   aiLogEntry(`AI attacks with ${attackers.map(a => `${a.name} (${aiPT(a).power}/${aiPT(a).toughness})`).join(', ')}`);
+  attackers.forEach(a => aiFireTriggers('attacks', 'ai', { card: a }));
+  aiFireTriggers('you-attack', 'ai', {});
+  if (aiCheckState()) { aiRender(); return; }
   const canBlock = potentialBlockers.some(b => attackers.some(a => aiCanBlock(b, a)));
   if (canBlock) {
     aiGame.mode = 'block';
@@ -11590,6 +12096,9 @@ function aiFinishTurn() {
   aiCastLoop();
   A.pool = aiEmptyPool();
   aiGame.step = 'end';
+  aiFireTriggers('end', 'ai', { active: 'ai' });
+  aiFireTriggers('end', 'player', { active: 'ai' });
+  if (aiCheckState()) { aiRender(); return; }
   while (A.hand.length > 7) {
     const pick = [...A.hand].sort((a, b) => aiCostValue(aiCostOf(b) || aiParseCost(''), 0) - aiCostValue(aiCostOf(a) || aiParseCost(''), 0))[0];
     aiRemove(A.hand, pick); A.graveyard.push(pick);
@@ -11639,32 +12148,19 @@ function aiCastLoop() {
 }
 
 // Heuristic effects for the AI's instants and sorceries
-function aiResolveSpell(card) {
-  const text = aiOracle(card).toLowerCase();
+function aiResolveSpell(card, x) {
+  const text = aiAbilityLines(card).join(' ');
   if (!text) return;
-  const nums = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5 };
-  const drawMatch = text.match(/draw (\w+) cards?/);
-  if (drawMatch) {
-    const n = nums[drawMatch[1]] || parseInt(drawMatch[1], 10) || 1;
-    aiDraw('ai', n);
-    aiLogEntry(`  → AI draws ${n} card(s)`);
-  }
-  const lifeMatch = text.match(/you gain (\d+) life/);
-  if (lifeMatch) { aiGame.ai.life += parseInt(lifeMatch[1], 10); aiLogEntry(`  → AI gains ${lifeMatch[1]} life`); }
-  const loseMatch = text.match(/(?:each opponent|target (?:player|opponent)) loses (\d+) life/);
-  if (loseMatch) { aiGame.player.life -= parseInt(loseMatch[1], 10); aiLogEntry(`  → You lose ${loseMatch[1]} life`); }
-  const dmgMatch = text.match(/deals? (\d+) damage to (?:any target|target player|target opponent|each opponent)/);
-  if (dmgMatch) { aiGame.player.life -= parseInt(dmgMatch[1], 10); aiLogEntry(`  → Deals ${dmgMatch[1]} damage to you`); }
-  if (/destroy target (?:nonland )?(?:creature|permanent)/.test(text)) {
-    const victims = aiGame.player.battlefield.filter(c => aiIsCreature(c) && !aiHasKw(c, 'indestructible'))
-      .sort((a, b) => aiPT(b).power - aiPT(a).power);
-    if (victims.length) { aiLogEntry(`  → Destroys your ${victims[0].name}`); aiToGraveyard('player', victims[0]); }
-  }
-  aiCheckState();
+  const acts = aiParseEffect('ai', card, text, { x });
+  if (acts.length) aiRunActions(acts);
+  else aiLogEntry('  → effect not simulated by the engine');
 }
 
 function aiEndGame() {
   document.getElementById('aiManaChooser')?.remove();
+  document.getElementById('arena')?.remove();
+  document.body.classList.remove('arena-open');
+  arSelHand = null; arBlockSel = null; arLogOpen = false;
   aiGame = null; aiLog = []; aiSelectedDeckId = null;
   ptInit();
 }
@@ -11704,184 +12200,435 @@ function aiCardTile(c, opts) {
   </div>`;
 }
 
+// ---------- Arena-style match view ----------
+/*
+  Full-screen board modelled on MTG Arena's match layout: opponent on top, you at the bottom,
+  lands in the back row and creatures toward the middle, other permanents to the right of the
+  lands, a phase ladder and one big contextual button on the right, a fanned hand, zoom on hover,
+  auto-tap preview when hovering a castable card, and arrows for attacks and blocks.
+*/
+const AR_TOUCH = matchMedia('(hover: none)').matches;
+let arSelHand = null;   // touch: first tap selects a hand card, the Play button casts it
+let arBlockSel = null;  // blocker chosen, waiting for an attacker
+let arLogOpen = false;
+
+function arRoot() {
+  let el = document.getElementById('arena');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'arena';
+    el.className = 'arena';
+    document.body.appendChild(el);
+  }
+  return el;
+}
+function arShow(show) {
+  if (aiGame) aiGame.minimized = !show;
+  const el = arRoot();
+  el.hidden = !show;
+  document.body.classList.toggle('arena-open', !!show);
+  const pc = document.getElementById('ptContent');
+  if (pc && aiGame) pc.innerHTML = `<div class="ar-resume"><p>A match against the AI is in progress.</p><button class="ai-btn-primary" onclick="arShow(true);aiRender()">Return to match</button> <button class="ai-btn-secondary" onclick="aiEndGame()">End match</button></div>`;
+}
+function arCap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+
+// Can this hand card be played right now? (used for Arena's "playable" glow)
+function arCanPlay(c) {
+  if (!aiCanAct() || aiGame.mode) return false;
+  if (!aiData(c)) return false;
+  if (aiIsLand(c)) return aiInMain() && !aiGame.player.landPlayed;
+  if (!(aiIsInstant(c) || aiHasKw(c, 'flash')) && !aiInMain()) return false;
+  const cost = aiCostOf(c);
+  return !!cost && aiPlanPayment('player', cost, 0, 0).ok;
+}
+function arWhyNot(c) {
+  if (aiGame.activePlayer !== 'player') return "It's the AI's turn";
+  if (aiGame.mode) return 'Finish the current step first';
+  if (!aiData(c)) return 'Card data is still loading';
+  if (aiIsLand(c)) return aiGame.player.landPlayed ? 'You already played a land this turn' : !aiInMain() ? 'Lands are played in a main phase' : '';
+  if (!(aiIsInstant(c) || aiHasKw(c, 'flash')) && !aiInMain()) return 'Only in a main phase';
+  const cost = aiCostOf(c);
+  if (cost && !aiPlanPayment('player', cost, 0, 0).ok) return `Needs ${aiCostText(cost, 0, 0)}; you have ${aiAvailableMana('player')} mana available`;
+  return '';
+}
+function arCanCastCommander(c) {
+  if (!aiCanAct() || aiGame.mode || !aiInMain()) return false;
+  const cost = aiCostOf(c);
+  return !!cost && aiPlanPayment('player', cost, 0, 2 * (c.casts || 0)).ok;
+}
+
+function arFace(c, size) {
+  if (c.tokenData) return `<div class="tk-face c-${c.tokenData.color || 'C'}"><span class="tk-word">Token</span><b>${escapeHtml(c.name)}</b><small>${escapeHtml((c.tokenData.kw || []).join(', '))}</small></div>`;
+  return `<img src="${cardImageUrl(c.name, size || 'normal')}" alt="${escapeHtml(c.name)}" loading="lazy" draggable="false" onerror="imgRetry(this)">`;
+}
+function arChips(c) {
+  const chips = [];
+  if (c.counters) chips.push(`<span class="ai-chip plus">+${c.counters}</span>`);
+  if (c.minus) chips.push(`<span class="ai-chip minus">−${c.minus}</span>`);
+  if (c.loyalty !== null && c.loyalty !== undefined && (aiIsPlaneswalker(c) || c.loyalty)) chips.push(`<span class="ai-chip loyalty">${c.loyalty}</span>`);
+  Object.entries(c.other || {}).forEach(([k, v]) => chips.push(`<span class="ai-chip other">${escapeHtml(k.slice(0, 3))} ${v}</span>`));
+  if (c.eot || (c.eotKw || []).length) chips.push(`<span class="ai-chip eot" title="${escapeHtml((c.eotKw || []).join(', '))}">EOT</span>`);
+  return chips.length ? `<span class="ai-chips">${chips.join('')}</span>` : '';
+}
+function arPerm(side, c) {
+  const mode = aiGame.mode;
+  const creature = aiIsCreature(c);
+  const cls = ['ar-card'];
+  if (c.tapped) cls.push('tapped');
+  if (c.attacking) cls.push('attacking');
+  if (side === 'player' && mode === 'attack') {
+    if (aiGame.attackSel.includes(c.uid)) cls.push('attacking');
+    else if (aiCanAttack(c)) cls.push('can-act');
+  }
+  if (side === 'player' && mode === 'block' && creature && !c.tapped) {
+    cls.push(aiGame.blockPlan[c.uid] ? 'blocking' : 'can-act');
+    if (arBlockSel === c.uid) cls.push('picked');
+  }
+  if (side === 'ai' && mode === 'block' && (aiGame.pending || []).includes(c.uid)) cls.push('attacking', arBlockSel ? 'target' : '');
+  if (side === 'player' && !mode && aiCanAct() && aiCanTapForMana(c, 'player')) cls.push('mana-ready');
+  let pt = '';
+  if (creature) {
+    const now = aiPT(c), base = aiBasePT(c);
+    const dir = (now.power + now.toughness) - (base.power + base.toughness);
+    pt = `<span class="ar-pt${dir > 0 ? ' up' : dir < 0 ? ' down' : ''}">${now.power}/${now.toughness}</span>`;
+  }
+  const kws = creature ? ['flying', 'deathtouch', 'lifelink', 'trample', 'menace', 'vigilance', 'haste', 'first strike', 'double strike', 'indestructible', 'reach'].filter(k => aiHasKw(c, k)) : [];
+  const click = side === 'player' ? `arClickOwn('${c.uid}')` : `arClickOpp('${c.uid}')`;
+  return `<div class="${cls.filter(Boolean).join(' ')}" data-uid="${c.uid}" ${c.tokenData ? '' : `data-card-name="${escapeHtml(c.name)}"`} onclick="${click}" ${!AR_TOUCH ? `oncontextmenu="event.preventDefault();${c.tokenData ? '' : `showCard('${escapeStr(c.name)}','ai-preview')`}"` : ''}>
+    <div class="ar-card-in">${arFace(c, 'normal')}</div>
+    ${arChips(c)}${pt}
+    ${c.summonSick && creature && !aiHasKw(c, 'haste') ? '<span class="ar-sick" title="Summoning sick">zz</span>' : ''}
+    ${kws.length ? `<span class="ar-kws">${kws.map(k => `<i title="${k}">${{ flying: '🪽', deathtouch: '☠', lifelink: '♥', trample: '⇶', menace: '⚠', vigilance: '👁', haste: '»', 'first strike': '⚔', 'double strike': '⚔⚔', indestructible: '⛨', reach: '⤒' }[k]}</i>`).join('')}</span>` : ''}
+    ${aiGame.over ? '' : `<button class="ar-edit" onclick="event.stopPropagation();aiOpenCardSheet('${side}','${c.uid}')" title="Counters and effects" aria-label="Counters and effects">±</button>`}
+  </div>`;
+}
+// Identical untapped lands stack into one pile with a count, like Arena
+function arLandGroups(list) {
+  const groups = [];
+  list.forEach(c => {
+    const plain = !c.counters && !c.minus && !c.eot && !Object.keys(c.other || {}).length && !c.tokenData;
+    const key = plain ? `${c.name}|${c.tapped ? 1 : 0}` : c.uid;
+    let g = groups.find(x => x.key === key);
+    if (!g) groups.push(g = { key, cards: [] });
+    g.cards.push(c);
+  });
+  return groups;
+}
+function arLandPile(side, g) {
+  if (g.cards.length === 1) return arPerm(side, g.cards[0]);
+  const c = g.cards[0];
+  const ready = side === 'player' && !aiGame.mode && aiCanAct() && !c.tapped;
+  return `<div class="ar-card ar-pile${c.tapped ? ' tapped' : ''}${ready ? ' mana-ready' : ''}" data-uid="${c.uid}" data-uids="${g.cards.map(x => x.uid).join(',')}" data-card-name="${escapeHtml(c.name)}"
+    onclick="${side === 'player' ? `arClickPile('${g.cards.map(x => x.uid).join(',')}')` : `showCard('${escapeStr(c.name)}','ai-bf')`}">
+    <div class="ar-card-in">${arFace(c, 'normal')}</div>
+    <span class="ar-count">×${g.cards.length}</span>
+  </div>`;
+}
+function arBattlefield(side) {
+  const S = aiGame[side];
+  const creatures = S.battlefield.filter(aiIsCreature);
+  const lands = S.battlefield.filter(c => !aiIsCreature(c) && aiIsLand(c));
+  const others = S.battlefield.filter(c => !aiIsCreature(c) && !aiIsLand(c));
+  const crRow = `<div class="ar-row ar-creatures">${creatures.map(c => arPerm(side, c)).join('') || '<span class="ar-empty"></span>'}</div>`;
+  const backRow = `<div class="ar-row ar-back"><div class="ar-lands">${arLandGroups(lands).map(g => arLandPile(side, g)).join('')}</div><div class="ar-others">${others.map(c => arPerm(side, c)).join('')}</div></div>`;
+  return side === 'ai' ? backRow + crRow : crRow + backRow;
+}
+function arHud(side) {
+  const S = aiGame[side];
+  const you = side === 'player';
+  const pool = you ? AI_MANA.filter(k => S.pool[k]).map(k => Array(S.pool[k]).fill(`<button class="pool-spend" onclick="aiSpendPool('${k}')" title="Spend on an ability">${aiManaSym(k)}</button>`).join('')).join('') : '';
+  const cmd = Object.entries(S.cmdDamage).map(([n, v]) => `<span class="ar-cmd-dmg" title="Commander damage from ${escapeHtml(n)}">⚔ ${v}</span>`).join('');
+  return `<div class="ar-hud ${you ? 'you' : 'opp'}">
+    <div class="ar-avatar${S.life <= 10 ? ' low' : ''}" data-avatar="${side}">
+      <span class="ar-life">${S.life}</span>
+      <span class="ar-who">${you ? 'You' : 'AI'}</span>
+      <button class="ar-life-btn minus" onclick="${you ? 'aiPlayerChangeLife' : 'aiOpponentChangeLife'}(-1)" aria-label="Lose 1 life">−</button>
+      <button class="ar-life-btn plus" onclick="${you ? 'aiPlayerChangeLife' : 'aiOpponentChangeLife'}(1)" aria-label="Gain 1 life">+</button>
+    </div>
+    <div class="ar-hud-info">
+      <div class="ar-deckname">${escapeHtml(S.deckName)}</div>
+      <div class="ar-piles">
+        <span title="Library">📚 ${S.library.length}</span>
+        <span title="Hand">✋ ${S.hand.length}</span>
+        <button onclick="arShowZone('${side}','graveyard')" title="Graveyard">🪦 ${S.graveyard.length}</button>
+        <button onclick="arShowZone('${side}','exile')" title="Exile">⊘ ${S.exile.length}</button>
+        ${cmd}
+      </div>
+      ${pool ? `<div class="ar-pool">${pool}</div>` : ''}
+    </div>
+    ${S.commandZone.length ? `<div class="ar-cz">${S.commandZone.map(c => {
+      const tax = 2 * (c.casts || 0);
+      const ok = you && arCanCastCommander(c);
+      return `<div class="ar-card ar-cz-card${ok ? ' playable' : ''}" data-card-name="${escapeHtml(c.name)}" onclick="${you ? `aiPlayerCastCommander('${c.uid}')` : `showCard('${escapeStr(c.name)}','cmd')`}" title="${you ? 'Cast your commander' : 'AI commander'}">
+        <div class="ar-card-in">${arFace(c, 'small')}</div>${tax ? `<span class="ar-tax">+${tax}</span>` : ''}</div>`;
+    }).join('')}</div>` : ''}
+  </div>`;
+}
+function arHand() {
+  const P = aiGame.player;
+  const n = P.hand.length;
+  const discard = aiGame.mode === 'discard';
+  return P.hand.map((c, i) => {
+    const off = i - (n - 1) / 2;
+    const rot = Math.max(-18, Math.min(18, off * (n > 8 ? 2.4 : 3.6)));
+    const lift = Math.abs(off) * Math.abs(off) * (n > 8 ? .7 : 1.4);
+    const playable = arCanPlay(c);
+    const sel = arSelHand === c.uid;
+    return `<div class="ar-hcard${playable ? ' playable' : ''}${sel ? ' selected' : ''}${discard ? ' discard' : ''}" style="--r:${rot}deg;--y:${lift}px;--i:${i}" data-uid="${c.uid}" data-card-name="${escapeHtml(c.name)}"
+      onclick="arClickHand('${c.uid}')" ${!AR_TOUCH ? `oncontextmenu="event.preventDefault();showCard('${escapeStr(c.name)}','hand')"` : ''}>
+      <div class="ar-card-in">${arFace(c, 'normal')}</div>
+    </div>`;
+  }).join('');
+}
+function arOppHand() {
+  const n = aiGame.ai.hand.length;
+  return aiGame.ai.hand.map((_, i) => {
+    const off = i - (n - 1) / 2;
+    return `<div class="ar-back-card" style="--r:${-off * 3}deg;--y:${-Math.abs(off) * Math.abs(off) * .8}px"></div>`;
+  }).join('');
+}
+function arPhaseLadder() {
+  const steps = [['upkeep', 'Upkeep'], ['draw', 'Draw'], ['main1', 'Main 1'], ['combat', 'Combat'], ['main2', 'Main 2'], ['end', 'End']];
+  const cur = aiGame.mode === 'attack' || aiGame.mode === 'block' ? 'combat' : aiGame.step;
+  const ai = aiGame.activePlayer === 'ai';
+  return `<div class="ar-phases${ai ? ' theirs' : ''}"><div class="ar-phase-who">${ai ? "AI's turn" : 'Your turn'} · ${aiGame.turn}</div>
+    ${steps.map(([k, l]) => `<div class="ar-phase${k === cur ? ' on' : ''}"><i></i>${l}</div>`).join('')}</div>`;
+}
+// The big contextual button (Space) plus secondary actions, like Arena's bottom-right controls
+function arActions() {
+  const g = aiGame, P = g.player;
+  if (g.over) return { primary: { label: 'New game', fn: 'aiEndGame()' } };
+  if (g.mode === 'attack') {
+    const n = g.attackSel.length;
+    return { primary: { label: n ? `Attack ×${n}` : 'No attacks', fn: n ? 'aiConfirmAttack()' : 'aiSkipCombat()' }, secondary: [{ label: 'All attack', fn: 'aiAttackAll()' }], hint: 'Click creatures to attack. Space confirms.' };
+  }
+  if (g.mode === 'block') {
+    const n = Object.keys(g.blockPlan).length;
+    return { primary: { label: n ? `Done (${n} block${n === 1 ? '' : 's'})` : 'No blocks', fn: n ? 'aiConfirmBlocks(false)' : 'aiConfirmBlocks(true)' }, secondary: n ? [{ label: 'Clear blocks', fn: 'arClearBlocks()' }] : [], hint: arBlockSel ? 'Now click the attacker it blocks.' : 'Click one of your creatures, then the attacker it blocks.' };
+  }
+  if (g.mode === 'discard') return { primary: { label: `Discard ${P.hand.length - 7}`, fn: '', disabled: true }, hint: 'Hand size is 7: click cards in your hand to discard.' };
+  if (g.activePlayer !== 'player') return { primary: { label: "Opponent's turn", fn: '', disabled: true } };
+  const canAttack = P.battlefield.some(aiCanAttack);
+  if (g.step === 'main1' && canAttack) return { primary: { label: 'Attack', fn: 'aiGoToCombat()' }, secondary: [{ label: 'End turn', fn: 'aiEndPlayerTurn()' }] };
+  return { primary: { label: 'End turn', fn: 'aiEndPlayerTurn()' } };
+}
+function arCenter() {
+  const g = aiGame;
+  const parts = [];
+  if (g.over) parts.push(`<div class="ar-over ${g.over.winner === 'player' ? 'win' : 'lose'}"><h2>${g.over.winner === 'player' ? 'Victory' : 'Defeat'}</h2><p>${escapeHtml(g.over.reason)}</p><button class="ai-btn-primary" onclick="aiEndGame()">New game</button></div>`);
+  if ((g.aiPlays || []).length && !g.playsSeen && g.activePlayer === 'player' && !g.over) {
+    parts.push(`<div class="ar-reveal"><div class="ar-reveal-head">Opponent's turn <button onclick="aiGame.playsSeen=true;aiRender()">OK</button></div>
+      <div class="ar-reveal-cards">${g.aiPlays.slice(-8).map(p => `<div class="ar-reveal-card" ${p.token ? '' : `data-card-name="${escapeHtml(p.name)}" onclick="showCard('${escapeStr(p.name)}','ai-preview')"`}>
+        <div class="ar-card-in">${p.token ? `<div class="tk-face c-B"><span class="tk-word">Token</span><b>${escapeHtml(p.name)}</b></div>` : `<img src="${cardImageUrl(p.name, 'normal')}" alt="${escapeHtml(p.name)}" onerror="imgRetry(this)">`}</div>
+        <small>${escapeHtml(arCap(p.note))}</small></div>`).join('')}</div></div>`);
+  }
+  (g.reminders || []).forEach((r, i) => parts.push(`<div class="ar-trigger"><div class="ar-trigger-body"><b>${escapeHtml(r.label)} · ${escapeHtml(r.name)}</b><span>${escapeHtml(arCap(r.text))}</span>
+    ${r.actions && r.actions.length ? `<small>Apply will: ${escapeHtml(r.actions.map(a => a.desc).join('; '))}</small>` : '<small>Resolve this by hand (life, ±, tokens).</small>'}</div>
+    <div class="ar-trigger-btns">${r.actions && r.actions.length ? `<button class="go" onclick="aiApplyReminder(${i})">Apply</button>` : ''}<button onclick="aiDismissReminder(${i})">${r.actions && r.actions.length ? 'Skip' : 'Done'}</button></div></div>`));
+  const a = arActions();
+  if (a.hint) parts.push(`<div class="ar-hint">${a.hint}</div>`);
+  return parts.join('');
+}
+
 function aiRender() {
-  const el = document.getElementById('ptContent');
-  if (!el || !aiGame) return;
+  if (!aiGame) return;
+  const root = arRoot();
+  if (aiGame.minimized) { arShow(false); return; }
+  arShow(true);
   const P = aiGame.player, A = aiGame.ai;
 
   if (aiGame.phase === 'player-keep' || aiGame.phase === 'player-bottom') {
     const bottom = aiGame.phase === 'player-bottom';
     const need = aiBottomNeeded();
-    el.innerHTML = `
-      <div style="text-align:center;padding:16px 0">
-        <div style="font-size:.85rem;color:var(--text-muted);margin-bottom:4px">AI: ${escapeHtml(A.deckName)} · You: ${escapeHtml(P.deckName)}</div>
-        <h3 style="margin:0 0 4px">${bottom ? `Choose ${need} card${need > 1 ? 's' : ''} to put on the bottom` : 'Your opening hand'}</h3>
-        <p style="font-size:.78rem;color:var(--text-muted);margin:0 0 12px">${bottom ? `${aiGame.bottomSel.length} of ${need} chosen` : P.mulligans === 0 ? 'Your first mulligan is free.' : `Mulligans taken: ${P.mulligans}. If you keep, you put ${need} card${need === 1 ? '' : 's'} on the bottom.`}</p>
-        <div class="pt-cards" style="margin-bottom:12px;justify-content:center">${P.hand.map(c =>
-          `<div class="pt-card${aiGame.bottomSel.includes(c.uid) ? ' ai-bottom-sel' : ''}" onclick="${bottom ? `aiToggleBottom('${c.uid}')` : `showCard('${escapeStr(c.name)}','hand')`}">
-            <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
-          </div>`).join('')}
-        </div>
-        <div class="ai-btn-row" style="justify-content:center">
-          ${bottom
-            ? `<button class="ai-btn-primary" onclick="aiPlayerKeep()" ${aiGame.bottomSel.length !== need ? 'disabled' : ''}>Confirm</button>`
-            : `<button class="ai-btn-primary" onclick="aiPlayerKeep()">Keep hand</button>
-               <button class="ai-btn-secondary" onclick="aiPlayerMulligan()" ${P.mulligans >= 6 ? 'disabled' : ''}>Mulligan</button>`}
-          <button class="ai-btn-secondary" onclick="aiEndGame()">Cancel</button>
-        </div>
-        <div class="ai-log" style="margin-top:12px;text-align:left">${aiGame.log.map(l => `<div class="log-entry">${escapeHtml(l.msg)}</div>`).join('')}</div>
-      </div>`;
+    root.innerHTML = `<div class="ar-mull">
+      <div class="ar-mull-top"><span>vs AI · ${escapeHtml(A.deckName)}</span><button class="ar-icon-btn" onclick="aiEndGame()">✕</button></div>
+      <h2>${bottom ? `Put ${need} card${need > 1 ? 's' : ''} on the bottom` : 'Opening hand'}</h2>
+      <p>${bottom ? `${aiGame.bottomSel.length} of ${need} chosen` : P.mulligans === 0 ? 'Your first mulligan is free.' : `If you keep, ${need} card${need === 1 ? '' : 's'} go${need === 1 ? 'es' : ''} on the bottom.`} ${aiGame.starting === 'player' ? 'You play first.' : 'The AI plays first.'}</p>
+      <div class="ar-mull-cards">${P.hand.map(c => `<div class="ar-mull-card${aiGame.bottomSel.includes(c.uid) ? ' sel' : ''}" data-card-name="${escapeHtml(c.name)}" onclick="${bottom ? `aiToggleBottom('${c.uid}')` : `showCard('${escapeStr(c.name)}','hand')`}"><img src="${cardImageUrl(c.name, 'normal')}" alt="${escapeHtml(c.name)}" onerror="imgRetry(this)"></div>`).join('')}</div>
+      <div class="ar-mull-btns">${bottom
+        ? `<button class="ar-big" onclick="aiPlayerKeep()" ${aiGame.bottomSel.length !== need ? 'disabled' : ''}>Confirm</button>`
+        : `<button class="ar-big ghost" onclick="aiPlayerMulligan()" ${P.mulligans >= 6 ? 'disabled' : ''}>Mulligan</button><button class="ar-big" onclick="aiPlayerKeep()">Keep ${P.hand.length}</button>`}</div>
+    </div>`;
     return;
   }
 
-  const over = aiGame.over;
-  const myTurn = aiGame.activePlayer === 'player' && !over;
-  const mode = aiGame.mode;
-  const steps = [['main1', 'Main 1'], ['combat', 'Combat'], ['main2', 'Main 2'], ['end', 'End']];
-  const poolHtml = AI_MANA.filter(k => P.pool[k]).map(k => Array(P.pool[k]).fill(`<button class="pool-spend" onclick="aiSpendPool('${k}')" title="Spend on an ability">${aiManaSym(k)}</button>`).join('')).join('');
-  const cmdDmg = side => Object.entries(aiGame[side].cmdDamage).map(([n, v]) => `<span class="ai-stat" title="Commander damage from ${escapeHtml(n)}">⚔ ${escapeHtml(n.split(',')[0])}: ${v}/21</span>`).join('');
-
-  let actions = '';
-  if (over) actions = '';
-  else if (mode === 'attack') actions = `
-    <div class="ai-banner">Tap your creatures to choose attackers · ${aiGame.attackSel.length} selected</div>
-    <div class="ai-btn-row" style="justify-content:center">
-      <button class="ai-btn-primary" onclick="aiConfirmAttack()">Confirm attack</button>
-      <button class="ai-btn-secondary" onclick="aiAttackAll()">Select all</button>
-      <button class="ai-btn-secondary" onclick="aiSkipCombat()">Skip combat</button>
-    </div>`;
-  else if (mode === 'discard') actions = `<div class="ai-banner warn">Hand size: tap cards in your hand to discard ${P.hand.length - 7} more</div>`;
-  else if (mode === 'block') actions = '';
-  else if (myTurn) actions = `
-    <div class="ai-btn-row" style="justify-content:center">
-      ${aiGame.step === 'main1' ? `<button class="ai-btn-primary" onclick="aiGoToCombat()">Go to combat</button>` : ''}
-      <button class="ai-btn-secondary" onclick="aiOpenTokenSheet()" title="Create tokens or amass">+ Token / amass</button>
-      <button class="${aiGame.step === 'main1' ? 'ai-btn-secondary' : 'ai-btn-primary'}" onclick="aiEndPlayerTurn()">End turn</button>
-      <button class="ai-btn-secondary" onclick="aiPlayerDrawCard()" title="Draw a card from a card effect">Draw (effect)</button>
-      <button class="ai-btn-scan" onclick="aiScanCard()" title="Scan a physical card into your hand">Scan card</button>
-    </div>`;
-
-  let blockPanel = '';
-  if (mode === 'block' && aiGame.pending) {
-    const attackers = aiGame.pending.map(u => A.battlefield.find(c => c.uid === u)).filter(Boolean);
-    const myBlockers = P.battlefield.filter(c => aiIsCreature(c) && !c.tapped);
-    blockPanel = `<div class="ai-combat-zone">
-      <h4>Declare blockers</h4>
-      <div class="ai-combat-row" style="margin-bottom:8px">${attackers.map(a => {
-        const pt = aiPT(a);
-        const kws = ['flying', 'menace', 'trample', 'deathtouch', 'lifelink', 'first strike', 'double strike', 'indestructible'].filter(k => aiHasKw(a, k));
-        return `<div class="ai-combat-card" data-card-name="${escapeHtml(a.name)}" onclick="showCard('${escapeStr(a.name)}','ai-bf')"><img src="${cardImageUrl(a.name, 'small')}" alt=""><span><b>${escapeHtml(a.name)}</b> <span class="pwr">${pt.power}/${pt.toughness}</span>${kws.length ? `<br><small>${kws.join(', ')}</small>` : ''}</span></div>`;
-      }).join('')}</div>
-      ${myBlockers.map(b => {
-        const legal = attackers.filter(a => aiCanBlock(b, a));
-        const pt = aiPT(b);
-        return `<div class="ai-block-row"><span><b>${escapeHtml(b.name)}</b> ${pt.power}/${pt.toughness}</span>
-          <select onchange="aiSetBlock('${b.uid}', this.value)" ${legal.length ? '' : 'disabled'}>
-            <option value="">${legal.length ? "Don't block" : "Can't block these attackers"}</option>
-            ${legal.map(a => `<option value="${a.uid}" ${aiGame.blockPlan[b.uid] === a.uid ? 'selected' : ''}>Block ${escapeHtml(a.name)}</option>`).join('')}
-          </select></div>`;
-      }).join('')}
-      <div class="ai-btn-row" style="justify-content:center">
-        <button class="ai-btn-primary" onclick="aiConfirmBlocks(false)">Confirm blocks</button>
-        <button class="ai-btn-secondary" onclick="aiConfirmBlocks(true)">No blocks</button>
-      </div>
-    </div>`;
-  }
-
-  const handClick = c => `aiPlayerPlayCard('${c.uid}')`;
-  const handHint = myTurn && !mode ? 'hold to read' : '';
-  el.innerHTML = `
-    <div class="ai-game-wrap">
-      <div class="ai-topbar">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-weight:700;font-size:.85rem">Turn ${aiGame.turn} · ${over ? 'Game over' : myTurn ? 'Your turn' : mode === 'block' ? "AI's combat: your blocks" : "AI's turn"}</span>
-          <button class="ai-btn-secondary" onclick="aiEndGame()" style="padding:6px 12px;font-size:.75rem">End game</button>
-        </div>
-        ${(aiGame.reminders || []).length && myTurn ? `<div class="ai-reminders">${aiGame.reminders.map((r, i) => `<div class="ai-reminder"><div><b>${escapeHtml(r.label)} · ${escapeHtml(r.name)}</b><span>${escapeHtml(r.text)}</span><small>Resolve it by hand: life buttons, ± on a card, or + Token / amass.</small></div><button onclick="aiDismissReminder(${i})">Done</button></div>`).join('')}</div>` : ''}
-        ${myTurn ? `<div class="ai-steps">${steps.map(([k, l]) => `<span class="${aiGame.step === k ? 'on' : ''}">${l}</span>`).join('')}</div>` : ''}
-        ${actions}
-      </div>
-      ${blockPanel}
-
-      <div class="ai-player-board opponent">
-        <div class="board-label">AI · ${escapeHtml(A.deckName)}</div>
-        <div class="ai-life-bar">
-          <span class="life-label">Life</span>
-          <button onclick="aiOpponentChangeLife(-1)">−</button>
-          <span class="life-val${A.life <= 10 ? ' low' : ''}">${A.life}</span>
-          <button onclick="aiOpponentChangeLife(1)">+</button>
-        </div>
-        <div class="ai-stats-row">
-          <span class="ai-stat">Hand: ${A.hand.length}</span>
-          <span class="ai-stat">Library: ${A.library.length}</span>
-          ${(n => `<span class="ai-stat">Mana: ${n} source${n === 1 ? '' : 's'}</span>`)(A.battlefield.filter(c => aiManaOptions(c, 'ai').length).length)}
-          ${cmdDmg('ai')}
-        </div>
-        ${A.commandZone.length ? `<div class="ai-zone"><div class="ai-zone-head">Command zone</div>
-          <div class="ai-cards-row">${A.commandZone.map(c => aiCardTile(c, { onclick: `showCard('${escapeStr(c.name)}','cmd')`, badge: c.casts ? `+${2 * c.casts}` : '' })).join('')}</div></div>` : ''}
-        ${A.hand.length ? `<div class="ai-zone"><div class="ai-zone-head">Hand <span class="count">(${A.hand.length})</span></div>
-          <div class="ai-cards-row">${A.hand.map(() => '<div class="ai-card-mini face-down"></div>').join('')}</div></div>` : ''}
-        ${A.battlefield.length ? `<div class="ai-zone"><div class="ai-zone-head">Battlefield <span class="count">(${A.battlefield.length})</span></div>
-          <div class="ai-cards-row">${A.battlefield.map(c => aiCardTile(c, { onclick: `showCard('${escapeStr(c.name)}','ai-bf')`, showPT: true, edit: over ? '' : 'ai' })).join('')}</div></div>` : ''}
-        ${A.graveyard.length ? `<div class="ai-zone"><div class="ai-zone-head" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden">Graveyard <span class="count">(${A.graveyard.length})</span></div>
-          <div class="ai-cards-row" hidden>${A.graveyard.map(c => aiCardTile(c, { onclick: `showCard('${escapeStr(c.name)}','ai-gy')` })).join('')}</div></div>` : ''}
-      </div>
-
-      <div class="ai-player-board">
-        <div class="board-label">You · ${escapeHtml(P.deckName)}</div>
-        <div class="ai-life-bar">
-          <span class="life-label">Life</span>
-          <button onclick="aiPlayerChangeLife(-1)">−</button>
-          <span class="life-val${P.life <= 10 ? ' low' : ''}">${P.life}</span>
-          <button onclick="aiPlayerChangeLife(1)">+</button>
-        </div>
-        <div class="ai-stats-row">
-          <span class="ai-stat">Hand: ${P.hand.length}</span>
-          <span class="ai-stat">Library: ${P.library.length}</span>
-          <span class="ai-stat">Land played: ${P.landPlayed ? 'Yes' : 'No'}</span>
-          <span class="ai-stat">Untapped mana: ${aiAvailableMana('player')}</span>
-          ${cmdDmg('player')}
-        </div>
-        ${poolHtml ? `<div class="ai-pool">Mana pool ${poolHtml}<small>tap a symbol to spend it on an ability · empties when the step ends</small></div>` : ''}
-        ${P.commandZone.length ? `<div class="ai-zone"><div class="ai-zone-head">Command zone ${myTurn && !mode ? '<span class="count">tap to cast</span>' : ''}</div>
-          <div class="ai-cards-row">${P.commandZone.map(c => {
-            const cost = aiCostOf(c);
-            const tax = 2 * (c.casts || 0);
-            const affordable = cost && aiPlanPayment('player', cost, 0, tax).ok;
-            return aiCardTile(c, { onclick: `aiPlayerCastCommander('${c.uid}')`, badge: tax ? `tax +${tax}` : '', dim: myTurn && !mode && !affordable, hint: myTurn && !mode ? (cost ? aiCostText(cost, 0, tax) : '') : '' });
-          }).join('')}</div></div>` : ''}
-        ${P.hand.length ? `<div class="ai-zone"><div class="ai-zone-head">Hand <span class="count">(${P.hand.length})</span></div>
-          <div class="ai-cards-row">${P.hand.map(c => aiCardTile(c, { onclick: handClick(c), hint: mode === 'discard' ? 'discard' : handHint })).join('')}</div></div>` : ''}
-        ${P.battlefield.length ? `<div class="ai-zone"><div class="ai-zone-head">Battlefield <span class="count">(${P.battlefield.length})</span>${myTurn && !mode ? '<span class="count">tap a land to add mana</span>' : ''}</div>
-          <div class="ai-cards-row">${P.battlefield.map(c => aiCardTile(c, {
-            onclick: `aiPlayerTap('${c.uid}')`, showPT: true,
-            selected: mode === 'attack' && aiGame.attackSel.includes(c.uid),
-            dim: mode === 'attack' && !aiCanAttack(c),
-            badge: aiGame.blockPlan[c.uid] ? 'block' : '',
-            edit: over || mode === 'attack' ? '' : 'player'
-          })).join('')}</div></div>` : ''}
-        ${P.graveyard.length ? `<div class="ai-zone"><div class="ai-zone-head" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden">Graveyard <span class="count">(${P.graveyard.length})</span></div>
-          <div class="ai-cards-row" hidden>${P.graveyard.map(c => aiCardTile(c, { onclick: `showCard('${escapeStr(c.name)}','p-gy')` })).join('')}</div></div>` : ''}
-        ${P.exile.length ? `<div class="ai-zone"><div class="ai-zone-head" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden">Exile <span class="count">(${P.exile.length})</span></div>
-          <div class="ai-cards-row" hidden>${P.exile.map(c => aiCardTile(c, { onclick: `showCard('${escapeStr(c.name)}','p-exile')` })).join('')}</div></div>` : ''}
-      </div>
-
-      <div class="ai-log" id="aiLogBox">
-        ${aiGame.log.slice(-30).map(l => {
-          const cls = /^(AI|  →)/.test(l.msg) ? 'log-ai' : /^You/.test(l.msg) ? 'log-you' : /^Turn/.test(l.msg) ? 'log-turn' : '';
-          return `<div class="log-entry"><span class="${cls}">${escapeHtml(l.msg)}</span></div>`;
-        }).join('')}
-      </div>
-
-      ${over ? `<div class="ai-over">
-        <h3 style="color:${over.winner === 'player' ? 'var(--success)' : 'var(--danger)'}">${over.winner === 'player' ? 'Victory' : 'Defeat'}</h3>
-        <p>${escapeHtml(over.reason)}</p>
-        <button class="ai-btn-primary" onclick="aiEndGame()">New game</button>
-      </div>` : ''}
-    </div>`;
+  const act = arActions();
+  root.innerHTML = `
+    <div class="ar-top">
+      <button class="ar-icon-btn" onclick="arMenu(event)" aria-label="Match menu">☰</button>
+      <span class="ar-title">${aiGame.over ? 'Game over' : aiGame.activePlayer === 'player' ? 'Your turn' : "AI's turn"} · Turn ${aiGame.turn}</span>
+      <button class="ar-icon-btn" onclick="arLogOpen=!arLogOpen;aiRender()" aria-label="Game log">☷</button>
+    </div>
+    <div class="ar-opp-hand">${arOppHand()}</div>
+    ${arHud('ai')}
+    <div class="ar-bf opp">${arBattlefield('ai')}</div>
+    <div class="ar-mid">${arCenter()}</div>
+    <div class="ar-bf you">${arBattlefield('player')}</div>
+    ${arHud('player')}
+    <div class="ar-hand">${arHand()}</div>
+    ${arPhaseLadder()}
+    <div class="ar-actions">
+      ${(act.secondary || []).map(s => `<button class="ar-small" onclick="${s.fn}">${s.label}</button>`).join('')}
+      <button class="ar-big" id="arPrimary" onclick="${act.primary.fn}" ${act.primary.disabled ? 'disabled' : ''}>${act.primary.label}</button>
+    </div>
+    <svg class="ar-arrows" id="arArrows"></svg>
+    ${arFocusView()}
+    ${arLogOpen ? `<aside class="ar-log"><div class="ar-log-head">Game log <button onclick="arLogOpen=false;aiRender()">✕</button></div>
+      <div class="ar-log-body" id="aiLogBox">${aiGame.log.slice(-120).map(l => {
+        const cls = /^(AI|  →)/.test(l.msg) ? 'log-ai' : /^You/.test(l.msg) ? 'log-you' : /^Turn/.test(l.msg) ? 'log-turn' : '';
+        return `<div class="log-entry ${cls}">${escapeHtml(l.msg)}</div>`;
+      }).join('')}</div></aside>` : ''}`;
   const lb = document.getElementById('aiLogBox');
   if (lb) lb.scrollTop = lb.scrollHeight;
+  requestAnimationFrame(arDrawArrows);
 }
+
+// ---------- Interactions ----------
+function arClickHand(u) {
+  if (aiGame.mode === 'discard') { aiDiscard(u); return; }
+  const c = aiGame.player.hand.find(x => x.uid === u);
+  if (!c) return;
+  if (AR_TOUCH) { arSelHand = arSelHand === u ? null : u; aiRender(); return; }
+  aiPlayerPlayCard(u);
+}
+function arFocusView() {
+  if (!arSelHand) return '';
+  const c = aiGame.player.hand.find(x => x.uid === arSelHand);
+  if (!c) { arSelHand = null; return ''; }
+  const why = arWhyNot(c);
+  const cost = aiCostOf(c);
+  return `<div class="ar-focus" onclick="arSelHand=null;aiRender()">
+    <div class="ar-focus-in" onclick="event.stopPropagation()">
+      <img src="${cardImageUrl(c.name, 'normal')}" alt="${escapeHtml(c.name)}" onerror="imgRetry(this)">
+      <div class="ar-focus-name">${escapeHtml(c.name)}${cost && !aiIsLand(c) ? ` <span>${aiCostText(cost, 0, 0)}</span>` : ''}</div>
+      ${why ? `<div class="ar-focus-why">${escapeHtml(why)}</div>` : ''}
+      <div class="ar-focus-btns">
+        <button class="ar-small" onclick="arSelHand=null;aiRender()">Cancel</button>
+        <button class="ar-small" onclick="showCard('${escapeStr(c.name)}','hand')">Details</button>
+        <button class="ar-big" onclick="arPlaySelected()" ${why ? 'disabled' : ''}>${aiIsLand(c) ? 'Play land' : 'Cast'}</button>
+      </div>
+    </div></div>`;
+}
+function arPlaySelected() { const u = arSelHand; arSelHand = null; if (u) aiPlayerPlayCard(u); else aiRender(); }
+function arClickOwn(u) {
+  const c = aiGame.player.battlefield.find(x => x.uid === u);
+  if (!c) return;
+  if (aiGame.mode === 'block') {
+    if (!aiIsCreature(c) || c.tapped) { showToast('Only untapped creatures can block'); return; }
+    if (aiGame.blockPlan[u]) { delete aiGame.blockPlan[u]; arBlockSel = null; aiRender(); return; }
+    arBlockSel = arBlockSel === u ? null : u;
+    aiRender();
+    return;
+  }
+  aiPlayerTap(u);
+}
+function arClickOpp(u) {
+  const c = aiGame.ai.battlefield.find(x => x.uid === u);
+  if (!c) return;
+  if (aiGame.mode === 'block' && arBlockSel && (aiGame.pending || []).includes(u)) {
+    const b = aiGame.player.battlefield.find(x => x.uid === arBlockSel);
+    if (b && !aiCanBlock(b, c)) { showToast(aiHasKw(c, 'flying') ? `${c.name} has flying: only flying or reach creatures can block it` : `${b.name} can't block ${c.name}`); return; }
+    aiGame.blockPlan[arBlockSel] = u;
+    arBlockSel = null;
+    aiRender();
+    return;
+  }
+  if (!c.tokenData) showCard(c.name, 'ai-bf');
+}
+function arClickPile(uids) {
+  const list = uids.split(',').map(u => aiGame.player.battlefield.find(c => c.uid === u)).filter(Boolean);
+  const free = list.find(c => !c.tapped);
+  if (!free) { showToast('Tapped permanents untap during your next untap step'); return; }
+  aiPlayerTap(free.uid);
+}
+function arClearBlocks() { aiGame.blockPlan = {}; arBlockSel = null; aiRender(); }
+function arShowZone(side, zone) {
+  const S = aiGame[side];
+  document.getElementById('arZone')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'arZone';
+  ov.className = 'ai-mana-chooser';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet" style="max-width:640px">
+    <div class="cs-name" style="margin-bottom:10px">${side === 'player' ? 'Your' : "AI's"} ${zone} (${S[zone].length})</div>
+    <div class="ar-zone-grid">${S[zone].map(c => `<div class="ar-zone-card" data-card-name="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','ai-preview')"><img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" onerror="imgRetry(this)">
+      ${side === 'player' ? `<div class="ar-zone-acts"><button onclick="event.stopPropagation();aiPlayerMoveCard('${c.uid}','${zone}','hand');document.getElementById('arZone')?.remove()">To hand</button></div>` : ''}</div>`).join('') || '<p class="cs-hint">Empty</p>'}</div>
+    <button class="ai-btn-secondary cs-done" onclick="this.closest('.ai-mana-chooser').remove()">Close</button></div>`;
+  document.body.appendChild(ov);
+}
+function arMenu(e) {
+  e.stopPropagation();
+  let m = document.getElementById('arMenuPop');
+  if (m) { m.remove(); return; }
+  m = document.createElement('div');
+  m.id = 'arMenuPop';
+  m.className = 'menu-pop ar-menu';
+  const item = (label, fn, danger) => `<button class="menu-item${danger ? ' danger' : ''}" onclick="document.getElementById('arMenuPop')?.remove();${fn}">${label}</button>`;
+  m.innerHTML = [
+    aiCanAct() ? item('+ Token / amass', 'aiOpenTokenSheet()') : '',
+    aiCanAct() ? item('Draw a card (effect)', 'aiPlayerDrawCard()') : '',
+    aiCanAct() ? item('Scan a physical card', 'aiScanCard()') : '',
+    item('Game log', 'arLogOpen=true;aiRender()'),
+    item('Back to the app (match keeps going)', 'arShow(false)'),
+    '<div class="menu-sep"></div>',
+    item('Concede and end match', 'aiEndGame()', true)
+  ].join('');
+  document.body.appendChild(m);
+  m.style.top = '52px'; m.style.left = '10px';
+  setTimeout(() => document.addEventListener('click', function close(ev) { if (!m.contains(ev.target)) { m.remove(); document.removeEventListener('click', close); } }), 0);
+}
+
+// Arrows: attackers to the defending player, blockers to their attackers
+function arDrawArrows() {
+  const svg = document.getElementById('arArrows');
+  const root = document.getElementById('arena');
+  if (!svg || !root || !aiGame) return;
+  const R = root.getBoundingClientRect();
+  svg.setAttribute('viewBox', `0 0 ${R.width} ${R.height}`);
+  const center = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2 - R.left, r.top + r.height / 2 - R.top]; };
+  const q = u => root.querySelector(`.ar-card[data-uid="${u}"]`);
+  const lines = [];
+  const arrow = (a, b, cls) => {
+    if (!a || !b) return;
+    const [x1, y1] = center(a), [x2, y2] = center(b);
+    const mx = (x1 + x2) / 2 + (y2 - y1) * .12, my = (y1 + y2) / 2 - (x2 - x1) * .12;
+    lines.push(`<path class="${cls}" d="M${x1},${y1} Q${mx},${my} ${x2},${y2}" marker-end="url(#ah-${cls})"/>`);
+  };
+  if (aiGame.mode === 'attack') aiGame.attackSel.forEach(u => arrow(q(u), root.querySelector('[data-avatar="ai"]'), 'atk'));
+  if (aiGame.mode === 'block') {
+    (aiGame.pending || []).forEach(u => { if (!Object.values(aiGame.blockPlan).includes(u)) arrow(q(u), root.querySelector('[data-avatar="player"]'), 'atk'); });
+    Object.entries(aiGame.blockPlan).forEach(([b, a]) => arrow(q(b), q(a), 'blk'));
+  }
+  svg.innerHTML = `<defs>
+    <marker id="ah-atk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff5a4e"/></marker>
+    <marker id="ah-blk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffb02e"/></marker></defs>${lines.join('')}`;
+}
+window.addEventListener('resize', () => { if (aiGame && document.body.classList.contains('arena-open')) arDrawArrows(); });
+
+// Auto-tap preview: hovering a castable card highlights the mana sources Arena-style
+document.addEventListener('mouseover', e => {
+  if (!aiGame || AR_TOUCH || !e.target.closest) return;
+  const h = e.target.closest('.ar-hcard, .ar-cz-card');
+  document.querySelectorAll('.ar-card.will-tap').forEach(x => x.classList.remove('will-tap'));
+  if (!h || !aiCanAct()) return;
+  const u = h.dataset.uid;
+  const P = aiGame.player;
+  const c = u ? P.hand.find(x => x.uid === u) : P.commandZone.find(x => x.name === h.dataset.cardName);
+  if (!c || aiIsLand(c)) return;
+  const cost = aiCostOf(c);
+  if (!cost) return;
+  const plan = aiPlanPayment('player', cost, 0, u ? 0 : 2 * (c.casts || 0));
+  if (plan.ok) plan.taps.forEach(t => document.querySelectorAll(`.ar-card[data-uid="${t.card.uid}"], .ar-pile[data-uids*="${t.card.uid}"]`).forEach(el => el.classList.add('will-tap')));
+});
+// Keyboard: Space = big button, Enter = end turn, Esc = cancel selection (Arena's shortcuts)
+document.addEventListener('keydown', e => {
+  if (!aiGame || !document.body.classList.contains('arena-open')) return;
+  if (/input|textarea|select/i.test(e.target.tagName)) return;
+  if (document.querySelector('.modal-overlay.active, .ai-mana-chooser')) return;
+  if (e.code === 'Space') { e.preventDefault(); const b = document.getElementById('arPrimary'); if (b && !b.disabled) b.click(); }
+  else if (e.key === 'Enter' && aiCanAct() && !aiGame.mode) { e.preventDefault(); aiEndPlayerTurn(); }
+  else if (e.key === 'Escape') { arSelHand = null; arBlockSel = null; aiRender(); }
+});
 
 // --- Card hover preview (desktop) + long-press preview (mobile) ---
 (function () {
@@ -11897,7 +12644,7 @@ function aiRender() {
   document.addEventListener('mouseover', function (e) {
     if (isTouch || !hoverEl) return;
     const card = cardOf(e);
-    if (!card || !card.closest('#ptContent') || card.classList.contains('face-down')) return;
+    if (!card || !card.closest('#ptContent, #arena') || card.classList.contains('face-down')) return;
     hoverEl.querySelector('img').src = cardImageUrl(card.dataset.cardName, 'normal');
     const r = card.getBoundingClientRect();
     let left = r.right + 12, top = r.top;
@@ -11917,7 +12664,7 @@ function aiRender() {
   let lpTimer = null, lpFired = false;
   document.addEventListener('touchstart', function (e) {
     const card = cardOf(e);
-    if (!card || !card.closest('#ptContent') || card.classList.contains('face-down')) return;
+    if (!card || !card.closest('#ptContent, #arena') || card.classList.contains('face-down')) return;
     lpFired = false;
     lpTimer = setTimeout(() => { lpFired = true; showCard(card.dataset.cardName, 'ai-preview'); }, 500);
   }, { passive: true });

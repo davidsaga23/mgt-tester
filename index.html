@@ -1562,6 +1562,71 @@ body::before{background:
   .deck-title-wrap{flex:none}
 }
 @media(max-width:380px){ .deck-primary .btn-sm.btn-primary span{display:none} .deck-primary .btn-sm.btn-primary{width:38px;padding:0;justify-content:center} }
+
+.ai-chips{position:absolute;left:2px;top:2px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;pointer-events:none}
+.ai-chip{font-size:.6rem;font-weight:800;line-height:1;padding:3px 5px;border-radius:6px;color:#fff;box-shadow:0 1px 3px rgba(0,0,0,.5);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ai-chip.plus{background:#2fb456}
+.ai-chip.minus{background:#e0453b}
+.ai-chip.loyalty{background:#6b5cff;border-radius:6px 6px 10px 10px}
+.ai-chip.other{background:rgba(40,40,52,.92);border:1px solid rgba(255,255,255,.25);text-transform:capitalize}
+.ai-chip.eot{background:#d99a1e;color:#1a1200}
+.ai-pt.up{background:#1f8f45}
+.ai-pt.down{background:#c2372f}
+.ai-pt.eot{box-shadow:0 0 0 1.5px #f1c25a}
+.ai-card-mini .ai-sick{top:auto;bottom:2px;left:2px}
+.ai-edit{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:none;background:rgba(0,0,0,.72);color:#fff;font-size:.8rem;font-weight:800;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 4px rgba(0,0,0,.5);opacity:.85}
+.ai-edit:hover{opacity:1;background:var(--purple)}
+.ai-card-mini.tapped .ai-edit{transform:rotate(-12deg)}
+.ai-card-sheet{max-width:420px;text-align:left;max-height:88vh;overflow-y:auto}
+.cs-head{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.cs-head img{width:64px;border-radius:6px;cursor:zoom-in;flex-shrink:0}
+.cs-name{font-weight:700;font-size:1rem;letter-spacing:-.01em}
+.cs-sub{font-size:.75rem;color:var(--text-muted)}
+.cs-pt{font-size:1.4rem;font-weight:800;margin-top:2px;font-variant-numeric:tabular-nums}
+.cs-pt small{font-size:.7rem;font-weight:500;color:var(--text-dim)}
+.cs-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.cs-label{font-size:.85rem;font-weight:600}
+.cs-hint{font-size:.7rem;color:var(--text-dim)}
+.cs-step{display:flex;align-items:center;gap:4px;background:var(--surface-2);border-radius:var(--pill);padding:3px}
+.cs-step button{width:32px;height:32px;border-radius:50%;border:none;background:var(--surface-3);color:var(--text);font-size:1.05rem;font-weight:700;cursor:pointer}
+.cs-step button:hover{background:var(--purple);color:#fff}
+.cs-step span{min-width:30px;text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.cs-link{background:none;border:none;color:var(--purple-light);font-size:.8rem;font-weight:600;padding:8px 0;cursor:pointer}
+.cs-actions{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:8px 0}
+.cs-actions button{padding:9px;border-radius:11px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font-size:.8rem;font-weight:600;cursor:pointer}
+.cs-actions button.danger{color:#ff6961;border-color:rgba(255,69,58,.35)}
+.cs-done{width:100%;padding:10px;border-radius:12px;border:none;font-weight:700;cursor:pointer}
+
+.ai-reminders{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.ai-reminder{display:flex;gap:10px;align-items:flex-start;background:rgba(232,192,106,.1);border:1px solid rgba(232,192,106,.35);border-radius:12px;padding:9px 11px;font-size:.78rem}
+.ai-reminder > div{flex:1;display:flex;flex-direction:column;gap:2px}
+.ai-reminder b{color:var(--gold)}
+.ai-reminder small{color:var(--text-dim)}
+.ai-reminder button{border:none;background:var(--surface-3);color:var(--text);border-radius:var(--pill);padding:6px 12px;font-weight:700;font-size:.74rem;cursor:pointer}
+.pool-spend{background:none;border:none;padding:0;cursor:pointer;border-radius:50%}
+.pool-spend:hover .mana-sym{outline:2px solid #fff}
+.tk-face{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;padding:4px;
+  background:linear-gradient(160deg,#3a3a46,#1d1d25);border:1px solid rgba(255,255,255,.18);border-radius:7px;color:#fff}
+.tk-face.c-B{background:linear-gradient(160deg,#4a4150,#17141b)}
+.tk-face.c-W{background:linear-gradient(160deg,#cfc8a8,#8a8470);color:#1a1a1a}
+.tk-face.c-C{background:linear-gradient(160deg,#5a5a62,#2a2a31)}
+.tk-face .tk-word{font-size:.5rem;letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+.tk-face b{font-size:.66rem;line-height:1.1}
+.tk-face small{font-size:.5rem;opacity:.8}
+.cs-tk{width:64px;height:90px;flex-shrink:0}
+.tk-preset{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.tk-amass{border-top:none;background:rgba(124,92,255,.1);border-radius:12px;padding:10px}
+.tk-btns{display:flex;gap:5px}
+.tk-btns button{min-width:38px;height:34px;border-radius:10px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font-weight:700;cursor:pointer}
+.tk-btns button:hover{background:var(--purple);color:#fff}
+.tk-form{border-top:1px solid var(--line);margin-top:4px;padding-top:6px}
+.tk-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tk-grid input,.tk-grid select{width:100%;padding:8px 10px;background:var(--bg2);border:1px solid var(--line-2);border-radius:9px;color:var(--text);font-size:.85rem}
+.tk-grid label{font-size:.7rem;color:var(--text-muted);display:flex;flex-direction:column;gap:3px}
+.tk-kws{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.tk-kws label{font-size:.72rem;display:flex;align-items:center;gap:4px;background:var(--surface-2);padding:4px 8px;border-radius:var(--pill);text-transform:capitalize}
+.cs-kws button{font-size:.72rem;padding:5px 10px;border-radius:var(--pill);border:1px solid var(--line-2);background:var(--surface-2);color:var(--text-muted);cursor:pointer;text-transform:capitalize}
+.cs-kws button.on{background:#d99a1e;color:#1a1200;border-color:transparent;font-weight:700}
 </style>
 </head>
 <body>
@@ -2552,6 +2617,7 @@ function normalizeScryfall(c) {
     edhrec_uri: c.related_uris ? c.related_uris.edhrec : null,
     legalities: c.legalities || {},
     legal_commander: c.legalities ? c.legalities.commander : undefined,
+    loyalty: c.loyalty || face.loyalty || null,
     keywords: c.keywords || face.keywords || [],
     produced_mana: c.produced_mana || []
   };
@@ -10475,13 +10541,14 @@ const AI_MANA = ['W', 'U', 'B', 'R', 'G', 'C'];
 const AI_BASICS = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G', wastes: 'C' };
 
 // ---------- Card data helpers ----------
-function aiData(card) { return cachedCard(card.name); }
+function aiData(card) { return card.tokenData ? null : cachedCard(card.name); }
 function aiTypeLine(card) {
+  if (card.tokenData) return ('token ' + card.tokenData.type).toLowerCase();
   const d = aiData(card);
   const t = (d && d.type_line) || card.type_line || [card.type, card.subtype].filter(Boolean).join(' — ') || '';
   return t.split(' // ')[0].toLowerCase();
 }
-function aiOracle(card) { const d = aiData(card); return ((d && d.oracle_text) || '').split('\n//\n')[0]; }
+function aiOracle(card) { if (card.tokenData) return card.tokenData.text || ''; const d = aiData(card); return ((d && d.oracle_text) || '').split('\n//\n')[0]; }
 function aiIsLand(c) { return /\bland\b/.test(aiTypeLine(c)); }
 function aiIsCreature(c) { return /\bcreature\b/.test(aiTypeLine(c)); }
 function aiIsInstant(c) { return /\binstant\b/.test(aiTypeLine(c)); }
@@ -10491,6 +10558,8 @@ function aiIsEnchantment(c) { return /\benchantment\b/.test(aiTypeLine(c)); }
 function aiIsLegendary(c) { return /\blegendary\b/.test(aiTypeLine(c)); }
 
 function aiHasKw(card, kw) {
+  if ((card.eotKw || []).includes(kw)) return true;
+  if (card.tokenData) return (card.tokenData.kw || []).includes(kw);
   const d = aiData(card);
   if (d && Array.isArray(d.keywords)) return d.keywords.some(k => k.toLowerCase() === kw);
   const txt = aiOracle(card).toLowerCase().replace(/\([^)]*\)/g, '');
@@ -10509,12 +10578,19 @@ function aiUnblockable(card) {
 function aiEntersTapped(card) {
   return aiOracle(card).toLowerCase().split('\n').some(l => /enters( the battlefield)? tapped\.?$/.test(l.trim()) && !/if you don't/.test(l));
 }
-function aiPT(card) {
+function aiBasePT(card) {
+  if (card.tokenData) return { power: card.tokenData.p || 0, toughness: card.tokenData.t || 0 };
   const d = aiData(card);
-  const p = d ? parseInt(d.power) : NaN, t = d ? parseInt(d.toughness) : NaN;
-  const n = card.counters || 0;
-  return { power: (isNaN(p) ? 0 : p) + n, toughness: (isNaN(t) ? 0 : t) + n };
+  const p = d ? parseInt(d.power, 10) : NaN, t = d ? parseInt(d.toughness, 10) : NaN;
+  return { power: isNaN(p) ? 0 : p, toughness: isNaN(t) ? 0 : t };
 }
+function aiPT(card) {
+  const b = aiBasePT(card);
+  const n = (card.counters || 0) - (card.minus || 0);
+  const e = card.eot || { p: 0, t: 0 };
+  return { power: b.power + n + e.p, toughness: b.toughness + n + e.t };
+}
+function aiIsPlaneswalker(c) { return /\bplaneswalker\b/.test(aiTypeLine(c)); }
 
 // Parse "{3}{B}{B}" into requirements. Hybrid symbols become a list of acceptable colours;
 // "{2/W}" accepts W or two generic ('*2'). Phyrexian symbols are paid with their colour.
@@ -10556,6 +10632,8 @@ function aiManaOptions(card, side) {
   const add = arr => { const k = arr.join(''); if (arr.length && !opts.some(o => o.join('') === k)) opts.push(arr); };
   const tl = aiTypeLine(card);
   Object.keys(AI_BASICS).forEach(b => { if (new RegExp('\\b' + b + '\\b').test(tl)) add([AI_BASICS[b]]); });
+  if (card.tokenData && card.tokenData.treasure) { AI_COLORS.forEach(c => add([c])); return opts; }
+  if (card.tokenData) return opts;
   const nm = card.name.toLowerCase().replace(/^snow-covered /, '');
   if (!opts.length && AI_BASICS[nm]) add([AI_BASICS[nm]]);
   const text = aiOracle(card).replace(/\([^)]*\)/g, '');
@@ -10591,7 +10669,7 @@ function aiPlanPayment(side, cost, x, tax) {
   const need = { ...cost.colored };
   let generic = cost.generic + (tax || 0) + (x || 0) * cost.x;
   const hybrid = cost.hybrid.map(h => [...h]);
-  const sources = S.battlefield.filter(c => aiCanTapForMana(c, side)).map(c => ({ card: c, opts: aiManaOptions(c, side) }));
+  const sources = S.battlefield.filter(c => aiCanTapForMana(c, side) && !(c.tokenData && c.tokenData.treasure)).map(c => ({ card: c, opts: aiManaOptions(c, side) }));
   const used = new Set();
   const taps = [];
   const colorsOf = s => new Set(s.opts.flat());
@@ -10651,17 +10729,264 @@ function aiMaxX(side, cost, tax) {
   return x;
 }
 
+
+
+// ---------- Reminders, tokens, amass ----------
+function aiTriggerReminders(side, re, label) {
+  const out = [];
+  aiGame[side].battlefield.forEach(c => {
+    aiOracle(c).split('\n').forEach(line => {
+      if (re.test(line)) {
+        const text = line.replace(/\([^)]*\)/g, '').trim();
+        out.push({ name: c.name, text, label });
+        aiLogEntry(`${label}: ${c.name} triggers. ${text}`);
+      }
+    });
+  });
+  return out;
+}
+function aiDismissReminder(i) { aiGame.reminders.splice(i, 1); aiRender(); }
+
+const AI_TOKEN_PRESETS = {
+  zombie: { name: 'Zombie', type: 'Creature — Zombie', p: 2, t: 2, color: 'B' },
+  army: { name: 'Zombie Army', type: 'Creature — Zombie Army', p: 0, t: 0, color: 'B' },
+  spirit: { name: 'Spirit', type: 'Creature — Spirit', p: 1, t: 1, color: 'W', kw: ['flying'] },
+  treasure: { name: 'Treasure', type: 'Artifact — Treasure', color: 'C', treasure: true, text: '{T}, Sacrifice this artifact: Add one mana of any color.' }
+};
+function aiMakeToken(side, tpl, n) {
+  const S = aiGame[side];
+  const made = [];
+  for (let i = 0; i < (n || 1); i++) {
+    const t = { name: tpl.name, uid: uid(), tapped: false, counters: 0, minus: 0, other: {}, tokenData: { ...tpl, kw: [...(tpl.kw || [])] } };
+    t.summonSick = /creature/i.test(tpl.type);
+    S.battlefield.push(t);
+    made.push(t);
+  }
+  return made;
+}
+function aiCreateToken(side, key, n) {
+  const tpl = AI_TOKEN_PRESETS[key];
+  if (!tpl) return;
+  aiMakeToken(side, tpl, n);
+  aiLogEntry(`${side === 'player' ? 'You create' : 'AI creates'} ${n} ${tpl.name}${tpl.p !== undefined ? ` ${tpl.p}/${tpl.t}` : ''} token${n === 1 ? '' : 's'}`);
+  document.getElementById('aiTokenSheet')?.remove();
+  aiCheckPermanents(side);
+  aiRender();
+}
+function aiCreateCustomToken(side) {
+  const f = document.getElementById('aiTokForm');
+  const name = (f.tname.value || '').trim() || 'Token';
+  const isCreature = f.tkind.value === 'creature';
+  const tpl = {
+    name, type: isCreature ? `Creature — ${name}` : `${f.tkind.value.charAt(0).toUpperCase() + f.tkind.value.slice(1)} — ${name}`,
+    p: isCreature ? parseInt(f.tp.value, 10) || 0 : undefined, t: isCreature ? parseInt(f.tt.value, 10) || 0 : undefined,
+    kw: [...f.querySelectorAll('input[name=tkw]:checked')].map(x => x.value), color: 'C'
+  };
+  const n = Math.max(1, Math.min(50, parseInt(f.tn.value, 10) || 1));
+  aiMakeToken(side, tpl, n);
+  aiLogEntry(`You create ${n} ${name}${isCreature ? ` ${tpl.p}/${tpl.t}` : ''} token${n === 1 ? '' : 's'}${tpl.kw.length ? ' with ' + tpl.kw.join(', ') : ''}`);
+  document.getElementById('aiTokenSheet')?.remove();
+  aiCheckPermanents(side);
+  aiRender();
+}
+// Amass [type] N (701.44): if you control no Army, create a 0/0 black [type] Army first,
+// then put N +1/+1 counters on an Army you control.
+function aiAmass(side, n, type) {
+  const S = aiGame[side];
+  let army = S.battlefield.find(c => /\barmy\b/.test(aiTypeLine(c)));
+  if (!army) {
+    army = aiMakeToken(side, { ...AI_TOKEN_PRESETS.army, name: `${type || 'Zombie'} Army`, type: `Creature — ${type || 'Zombie'} Army` }, 1)[0];
+    aiLogEntry(`${side === 'player' ? 'You' : 'AI'} create${side === 'player' ? '' : 's'} a 0/0 ${type || 'Zombie'} Army token`);
+  }
+  army.counters = (army.counters || 0) + n;
+  aiLogEntry(`Amass ${type || 'Zombies'} ${n}: ${army.name} gets ${n} +1/+1 counter${n === 1 ? '' : 's'} (now ${aiPT(army).power}/${aiPT(army).toughness})`);
+  document.getElementById('aiTokenSheet')?.remove();
+  aiCheckPermanents(side);
+  aiRender();
+}
+function aiOpenTokenSheet() {
+  document.getElementById('aiTokenSheet')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'aiTokenSheet';
+  ov.className = 'ai-mana-chooser';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const preset = (k, label, sub) => `<div class="tk-preset"><div><div class="cs-label">${label}</div><div class="cs-hint">${sub}</div></div>
+    <div class="tk-btns">${[1, 2, 3].map(n => `<button onclick="aiCreateToken('player','${k}',${n})">+${n}</button>`).join('')}</div></div>`;
+  ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet">
+    <div class="cs-name" style="margin-bottom:4px">Tokens & amass</div>
+    <div class="cs-hint" style="margin-bottom:10px">For effects like Gisa, Dreadhorde Invasion or Treasure makers. Tokens stop existing when they leave the battlefield.</div>
+    <div class="tk-preset tk-amass"><div><div class="cs-label">Amass Zombies</div><div class="cs-hint">Adds +1/+1 counters to your Army, creating a 0/0 Zombie Army first if you have none</div></div>
+      <div class="tk-btns">${[1, 2, 3].map(n => `<button onclick="aiAmass('player',${n},'Zombie')">${n}</button>`).join('')}</div></div>
+    ${preset('zombie', 'Zombie 2/2', 'Black Zombie creature')}
+    ${preset('spirit', 'Spirit 1/1 flying', 'White Spirit creature')}
+    ${preset('treasure', 'Treasure', 'Tap and sacrifice for one mana of any colour')}
+    <form id="aiTokForm" class="tk-form" onsubmit="event.preventDefault();aiCreateCustomToken('player')">
+      <div class="cs-label" style="margin:6px 0">Custom token</div>
+      <div class="tk-grid">
+        <input name="tname" placeholder="Name (e.g. Soldier)" autocomplete="off">
+        <select name="tkind"><option value="creature">Creature</option><option value="artifact">Artifact</option><option value="enchantment">Enchantment</option></select>
+        <label>Power <input name="tp" type="number" value="1" inputmode="numeric"></label>
+        <label>Toughness <input name="tt" type="number" value="1" inputmode="numeric"></label>
+        <label>How many <input name="tn" type="number" value="1" min="1" max="50" inputmode="numeric"></label>
+      </div>
+      <div class="tk-kws">${['flying', 'vigilance', 'haste', 'lifelink', 'deathtouch', 'trample', 'menace', 'reach', 'first strike'].map(k => `<label><input type="checkbox" name="tkw" value="${k}">${k}</label>`).join('')}</div>
+      <button type="submit" class="ai-btn-primary" style="width:100%;margin-top:8px;padding:10px;border:none;border-radius:12px;font-weight:700">Create token</button>
+    </form>
+    <button class="ai-btn-secondary cs-done" onclick="this.closest('.ai-mana-chooser').remove()">Close</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+// Spend floating mana on an ability you're resolving by hand
+function aiSpendPool(k) {
+  const P = aiGame.player;
+  if (!P.pool[k]) return;
+  P.pool[k]--;
+  aiLogEntry(`You spent {${k}} from your mana pool on an ability`);
+  aiRender();
+}
+// Keywords until end of turn (for pump effects and triggers like Dreadhorde Invasion's lifelink)
+function aiToggleEotKw(side, u, kw) {
+  const c = aiFindPerm(side, u);
+  if (!c) return;
+  c.eotKw = c.eotKw || [];
+  const i = c.eotKw.indexOf(kw);
+  if (i >= 0) c.eotKw.splice(i, 1); else c.eotKw.push(kw);
+  if (!c.eotKw.length) c.eotKw = null;
+  aiLogEntry(`${c.name} ${i >= 0 ? 'loses' : 'gains'} ${kw} until end of turn`);
+  aiRender();
+  aiOpenCardSheet(side, u);
+}
+
+// ---------- Counters & temporary effects ----------
+const AI_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+// Automatic only where the card's own text fixes the number: "enters with three +1/+1 counters",
+// and a planeswalker's starting loyalty (306.5b). Anything that depends on a choice or a count (X) is left to you.
+function aiApplyEntryCounters(card) {
+  const d = aiData(card);
+  if (aiIsPlaneswalker(card) && d && d.loyalty && !isNaN(parseInt(d.loyalty, 10))) card.loyalty = parseInt(d.loyalty, 10);
+  const m = aiOracle(card).toLowerCase().match(/enters(?: the battlefield)? with (a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+) ([+-]1\/[+-]1|[a-z]+) counters? on it/);
+  if (!m) return;
+  const n = AI_NUM[m[1]] || parseInt(m[1], 10) || 0;
+  if (m[2] === '+1/+1') card.counters = (card.counters || 0) + n;
+  else if (m[2] === '-1/-1') card.minus = (card.minus || 0) + n;
+  else if (m[2] === 'loyalty') card.loyalty = (card.loyalty || 0) + n;
+  else { card.other = card.other || {}; card.other[m[2]] = (card.other[m[2]] || 0) + n; }
+  aiLogEntry(`  → ${card.name} enters with ${n} ${m[2]} counter${n === 1 ? '' : 's'}`);
+}
+// +1/+1 and -1/-1 counters cancel in pairs; 0 toughness or 0 loyalty goes to the graveyard (704.5f, 704.5i, 704.5q)
+function aiCheckPermanents(side) {
+  const S = aiGame[side];
+  [...S.battlefield].forEach(c => {
+    while ((c.counters || 0) > 0 && (c.minus || 0) > 0) { c.counters--; c.minus--; }
+    if (aiIsCreature(c) && aiPT(c).toughness <= 0) { aiLogEntry(`  → ${c.name} has 0 toughness and dies`); aiToGraveyard(side, c); }
+    else if (aiIsPlaneswalker(c) && c.loyalty !== null && c.loyalty !== undefined && c.loyalty <= 0) { aiLogEntry(`  → ${c.name} has 0 loyalty`); aiToGraveyard(side, c); }
+  });
+}
+// "Until end of turn" effects wear off in the cleanup step (514.2)
+function aiEndOfTurnCleanup() {
+  ['player', 'ai'].forEach(side => aiGame[side].battlefield.forEach(c => { c.eot = null; c.eotKw = null; }));
+}
+function aiFindPerm(side, u) { return aiGame && aiGame[side].battlefield.find(c => c.uid === u); }
+function aiAdjust(side, u, kind, delta) {
+  const c = aiFindPerm(side, u);
+  if (!c) return;
+  const before = aiPT(c);
+  if (kind === 'plus') c.counters = Math.max(0, (c.counters || 0) + delta);
+  else if (kind === 'minus') c.minus = Math.max(0, (c.minus || 0) + delta);
+  else if (kind === 'loyalty') c.loyalty = Math.max(0, (c.loyalty || 0) + delta);
+  else if (kind === 'eotP' || kind === 'eotT') { c.eot = c.eot || { p: 0, t: 0 }; c.eot[kind === 'eotP' ? 'p' : 't'] += delta; if (!c.eot.p && !c.eot.t) c.eot = null; }
+  else { c.other = c.other || {}; c.other[kind] = Math.max(0, (c.other[kind] || 0) + delta); if (!c.other[kind]) delete c.other[kind]; }
+  const label = { plus: '+1/+1 counter', minus: '-1/-1 counter', loyalty: 'loyalty', eotP: 'power until end of turn', eotT: 'toughness until end of turn' }[kind] || `${kind} counter`;
+  aiLogEntry(`${side === 'player' ? 'Your' : "AI's"} ${c.name}: ${delta > 0 ? '+' : ''}${delta} ${label}${aiIsCreature(c) ? ` (now ${aiPT(c).power}/${aiPT(c).toughness})` : ''}`);
+  aiCheckPermanents(side);
+  aiCheckState();
+  aiRender();
+  if (aiFindPerm(side, u)) aiOpenCardSheet(side, u); else document.getElementById('aiCardSheet')?.remove();
+}
+function aiAddOtherCounter(side, u) {
+  const name = (prompt('Counter name (for example: charge, shield, oil, time)') || '').trim().toLowerCase();
+  if (name) aiAdjust(side, u, name.replace(/[^a-z0-9 -]/g, ''), 1);
+}
+function aiSheetMove(side, u, to) {
+  const S = aiGame[side];
+  const c = aiFindPerm(side, u);
+  if (!c) return;
+  document.getElementById('aiCardSheet')?.remove();
+  if (c.tokenData) { aiRemove(S.battlefield, c); aiLogEntry(`${c.name} token leaves the battlefield and stops existing`); aiCheckState(); aiRender(); return; }
+  if (to === 'graveyard') { aiLogEntry(`${side === 'player' ? 'Your' : "AI's"} ${c.name} is put into the graveyard`); aiToGraveyard(side, c); }
+  else if (to === 'exile') {
+    aiRemove(S.battlefield, c); aiReset(c);
+    if (c.isCommander) { S.commandZone.push(c); aiLogEntry(`${c.name} is exiled and returns to the command zone`); }
+    else { S.exile.push(c); aiLogEntry(`${side === 'player' ? 'Your' : "AI's"} ${c.name} is exiled`); }
+  } else if (to === 'hand') {
+    aiRemove(S.battlefield, c); aiReset(c);
+    if (c.isCommander) { S.commandZone.push(c); aiLogEntry(`${c.name} returns to the command zone`); }
+    else { S.hand.push(c); aiLogEntry(`${c.name} returns to ${side === 'player' ? 'your' : "the AI's"} hand`); }
+  }
+  aiCheckState();
+  aiRender();
+}
+function aiSheetUntap(side, u) {
+  const c = aiFindPerm(side, u);
+  if (!c) return;
+  c.tapped = !c.tapped;
+  aiLogEntry(`${c.name} is ${c.tapped ? 'tapped' : 'untapped'} by an effect`);
+  aiRender();
+  aiOpenCardSheet(side, u);
+}
+function aiOpenCardSheet(side, u) {
+  const c = aiFindPerm(side, u);
+  document.getElementById('aiCardSheet')?.remove();
+  if (!c) return;
+  const creature = aiIsCreature(c), pw = aiIsPlaneswalker(c);
+  const base = aiBasePT(c), now = aiPT(c);
+  const row = (label, value, kind, hint) => `<div class="cs-row"><div><div class="cs-label">${label}</div>${hint ? `<div class="cs-hint">${hint}</div>` : ''}</div>
+    <div class="cs-step"><button onclick="aiAdjust('${side}','${u}','${kind}',-1)" aria-label="Decrease">−</button><span>${value}</span><button onclick="aiAdjust('${side}','${u}','${kind}',1)" aria-label="Increase">+</button></div></div>`;
+  const ov = document.createElement('div');
+  ov.id = 'aiCardSheet';
+  ov.className = 'ai-mana-chooser';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const eot = c.eot || { p: 0, t: 0 };
+  ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet">
+    <div class="cs-head">
+      ${c.tokenData ? `<div class="tk-face cs-tk">${escapeHtml(c.name)}</div>` : `<img src="${cardImageUrl(c.name, 'small')}" alt="" onerror="imgRetry(this)" onclick="showCard('${escapeStr(c.name)}','ai-preview')">`}
+      <div><div class="cs-name">${escapeHtml(c.name)}</div>
+        <div class="cs-sub">${side === 'player' ? 'Your' : "AI's"} ${c.tokenData ? 'token' : 'permanent'}${c.tapped ? ' · tapped' : ''}${(c.eotKw || []).length ? ' · ' + c.eotKw.join(', ') + ' this turn' : ''}</div>
+        ${creature ? `<div class="cs-pt">${now.power}/${now.toughness}${(now.power !== base.power || now.toughness !== base.toughness) ? ` <small>printed ${base.power}/${base.toughness}</small>` : ''}</div>` : ''}
+      </div>
+    </div>
+    ${creature ? row('+1/+1 counters', c.counters || 0, 'plus', 'Stay until it leaves the battlefield') : ''}
+    ${creature ? row('−1/−1 counters', c.minus || 0, 'minus', 'Cancel out +1/+1 counters in pairs') : ''}
+    ${pw || c.loyalty ? row('Loyalty', c.loyalty || 0, 'loyalty', 'At 0 it goes to the graveyard') : ''}
+    ${creature ? row('Power until end of turn', (eot.p > 0 ? '+' : '') + eot.p, 'eotP', 'Pump spells like Giant Growth') : ''}
+    ${creature ? row('Toughness until end of turn', (eot.t > 0 ? '+' : '') + eot.t, 'eotT', 'Wears off at the end of the turn') : ''}
+    ${Object.entries(c.other || {}).map(([k, v]) => row(k.charAt(0).toUpperCase() + k.slice(1) + ' counters', v, k)).join('')}
+    <button class="cs-link" onclick="aiAddOtherCounter('${side}','${u}')">+ Add another kind of counter</button>
+    ${creature ? `<div class="cs-label" style="margin-top:6px">Gains until end of turn</div>
+    <div class="tk-kws cs-kws">${['lifelink', 'flying', 'trample', 'deathtouch', 'haste', 'vigilance', 'menace', 'first strike', 'indestructible'].map(k => `<button class="${(c.eotKw || []).includes(k) ? 'on' : ''}" onclick="aiToggleEotKw('${side}','${u}','${k}')">${k}</button>`).join('')}</div>` : ''}
+    <div class="cs-actions">
+      <button onclick="aiSheetUntap('${side}','${u}')">${c.tapped ? 'Untap (effect)' : 'Tap (effect)'}</button>
+      <button onclick="aiSheetMove('${side}','${u}','hand')">To hand</button>
+      <button onclick="aiSheetMove('${side}','${u}','exile')">Exile</button>
+      <button class="danger" onclick="aiSheetMove('${side}','${u}','graveyard')">Destroy / sacrifice</button>
+    </div>
+    <button class="ai-btn-secondary cs-done" onclick="this.closest('.ai-mana-chooser').remove()">Done</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+
 // ---------- Zones ----------
 function aiOther(side) { return side === 'player' ? 'ai' : 'player'; }
 function aiWho(side) { return side === 'player' ? 'You' : 'AI'; }
 function aiRemove(arr, card) { const i = arr.findIndex(c => c.uid === card.uid); if (i >= 0) arr.splice(i, 1); }
-function aiReset(card) { card.tapped = false; card.summonSick = false; card.counters = 0; card.attacking = false; }
+function aiReset(card) { card.tapped = false; card.summonSick = false; card.counters = 0; card.minus = 0; card.eot = null; card.eotKw = null; card.other = {}; card.loyalty = null; card.attacking = false; }
 
 // A commander that would go to the graveyard or exile goes to the command zone instead (903.9a).
 function aiToGraveyard(side, card, from) {
   const S = aiGame[side];
   aiRemove(S[from || 'battlefield'], card);
   aiReset(card);
+  if (card.tokenData) return;
   if (card.isCommander) { S.commandZone.push(card); aiLogEntry(`  → ${card.name} returns to the command zone`); }
   else S.graveyard.push(card);
 }
@@ -10670,6 +10995,7 @@ function aiEnterBattlefield(side, card) {
   card.tapped = aiEntersTapped(card);
   card.summonSick = aiIsCreature(card);
   card.counters = card.counters || 0;
+  aiApplyEntryCounters(card);
   S.battlefield.push(card);
   if (aiIsLegendary(card)) {
     const older = S.battlefield.filter(c => c !== card && c.name === card.name);
@@ -10850,6 +11176,7 @@ function aiStartPlayerTurn() {
   P.landPlayed = false; P.stormCount = 0; P.pool = aiEmptyPool();
   const skip = aiGame.turn === 1 && aiGame.starting === 'player';
   aiLogEntry(`Turn ${aiGame.turn}: your turn${skip ? ' (no draw on the first turn)' : ''}`);
+  aiGame.reminders = aiTriggerReminders('player', /at the beginning of (your|each) upkeep|at the beginning of each player's upkeep/i, 'Upkeep');
   if (!skip) aiDraw('player');
   aiGame.step = 'main1';
   aiCheckState();
@@ -10964,6 +11291,7 @@ function aiAddMana(u, idx) {
   card.tapped = true;
   opt.forEach(k => P.pool[k]++);
   aiLogEntry(`You tapped ${card.name} for ${opt.map(k => '{' + k + '}').join('')}`);
+  if (card.tokenData && card.tokenData.treasure) { aiRemove(P.battlefield, card); aiLogEntry('  → Treasure sacrificed'); }
   aiRender();
 }
 function aiChooseMana(card, opts) {
@@ -11150,6 +11478,16 @@ function aiEndPlayerTurn() {
   if (aiGame.mode === 'attack') { aiSkipCombat(); }
   aiEmptyPoolStep('player');
   aiGame.step = 'end';
+  const endTriggers = aiTriggerReminders('player', /at the beginning of (your|each) end step|at the beginning of the end step/i, 'End step');
+  if (endTriggers.length && !aiGame.endAck) {
+    aiGame.reminders = endTriggers;
+    aiGame.endAck = true;
+    aiGame.step = 'main2';
+    aiRender();
+    showToast('Resolve your end-step triggers, then tap End turn again');
+    return;
+  }
+  aiGame.endAck = false;
   if (aiGame.player.hand.length > 7) {
     aiGame.mode = 'discard';
     aiRender();
@@ -11168,6 +11506,7 @@ function aiDiscard(u) {
 }
 function aiPassToAI() {
   aiGame.mode = null;
+  aiEndOfTurnCleanup();
   aiTakeTurn();
 }
 
@@ -11256,6 +11595,7 @@ function aiFinishTurn() {
     aiRemove(A.hand, pick); A.graveyard.push(pick);
     aiLogEntry(`AI discards ${pick.name} (hand size)`);
   }
+  aiEndOfTurnCleanup();
   if (aiCheckState()) { aiRender(); return; }
   aiStartPlayerTurn();
 }
@@ -11337,13 +11677,30 @@ function aiCardTile(c, opts) {
   if (o.selected) cls.push('selected');
   if (o.dim) cls.push('dim');
   if (c.attacking) cls.push('attacking');
-  const pt = aiIsCreature(c) && o.showPT ? aiPT(c) : null;
-  return `<div class="${cls.join(' ')}" data-card-name="${escapeHtml(c.name)}" data-card-uid="${c.uid}" onclick="${o.onclick}">
-    <img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
-    ${pt ? `<span class="ai-pt">${pt.power}/${pt.toughness}</span>` : ''}
+  let pt = '';
+  if (aiIsCreature(c) && o.showPT) {
+    const now = aiPT(c), base = aiBasePT(c);
+    const dir = (now.power + now.toughness) - (base.power + base.toughness);
+    pt = `<span class="ai-pt${dir > 0 ? ' up' : dir < 0 ? ' down' : ''}${c.eot ? ' eot' : ''}" title="${c.eot ? 'Includes an until-end-of-turn effect' : ''}">${now.power}/${now.toughness}</span>`;
+  }
+  const chips = [];
+  if (c.counters) chips.push(`<span class="ai-chip plus" title="+1/+1 counters">+${c.counters}</span>`);
+  if (c.minus) chips.push(`<span class="ai-chip minus" title="-1/-1 counters">−${c.minus}</span>`);
+  if (c.loyalty !== null && c.loyalty !== undefined && (aiIsPlaneswalker(c) || c.loyalty)) chips.push(`<span class="ai-chip loyalty" title="Loyalty">${c.loyalty}</span>`);
+  Object.entries(c.other || {}).forEach(([k, v]) => chips.push(`<span class="ai-chip other" title="${escapeHtml(k)} counters">${escapeHtml(k.slice(0, 3))} ${v}</span>`));
+  if (c.eot) chips.push('<span class="ai-chip eot" title="Until end of turn">EOT</span>');
+  if ((c.eotKw || []).length) chips.push(`<span class="ai-chip eot" title="Until end of turn: ${escapeHtml(c.eotKw.join(', '))}">${escapeHtml(c.eotKw.map(k => k.slice(0, 4)).join(' '))}</span>`);
+  const face = c.tokenData
+    ? `<div class="tk-face c-${c.tokenData.color || 'C'}"><span class="tk-word">Token</span><b>${escapeHtml(c.name)}</b><small>${escapeHtml((c.tokenData.kw || []).join(', '))}</small></div>`
+    : `<img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">`;
+  return `<div class="${cls.join(' ')}${c.tokenData ? ' is-token' : ''}" ${c.tokenData ? '' : `data-card-name="${escapeHtml(c.name)}"`} data-card-uid="${c.uid}" onclick="${o.onclick}">
+    ${face}
+    ${chips.length ? `<span class="ai-chips">${chips.join('')}</span>` : ''}
+    ${pt}
     ${c.summonSick && aiIsCreature(c) && !aiHasKw(c, 'haste') && o.showPT ? '<span class="ai-sick" title="Summoning sick">zz</span>' : ''}
     ${o.badge ? `<span class="card-badge">${o.badge}</span>` : ''}
     ${o.hint ? `<span class="ai-zoom-hint">${o.hint}</span>` : ''}
+    ${o.edit ? `<button class="ai-edit" onclick="event.stopPropagation();aiOpenCardSheet('${o.edit}','${c.uid}')" title="Counters and effects" aria-label="Counters and effects for ${escapeHtml(c.name)}">±</button>` : ''}
   </div>`;
 }
 
@@ -11381,7 +11738,7 @@ function aiRender() {
   const myTurn = aiGame.activePlayer === 'player' && !over;
   const mode = aiGame.mode;
   const steps = [['main1', 'Main 1'], ['combat', 'Combat'], ['main2', 'Main 2'], ['end', 'End']];
-  const poolHtml = AI_MANA.filter(k => P.pool[k]).map(k => Array(P.pool[k]).fill(aiManaSym(k)).join('')).join('');
+  const poolHtml = AI_MANA.filter(k => P.pool[k]).map(k => Array(P.pool[k]).fill(`<button class="pool-spend" onclick="aiSpendPool('${k}')" title="Spend on an ability">${aiManaSym(k)}</button>`).join('')).join('');
   const cmdDmg = side => Object.entries(aiGame[side].cmdDamage).map(([n, v]) => `<span class="ai-stat" title="Commander damage from ${escapeHtml(n)}">⚔ ${escapeHtml(n.split(',')[0])}: ${v}/21</span>`).join('');
 
   let actions = '';
@@ -11398,6 +11755,7 @@ function aiRender() {
   else if (myTurn) actions = `
     <div class="ai-btn-row" style="justify-content:center">
       ${aiGame.step === 'main1' ? `<button class="ai-btn-primary" onclick="aiGoToCombat()">Go to combat</button>` : ''}
+      <button class="ai-btn-secondary" onclick="aiOpenTokenSheet()" title="Create tokens or amass">+ Token / amass</button>
       <button class="${aiGame.step === 'main1' ? 'ai-btn-secondary' : 'ai-btn-primary'}" onclick="aiEndPlayerTurn()">End turn</button>
       <button class="ai-btn-secondary" onclick="aiPlayerDrawCard()" title="Draw a card from a card effect">Draw (effect)</button>
       <button class="ai-btn-scan" onclick="aiScanCard()" title="Scan a physical card into your hand">Scan card</button>
@@ -11439,6 +11797,7 @@ function aiRender() {
           <span style="font-weight:700;font-size:.85rem">Turn ${aiGame.turn} · ${over ? 'Game over' : myTurn ? 'Your turn' : mode === 'block' ? "AI's combat: your blocks" : "AI's turn"}</span>
           <button class="ai-btn-secondary" onclick="aiEndGame()" style="padding:6px 12px;font-size:.75rem">End game</button>
         </div>
+        ${(aiGame.reminders || []).length && myTurn ? `<div class="ai-reminders">${aiGame.reminders.map((r, i) => `<div class="ai-reminder"><div><b>${escapeHtml(r.label)} · ${escapeHtml(r.name)}</b><span>${escapeHtml(r.text)}</span><small>Resolve it by hand: life buttons, ± on a card, or + Token / amass.</small></div><button onclick="aiDismissReminder(${i})">Done</button></div>`).join('')}</div>` : ''}
         ${myTurn ? `<div class="ai-steps">${steps.map(([k, l]) => `<span class="${aiGame.step === k ? 'on' : ''}">${l}</span>`).join('')}</div>` : ''}
         ${actions}
       </div>
@@ -11463,7 +11822,7 @@ function aiRender() {
         ${A.hand.length ? `<div class="ai-zone"><div class="ai-zone-head">Hand <span class="count">(${A.hand.length})</span></div>
           <div class="ai-cards-row">${A.hand.map(() => '<div class="ai-card-mini face-down"></div>').join('')}</div></div>` : ''}
         ${A.battlefield.length ? `<div class="ai-zone"><div class="ai-zone-head">Battlefield <span class="count">(${A.battlefield.length})</span></div>
-          <div class="ai-cards-row">${A.battlefield.map(c => aiCardTile(c, { onclick: `showCard('${escapeStr(c.name)}','ai-bf')`, showPT: true, badge: c.counters ? '+' + c.counters : '' })).join('')}</div></div>` : ''}
+          <div class="ai-cards-row">${A.battlefield.map(c => aiCardTile(c, { onclick: `showCard('${escapeStr(c.name)}','ai-bf')`, showPT: true, edit: over ? '' : 'ai' })).join('')}</div></div>` : ''}
         ${A.graveyard.length ? `<div class="ai-zone"><div class="ai-zone-head" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden">Graveyard <span class="count">(${A.graveyard.length})</span></div>
           <div class="ai-cards-row" hidden>${A.graveyard.map(c => aiCardTile(c, { onclick: `showCard('${escapeStr(c.name)}','ai-gy')` })).join('')}</div></div>` : ''}
       </div>
@@ -11483,7 +11842,7 @@ function aiRender() {
           <span class="ai-stat">Untapped mana: ${aiAvailableMana('player')}</span>
           ${cmdDmg('player')}
         </div>
-        ${poolHtml ? `<div class="ai-pool">Mana pool ${poolHtml}<small>empties at the end of this step</small></div>` : ''}
+        ${poolHtml ? `<div class="ai-pool">Mana pool ${poolHtml}<small>tap a symbol to spend it on an ability · empties when the step ends</small></div>` : ''}
         ${P.commandZone.length ? `<div class="ai-zone"><div class="ai-zone-head">Command zone ${myTurn && !mode ? '<span class="count">tap to cast</span>' : ''}</div>
           <div class="ai-cards-row">${P.commandZone.map(c => {
             const cost = aiCostOf(c);
@@ -11498,8 +11857,8 @@ function aiRender() {
             onclick: `aiPlayerTap('${c.uid}')`, showPT: true,
             selected: mode === 'attack' && aiGame.attackSel.includes(c.uid),
             dim: mode === 'attack' && !aiCanAttack(c),
-            badge: aiGame.blockPlan[c.uid] ? 'block' : (c.counters ? '+' + c.counters : ''),
-            hint: 'hold to read'
+            badge: aiGame.blockPlan[c.uid] ? 'block' : '',
+            edit: over || mode === 'attack' ? '' : 'player'
           })).join('')}</div></div>` : ''}
         ${P.graveyard.length ? `<div class="ai-zone"><div class="ai-zone-head" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden">Graveyard <span class="count">(${P.graveyard.length})</span></div>
           <div class="ai-cards-row" hidden>${P.graveyard.map(c => aiCardTile(c, { onclick: `showCard('${escapeStr(c.name)}','p-gy')` })).join('')}</div></div>` : ''}

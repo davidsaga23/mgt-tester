@@ -10796,6 +10796,7 @@ function aiIsLegendary(c) { return /\blegendary\b/.test(aiTypeLine(c)); }
 
 function aiHasKw(card, kw) {
   if ((card.eotKw || []).includes(kw)) return true;
+  if (aiStaticBuffs(card).kw.includes(kw)) return true;
   if (card.tokenData) return (card.tokenData.kw || []).includes(kw);
   const d = aiData(card);
   if (d && Array.isArray(d.keywords)) return d.keywords.some(k => k.toLowerCase() === kw);
@@ -10825,7 +10826,9 @@ function aiPT(card) {
   const b = aiBasePT(card);
   const n = (card.counters || 0) - (card.minus || 0);
   const e = card.eot || { p: 0, t: 0 };
-  return { power: b.power + n + e.p, toughness: b.toughness + n + e.t };
+  const o = card.mod || { p: 0, t: 0 };
+  const st = aiStaticBuffs(card);
+  return { power: b.power + n + e.p + o.p + st.p, toughness: b.toughness + n + e.t + o.t + st.t };
 }
 function aiIsPlaneswalker(c) { return /\bplaneswalker\b/.test(aiTypeLine(c)); }
 
@@ -10853,7 +10856,7 @@ function aiCostValue(cost, x) {
 }
 function aiCostText(cost, x, tax) {
   let s = '';
-  const g = cost.generic + (tax || 0) + (x || 0) * cost.x;
+  const g = Math.max(0, cost.generic + (tax || 0) + (x || 0) * cost.x);
   if (g) s += `{${g}}`;
   AI_MANA.forEach(k => { for (let i = 0; i < cost.colored[k]; i++) s += `{${k}}`; });
   cost.hybrid.forEach(h => s += `{${h.map(o => o.replace('*', '')).join('/')}}`);
@@ -10969,6 +10972,102 @@ function aiMaxX(side, cost, tax) {
 
 
 
+
+// ---------- Static (ongoing) abilities ----------
+/*
+  Read from the text of permanents on the battlefield while they're there (rule 611.3):
+  - Cost changes: "Black creature spells you cast cost {1} less to cast", "Noncreature spells
+    your opponents cast cost {1} more to cast". Reductions only lower generic mana (601.2f).
+  - Anthems and lords: "Other Zombies you control get +1/+1", "Creatures you control get +1/+1
+    and have vigilance", "Skeletons you control and other Zombies you control get +1/+1 and have
+    deathtouch", "Creatures your opponents control get -1/-1".
+  Anything else ongoing can be set by hand with "Ongoing" in a card's ± panel.
+*/
+const AI_COLOR_LETTER = { white: 'W', blue: 'U', black: 'B', red: 'R', green: 'G' };
+function aiSingular(w) { return w.replace(/([^s])s$/, '$1'); }
+function aiCardColors(card) {
+  if (card.tokenData) return card.tokenData.color && card.tokenData.color !== 'C' ? [card.tokenData.color] : [];
+  const d = aiData(card);
+  return (d && d.colors) || [];
+}
+// Does `card` match a descriptor like "black creature", "other zombie creatures", "noncreature", "artifact"?
+function aiMatchesDesc(card, desc, src) {
+  const words = desc.toLowerCase().replace(/,/g, ' ').split(/\s+/).filter(w => w && !['and', 'or', 'a', 'an', 'the'].includes(w));
+  const tl = aiTypeLine(card);
+  for (const raw of words) {
+    const w = aiSingular(raw);
+    if (w === 'other') { if (card === src) return false; continue; }
+    if (w === 'spell' || w === 'permanent') continue;
+    if (AI_COLOR_LETTER[w]) { if (!aiCardColors(card).includes(AI_COLOR_LETTER[w])) return false; continue; }
+    if (w === 'colorless') { if (aiCardColors(card).length) return false; continue; }
+    if (w === 'multicolored') { if (aiCardColors(card).length < 2) return false; continue; }
+    if (w === 'token') { if (!card.tokenData) return false; continue; }
+    if (w === 'nontoken') { if (card.tokenData) return false; continue; }
+    if (w.startsWith('non')) { if (new RegExp('\\b' + w.slice(3) + '\\b').test(tl)) return false; continue; }
+    const forms = [raw, raw.replace(/s$/, ''), raw.replace(/ies$/, 'y'), raw.replace(/es$/, ''), raw.replace(/ves$/, 'f')];
+    if (!forms.some(f => f && new RegExp('\\b' + f + '\\b').test(tl))) return false;
+  }
+  return true;
+}
+function aiStaticLines(side) {
+  if (!aiGame) return [];
+  const out = [];
+  aiGame[side].battlefield.forEach(src => aiAbilityLines(src).forEach(line => out.push({ src, line })));
+  return out;
+}
+// Total change to generic mana for `side` casting `card` (negative = cheaper), with the sources
+function aiCostAdjust(side, card) {
+  let delta = 0;
+  const notes = [];
+  const scan = (owner, re, sign) => aiStaticLines(owner).forEach(({ src, line }) => {
+    const m = line.match(re);
+    if (!m) return;
+    const desc = (m[1] || '').trim();
+    if (desc && !aiMatchesDesc(card, desc, null)) return;
+    const n = parseInt(m[2], 10) || 0;
+    delta += sign * n;
+    notes.push(`${src.name} ${sign < 0 ? '−' : '+'}{${n}}`);
+  });
+  scan(side, /^([a-z ,]*?)\s*spells you cast cost \{(\d+)\} less to cast/, -1);
+  scan(side, /^([a-z ,]*?)\s*spells you cast cost \{(\d+)\} more to cast/, 1);
+  scan(aiOther(side), /^([a-z ,]*?)\s*spells (?:your opponents cast|each opponent casts) cost \{(\d+)\} more to cast/, 1);
+  scan(aiOther(side), /^([a-z ,]*?)\s*spells cost \{(\d+)\} more to cast/, 1);
+  scan(side, /^([a-z ,]*?)\s*spells cost \{(\d+)\} more to cast/, 1);
+  return { delta, notes };
+}
+// Extra generic mana for a cast: commander tax plus static cost changes
+function aiExtraCost(side, card, from) {
+  const tax = from === 'commandZone' ? 2 * (card.casts || 0) : 0;
+  return tax + aiCostAdjust(side, card).delta;
+}
+// Anthems / lords / keyword grants affecting `card`
+function aiStaticBuffs(card) {
+  const res = { p: 0, t: 0, kw: [], from: [] };
+  if (!aiGame) return res;
+  const side = aiGame.player.battlefield.includes(card) ? 'player' : aiGame.ai.battlefield.includes(card) ? 'ai' : null;
+  if (!side || !aiIsCreature(card)) return res;
+  ['player', 'ai'].forEach(owner => aiStaticLines(owner).forEach(({ src, line }) => {
+    if (/until end of turn|^(?:enchanted|equipped|target)\b|^as long as|^during your turn|^if\b|^when|^at the/.test(line)) return;
+    const m = line.match(/^(.+?) (?:gets? ([+-]\d+)\/([+-]\d+)(?:,? and (?:have|has|gain) ([a-z ,]+?))?|ha(?:ve|s) ([a-z ,]+?))\.?$/);
+    if (!m) return;
+    const subjects = m[1].split(/ and (?=(?:other |each )?[a-z ]*?(?:you control|your opponents control))/);
+    const hit = subjects.some(sub => {
+      const mm = sub.trim().match(/^(?:each )?(.*?) (you|your opponents) controls?$/);
+      if (!mm) return false;
+      const affectsSide = mm[2] === 'you' ? owner : aiOther(owner);
+      if (affectsSide !== side) return false;
+      const desc = mm[1].replace(/\bcreatures?\b/g, 'creature');
+      return aiMatchesDesc(card, desc, src);
+    });
+    if (!hit) return;
+    if (m[2]) { res.p += parseInt(m[2], 10); res.t += parseInt(m[3], 10); }
+    const kws = (m[4] || m[5] || '').split(/,\s*|\s+and\s+/).map(k => k.trim()).filter(Boolean);
+    res.kw.push(...kws);
+    res.from.push(src.name);
+  }));
+  return res;
+}
+
 // ---------- Triggered abilities & effect parser ----------
 /*
   Triggers recognised (for permanents on the battlefield):
@@ -10992,6 +11091,14 @@ function aiAbilityLines(card) {
 // Returns the effect text of a line if it triggers on this event, else null
 function aiTriggerEffect(event, line, card, ctx) {
   const self = aiSelfRe(card);
+  if (event === 'dies' || event === 'other-dies') {
+    const om = line.match(new RegExp(`^whenever ${self} or another ([a-z ]+?) (?:you control )?(?:dies|is put into a graveyard from (?:play|the battlefield)), (.+)$`));
+    if (om) {
+      if (event === 'dies') return ctx.card === card ? om[2] : null;
+      if (ctx.card === card || (/you control/.test(line) && ctx.who !== ctx.side)) return null;
+      return aiMatchesDesc(ctx.card, om[1], null) ? om[2] : null;
+    }
+  }
   const P = {
     upkeep: [/^at the beginning of (?:your|each) upkeep, (.+)$/, /^at the beginning of each player's upkeep, (.+)$/],
     end: [/^at the beginning of (?:your|each) end step, (.+)$/, /^at the beginning of the end step, (.+)$/],
@@ -11372,9 +11479,10 @@ function aiAdjust(side, u, kind, delta) {
   if (kind === 'plus') c.counters = Math.max(0, (c.counters || 0) + delta);
   else if (kind === 'minus') c.minus = Math.max(0, (c.minus || 0) + delta);
   else if (kind === 'loyalty') c.loyalty = Math.max(0, (c.loyalty || 0) + delta);
+  else if (kind === 'modP' || kind === 'modT') { c.mod = c.mod || { p: 0, t: 0 }; c.mod[kind === 'modP' ? 'p' : 't'] += delta; if (!c.mod.p && !c.mod.t) c.mod = null; }
   else if (kind === 'eotP' || kind === 'eotT') { c.eot = c.eot || { p: 0, t: 0 }; c.eot[kind === 'eotP' ? 'p' : 't'] += delta; if (!c.eot.p && !c.eot.t) c.eot = null; }
   else { c.other = c.other || {}; c.other[kind] = Math.max(0, (c.other[kind] || 0) + delta); if (!c.other[kind]) delete c.other[kind]; }
-  const label = { plus: '+1/+1 counter', minus: '-1/-1 counter', loyalty: 'loyalty', eotP: 'power until end of turn', eotT: 'toughness until end of turn' }[kind] || `${kind} counter`;
+  const label = { plus: '+1/+1 counter', minus: '-1/-1 counter', loyalty: 'loyalty', eotP: 'power until end of turn', eotT: 'toughness until end of turn', modP: 'ongoing power', modT: 'ongoing toughness' }[kind] || `${kind} counter`;
   aiLogEntry(`${side === 'player' ? 'Your' : "AI's"} ${c.name}: ${delta > 0 ? '+' : ''}${delta} ${label}${aiIsCreature(c) ? ` (now ${aiPT(c).power}/${aiPT(c).toughness})` : ''}`);
   aiCheckPermanents(side);
   aiCheckState();
@@ -11438,6 +11546,10 @@ function aiOpenCardSheet(side, u) {
     ${pw || c.loyalty ? row('Loyalty', c.loyalty || 0, 'loyalty', 'At 0 it goes to the graveyard') : ''}
     ${creature ? row('Power until end of turn', (eot.p > 0 ? '+' : '') + eot.p, 'eotP', 'Pump spells like Giant Growth') : ''}
     ${creature ? row('Toughness until end of turn', (eot.t > 0 ? '+' : '') + eot.t, 'eotT', 'Wears off at the end of the turn') : ''}
+    ${creature ? (() => { const md = c.mod || { p: 0, t: 0 }; const st = aiStaticBuffs(c); return `
+      ${st.from.length ? `<div class="cs-hint" style="padding:6px 0;border-top:1px solid var(--line)">Automatic: ${st.p || st.t ? `${st.p >= 0 ? '+' : ''}${st.p}/${st.t >= 0 ? '+' : ''}${st.t}` : ''}${st.kw.length ? ' ' + st.kw.join(', ') : ''} from ${escapeHtml([...new Set(st.from)].join(', '))}</div>` : ''}
+      ${row('Ongoing power', (md.p > 0 ? '+' : '') + md.p, 'modP', 'For ongoing effects the app doesn\'t read; lasts while it stays on the battlefield')}
+      ${row('Ongoing toughness', (md.t > 0 ? '+' : '') + md.t, 'modT', '')}`; })() : ''}
     ${Object.entries(c.other || {}).map(([k, v]) => row(k.charAt(0).toUpperCase() + k.slice(1) + ' counters', v, k)).join('')}
     <button class="cs-link" onclick="aiAddOtherCounter('${side}','${u}')">+ Add another kind of counter</button>
     ${creature ? `<div class="cs-label" style="margin-top:6px">Gains until end of turn</div>
@@ -11457,7 +11569,7 @@ function aiOpenCardSheet(side, u) {
 function aiOther(side) { return side === 'player' ? 'ai' : 'player'; }
 function aiWho(side) { return side === 'player' ? 'You' : 'AI'; }
 function aiRemove(arr, card) { const i = arr.findIndex(c => c.uid === card.uid); if (i >= 0) arr.splice(i, 1); }
-function aiReset(card) { card.tapped = false; card.summonSick = false; card.counters = 0; card.minus = 0; card.eot = null; card.eotKw = null; card.other = {}; card.loyalty = null; card.attacking = false; }
+function aiReset(card) { card.tapped = false; card.summonSick = false; card.counters = 0; card.minus = 0; card.eot = null; card.eotKw = null; card.mod = null; card.other = {}; card.loyalty = null; card.attacking = false; }
 
 // A commander that would go to the graveyard or exile goes to the command zone instead (903.9a).
 function aiToGraveyard(side, card, from) {
@@ -11710,7 +11822,9 @@ function aiCastSpell(side, card, from) {
   if (!instant && !aiInMain()) { if (isPlayer) showToast(`${card.name} can only be cast in a main phase`); return false; }
   const cost = aiCostOf(card);
   if (!cost) { if (isPlayer) showToast(`Card data for ${card.name} isn't loaded yet`); return false; }
-  const tax = from === 'commandZone' ? 2 * (card.casts || 0) : 0;
+  const cmdTax = from === 'commandZone' ? 2 * (card.casts || 0) : 0;
+  const adj = aiCostAdjust(side, card);
+  const tax = cmdTax + adj.delta;
   let x = 0;
   if (cost.x) {
     const max = aiMaxX(side, cost, tax);
@@ -11730,7 +11844,7 @@ function aiCastSpell(side, card, from) {
   aiRemove(S[from], card);
   if (from === 'commandZone') card.casts = (card.casts || 0) + 1;
   S.stormCount++;
-  const costTxt = aiCostText(cost, x, tax);
+  const costTxt = aiCostText(cost, x, tax) + (adj.notes.length ? ` (${adj.notes.join(', ')})` : '');
   if (!isPlayer) aiRememberAIPlay(card, `Cast for ${costTxt}`);
   if (aiIsInstant(card) || aiIsSorcery(card)) {
     aiLogEntry(`${aiWho(side)} cast ${card.name} for ${costTxt}${paid ? ' — tapped ' + paid : ''}`);
@@ -11739,7 +11853,7 @@ function aiCastSpell(side, card, from) {
     else aiOfferSpellEffect(card);
     S.graveyard.push(card);
   } else {
-    aiLogEntry(`${aiWho(side)} cast ${card.name}${tax ? ' from the command zone' : ''} for ${costTxt}${tax ? ` (includes {${tax}} commander tax)` : ''}${paid ? ' — tapped ' + paid : ''}`);
+    aiLogEntry(`${aiWho(side)} cast ${card.name}${cmdTax ? ' from the command zone' : ''} for ${costTxt}${cmdTax ? ` (includes {${cmdTax}} commander tax)` : ''}${paid ? ' — tapped ' + paid : ''}`);
     aiFireTriggers('cast', side, { card, x });
     card.xPaid = x;
     aiEnterBattlefield(side, card);
@@ -12135,7 +12249,7 @@ function aiCastLoop() {
     ].map(o => {
       const cost = aiCostOf(o.c);
       if (!cost) return null;
-      const tax = o.from === 'commandZone' ? 2 * (o.c.casts || 0) : 0;
+      const tax = aiExtraCost('ai', o.c, o.from);
       const x = cost.x ? aiMaxX('ai', cost, tax) : 0;
       if (cost.x && x < 1) return null;
       if (!aiPlanPayment('ai', cost, x, tax).ok) return null;
@@ -12239,7 +12353,7 @@ function arCanPlay(c) {
   if (aiIsLand(c)) return aiInMain() && !aiGame.player.landPlayed;
   if (!(aiIsInstant(c) || aiHasKw(c, 'flash')) && !aiInMain()) return false;
   const cost = aiCostOf(c);
-  return !!cost && aiPlanPayment('player', cost, 0, 0).ok;
+  return !!cost && aiPlanPayment('player', cost, 0, aiExtraCost('player', c, 'hand')).ok;
 }
 function arWhyNot(c) {
   if (aiGame.activePlayer !== 'player') return "It's the AI's turn";
@@ -12248,13 +12362,14 @@ function arWhyNot(c) {
   if (aiIsLand(c)) return aiGame.player.landPlayed ? 'You already played a land this turn' : !aiInMain() ? 'Lands are played in a main phase' : '';
   if (!(aiIsInstant(c) || aiHasKw(c, 'flash')) && !aiInMain()) return 'Only in a main phase';
   const cost = aiCostOf(c);
-  if (cost && !aiPlanPayment('player', cost, 0, 0).ok) return `Needs ${aiCostText(cost, 0, 0)}; you have ${aiAvailableMana('player')} mana available`;
+  const ex = aiExtraCost('player', c, 'hand');
+  if (cost && !aiPlanPayment('player', cost, 0, ex).ok) return `Needs ${aiCostText(cost, 0, ex)}; you have ${aiAvailableMana('player')} mana available`;
   return '';
 }
 function arCanCastCommander(c) {
   if (!aiCanAct() || aiGame.mode || !aiInMain()) return false;
   const cost = aiCostOf(c);
-  return !!cost && aiPlanPayment('player', cost, 0, 2 * (c.casts || 0)).ok;
+  return !!cost && aiPlanPayment('player', cost, 0, aiExtraCost('player', c, 'commandZone')).ok;
 }
 
 function arFace(c, size) {
@@ -12500,7 +12615,7 @@ function arFocusView() {
   return `<div class="ar-focus" onclick="arSelHand=null;aiRender()">
     <div class="ar-focus-in" onclick="event.stopPropagation()">
       <img src="${cardImageUrl(c.name, 'normal')}" alt="${escapeHtml(c.name)}" onerror="imgRetry(this)">
-      <div class="ar-focus-name">${escapeHtml(c.name)}${cost && !aiIsLand(c) ? ` <span>${aiCostText(cost, 0, 0)}</span>` : ''}</div>
+      <div class="ar-focus-name">${escapeHtml(c.name)}${cost && !aiIsLand(c) ? ` <span>${aiCostText(cost, 0, aiExtraCost('player', c, 'hand'))}</span>` : ''}</div>
       ${why ? `<div class="ar-focus-why">${escapeHtml(why)}</div>` : ''}
       <div class="ar-focus-btns">
         <button class="ar-small" onclick="arSelHand=null;aiRender()">Cancel</button>
@@ -12617,7 +12732,7 @@ document.addEventListener('mouseover', e => {
   if (!c || aiIsLand(c)) return;
   const cost = aiCostOf(c);
   if (!cost) return;
-  const plan = aiPlanPayment('player', cost, 0, u ? 0 : 2 * (c.casts || 0));
+  const plan = aiPlanPayment('player', cost, 0, aiExtraCost('player', c, u ? 'hand' : 'commandZone'));
   if (plan.ok) plan.taps.forEach(t => document.querySelectorAll(`.ar-card[data-uid="${t.card.uid}"], .ar-pile[data-uids*="${t.card.uid}"]`).forEach(el => el.classList.add('will-tap')));
 });
 // Keyboard: Space = big button, Enter = end turn, Esc = cancel selection (Arena's shortcuts)

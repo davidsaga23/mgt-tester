@@ -1898,6 +1898,11 @@ body.arena-open{overflow:hidden}
   .ar-hud .ar-piles{margin-top:0}
   .ar-cardback{box-shadow:inset 0 0 0 2px #0c0a16,inset 0 0 0 3px rgba(214,196,255,.35)}
 }
+
+.ar-card.targetable{cursor:crosshair}
+.ar-card.targetable .ar-card-in{box-shadow:0 0 0 3px #ff4fd8,0 0 22px rgba(255,79,216,.75);animation:arTarget 1.1s ease-in-out infinite}
+@keyframes arTarget{50%{box-shadow:0 0 0 3px #ff4fd8,0 0 34px rgba(255,79,216,1)}}
+.ar-avatar.targetable{cursor:crosshair;box-shadow:0 0 0 4px #ff4fd8,0 0 30px rgba(255,79,216,.85);animation:arTarget 1.1s ease-in-out infinite}
 </style>
 </head>
 <body>
@@ -11198,6 +11203,96 @@ function aiCountDefinedX(side, t) {
   else if (k === 'three times') n *= 3;
   return { n, why: `X = ${n} (${k ? k + ' ' : ''}the number of ${m[2]} ${m[3]}${k === 'half' ? ', rounded ' + (m[4] || 'down') : ''})` };
 }
+// ---------- Targets ----------
+/*
+  "target X" is read generically: adjectives ("nonartifact", "black", "nonland", "attacking"…) +
+  noun (creature, permanent, artifact, enchantment, planeswalker, land, player, opponent) +
+  controller ("an opponent controls", "you control", "you don't control") + optional "up to one".
+  "any target" = creature, planeswalker or player. Hexproof and shroud are respected (702.11, 702.18).
+  You pick targets by clicking; the AI picks its own. A spell with no legal target can't be cast (601.2c).
+*/
+const AI_TGT_RE = /\b(up to one )?(any target|target ((?:[a-z-]+ )*?)(creature or planeswalker|creature or player|nonland permanent|permanent|creature|artifact|enchantment|planeswalker|land|player or planeswalker|player|opponent)( an opponent controls| you control| you don't control| your opponents control)?)/;
+function aiParseTarget(str) {
+  const m = str.match(AI_TGT_RE);
+  if (!m) return null;
+  if (m[2] === 'any target') return { any: true, upTo: !!m[1], text: 'any target', raw: m[0] };
+  const adj = (m[3] || '').trim().split(/\s+/).filter(w => w && !['attacking', 'blocking', 'tapped', 'untapped'].includes(w)).join(' ');
+  const state = (m[3] || '').match(/\b(attacking|blocking|tapped|untapped)\b/g) || [];
+  return { noun: m[4], adj, state, ctrl: (m[5] || '').trim(), upTo: !!m[1], text: m[0].replace(/^up to one /, ''), raw: m[0] };
+}
+function aiTargetTest(caster, spec) {
+  return t => {
+    if (!t) return false;
+    if (t.type === 'player') {
+      if (spec.any) return true;
+      if (spec.noun === 'player' || spec.noun === 'creature or player' || spec.noun === 'player or planeswalker') return true;
+      if (spec.noun === 'opponent') return t.side !== caster;
+      return false;
+    }
+    const c = t.card;
+    if (!aiGame[t.side].battlefield.includes(c)) return false;
+    if (aiHasKw(c, 'shroud')) return false;
+    if (t.side !== caster && aiHasKw(c, 'hexproof')) return false;
+    if (spec.any) return aiIsCreature(c) || aiIsPlaneswalker(c);
+    if (spec.noun === 'player' || spec.noun === 'opponent') return false;
+    const n = spec.noun;
+    if (n === 'creature or planeswalker' && !(aiIsCreature(c) || aiIsPlaneswalker(c))) return false;
+    if (n === 'creature or player' && !aiIsCreature(c)) return false;
+    if (n === 'player or planeswalker' && !aiIsPlaneswalker(c)) return false;
+    if (n === 'nonland permanent' && aiIsLand(c)) return false;
+    if (!/ or |permanent/.test(n) && !new RegExp('\\b' + n + '\\b').test(aiTypeLine(c))) return false;
+    if (spec.adj && !aiMatchesDesc(c, spec.adj, null)) return false;
+    if (spec.state.includes('attacking') && !c.attacking) return false;
+    if (spec.state.includes('tapped') && !c.tapped) return false;
+    if (spec.state.includes('untapped') && c.tapped) return false;
+    if (spec.ctrl === 'you control' && t.side !== caster) return false;
+    if ((spec.ctrl === 'an opponent controls' || spec.ctrl === "you don't control" || spec.ctrl === 'your opponents control') && t.side === caster) return false;
+    return true;
+  };
+}
+function aiAllTargets(test) {
+  const out = [];
+  ['player', 'ai'].forEach(side => {
+    if (test({ type: 'player', side })) out.push({ type: 'player', side });
+    aiGame[side].battlefield.forEach(card => { const t = { type: 'perm', side, card }; if (test(t)) out.push(t); });
+  });
+  return out;
+}
+function aiTargetName(t) { return t.type === 'player' ? (t.side === 'player' ? 'you' : 'the AI') : `${t.side === 'player' ? 'your' : "the AI's"} ${t.card.name}`; }
+function aiPermValue(c) { return aiPT(c).power + aiPT(c).toughness + (c.isCommander ? 6 : 0) + aiCostValue(aiCostOf(c) || aiParseCost(''), 0); }
+// The AI's choice: harmful effects at the opponent's best thing, helpful ones on its own best creature
+function aiAutoTarget(caster, test, harm, prefer) {
+  const opp = aiOther(caster);
+  const legal = aiAllTargets(test);
+  if (prefer) { const p = prefer(legal); if (p) return p; }
+  const want = legal.filter(t => t.side === (harm ? opp : caster));
+  const perms = want.filter(t => t.type === 'perm').sort((a, b) => aiPermValue(b.card) - aiPermValue(a.card));
+  return perms[0] || want.find(t => t.type === 'player') || (harm ? null : legal[0]) || null;
+}
+// Build a targeted action: the AI resolves it now; for you it waits for a click
+function aiTargeted(caster, spec, harm, verb, runOn, prefer) {
+  const test = aiTargetTest(caster, spec);
+  if (caster === 'ai') {
+    const t = aiAutoTarget(caster, test, harm, prefer);
+    if (!t) return null;
+    return { desc: verb(t), run: () => runOn(t) };
+  }
+  return { desc: `${verb(null)}${spec.upTo ? ' (up to one, you choose)' : ' (you choose)'}`, target: { test, spec, upTo: spec.upTo }, runOn, verb };
+}
+
+// Effects on a chosen permanent or player
+function aiDestroyT(t) { if (t.type !== 'perm') return; if (aiHasKw(t.card, 'indestructible')) { aiLogEntry(`  → ${t.card.name} is indestructible`); return; } aiToGraveyard(t.side, t.card); }
+function aiExileT(t) { if (t.type !== 'perm') return; const S = aiGame[t.side], v = t.card; aiRemove(S.battlefield, v); aiReset(v); if (v.tokenData) return; (v.isCommander ? S.commandZone : S.exile).push(v); }
+function aiBounceT(t) { if (t.type !== 'perm') return; const S = aiGame[t.side], v = t.card; aiRemove(S.battlefield, v); aiReset(v); if (v.tokenData) return; (v.isCommander ? S.commandZone : S.hand).push(v); }
+function aiDamageT(t, n) {
+  if (t.type === 'player') { aiGame[t.side].life -= n; return; }
+  const c = t.card;
+  if (aiIsPlaneswalker(c)) { c.loyalty = Math.max(0, (c.loyalty || 0) - n); return; }
+  if (n >= aiPT(c).toughness && !aiHasKw(c, 'indestructible')) { aiLogEntry(`  → ${c.name} is destroyed by lethal damage`); aiToGraveyard(t.side, c); }
+  else aiLogEntry(`  → ${c.name} survives (${n} damage, toughness ${aiPT(c).toughness})`);
+}
+
+// Turn effect text into concrete actions: [{desc, run}] or targeted [{desc, target, runOn}]
 function aiParseEffect(side, src, text, ctx) {
   ctx = ctx || {};
   const opp = aiOther(side);
@@ -11217,39 +11312,43 @@ function aiParseEffect(side, src, text, ctx) {
   if (defX) { ctx = { ...ctx, x: defX.n, xWhy: defX.why }; }
   const acts = [];
   const add = (desc, run) => acts.push({ desc, run });
+  const push = a => { if (a) acts.push(a); };
   const W = aiNameOf(side), O = aiNameOf(opp);
   let m;
+  const spec = s => aiParseTarget(s);
 
   // Life
-  if ((m = t.match(/\b(each opponent|target opponent|target player|each player|that player|defending player) loses (\w+) life/))) {
+  if ((m = t.match(/\b(each opponent|each player|that player|defending player) loses (\w+) life/))) {
     const n = aiNum(m[2], ctx); const both = m[1] === 'each player';
     add(`${both ? 'Each player loses' : O + ' lose' + (opp === 'ai' ? 's' : '')} ${n} life`, () => { aiGame[opp].life -= n; if (both) aiGame[side].life -= n; });
+  } else if ((m = t.match(/\b(target (?:player|opponent)) loses (\w+) life/))) {
+    const n = aiNum(m[2], ctx);
+    push(aiTargeted(side, spec(m[1]), true, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} loses ${n} life`, x => { aiGame[x.side].life -= n; }));
   }
   if ((m = t.match(/\byou lose (\w+) life/)) && m[1] !== 'the') { const n = aiNum(m[1], ctx); add(`${W} lose${side === 'ai' ? 's' : ''} ${n} life`, () => { aiGame[side].life -= n; }); }
   if ((m = t.match(/\byou gain (\w+) life/))) { const n = aiNum(m[1], ctx); add(`${W} gain${side === 'ai' ? 's' : ''} ${n} life`, () => { aiGame[side].life += n; }); }
   // Damage
-  if ((m = t.match(/deals? (\w+) damage to ([a-z ,]+?)(?:\.|$| and )/))) {
+  if ((m = t.match(/deals? (\w+) damage to ([a-z ,']+?)(?:\.|$| and )/))) {
     const n = aiNum(m[1], ctx), tgt = m[2];
-    const killable = aiBestCreature(opp, c => !aiHasKw(c, 'indestructible') && aiPT(c).toughness <= n);
-    if (/each opponent|target opponent|target player|each player/.test(tgt) && !/creature/.test(tgt)) {
-      add(`${n} damage to ${O === 'You' ? 'you' : 'the AI'}`, () => { aiGame[opp].life -= n; if (/each player/.test(tgt)) aiGame[side].life -= n; });
-    } else if (/any target/.test(tgt)) {
-      if (killable && aiPT(killable).power >= 3) add(`${n} damage to ${killable.name}`, () => { if (aiGame[opp].battlefield.includes(killable)) { aiLogEntry(`  → ${killable.name} is destroyed`); aiToGraveyard(opp, killable); } });
-      else add(`${n} damage to ${O === 'You' ? 'you' : 'the AI'}`, () => { aiGame[opp].life -= n; });
-    } else if (/creature/.test(tgt) && killable) {
-      add(`${n} damage to ${killable.name}`, () => { if (aiGame[opp].battlefield.includes(killable)) { aiLogEntry(`  → ${killable.name} is destroyed`); aiToGraveyard(opp, killable); } });
+    const sp = spec(tgt);
+    if (/each opponent|each player/.test(tgt) && !sp) add(`${n} damage to ${/each player/.test(tgt) ? 'each player' : O === 'You' ? 'you' : 'the AI'}`, () => { aiGame[opp].life -= n; if (/each player/.test(tgt)) aiGame[side].life -= n; });
+    else if (/each creature/.test(tgt) && !sp) add(`${n} damage to each creature`, () => ['player', 'ai'].forEach(s => [...aiGame[s].battlefield].filter(aiIsCreature).forEach(c => aiDamageT({ type: 'perm', side: s, card: c }, n))));
+    else if (sp) {
+      const prefer = legal => { const k = legal.filter(x => x.type === 'perm' && x.side === opp && aiPT(x.card).toughness <= n && !aiHasKw(x.card, 'indestructible')).sort((a, b) => aiPermValue(b.card) - aiPermValue(a.card))[0]; return k && aiPT(k.card).power >= 3 ? k : legal.find(x => x.type === 'player' && x.side === opp) || k; };
+      push(aiTargeted(side, sp, true, x => `${n} damage to ${x ? aiTargetName(x) : sp.text}`, x => aiDamageT(x, n), prefer));
     }
   }
   // Cards
   if ((m = t.match(/\beach player draws (\w+) cards?/))) { const n = aiNum(m[1], ctx); add(`Each player draws ${n}`, () => { aiDraw(side, n); aiDraw(opp, n); }); }
+  else if ((m = t.match(/\b(target player) draws (a|an|\w+) cards?/))) { const n = aiNum(m[2], ctx) || 1; push(aiTargeted(side, spec(m[1]), false, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} draws ${n}`, x => aiDraw(x.side, n), l => l.find(x => x.side === side))); }
   else if ((m = t.match(/\b(?:you )?draws? (a|an|\w+) cards?/)) && !/opponent draws/.test(t)) { const n = aiNum(m[1], ctx) || 1; add(`${W} draw${side === 'ai' ? 's' : ''} ${n} card${n === 1 ? '' : 's'}`, () => aiDraw(side, n)); }
-  if ((m = t.match(/\b(each opponent|target opponent|target player) discards (a|an|\w+) cards?/))) {
-    const n = aiNum(m[2], ctx) || 1;
-    add(`${O} discard${opp === 'ai' ? 's' : ''} ${n} card${n === 1 ? '' : 's'} at random`, () => {
-      for (let i = 0; i < n && aiGame[opp].hand.length; i++) { const c = aiGame[opp].hand.splice(Math.floor(Math.random() * aiGame[opp].hand.length), 1)[0]; aiGame[opp].graveyard.push(c); aiLogEntry(`  → ${O} discard${opp === 'ai' ? 's' : ''} ${c.name}`); }
-    });
-  }
-  if ((m = t.match(/(?:^|\b(each player|each opponent|target player|target opponent|you) |[.,] |^)mills? (\w+) cards?/))) {
+  const discard = (who, n) => { const S = aiGame[who]; for (let i = 0; i < n && S.hand.length; i++) { const c = S.hand.splice(Math.floor(Math.random() * S.hand.length), 1)[0]; S.graveyard.push(c); aiLogEntry(`  → ${aiNameOf(who)} discard${who === 'ai' ? 's' : ''} ${c.name}`); } };
+  if ((m = t.match(/\beach opponent discards (a|an|\w+) cards?/))) { const n = aiNum(m[1], ctx) || 1; add(`${O} discard${opp === 'ai' ? 's' : ''} ${n} at random`, () => discard(opp, n)); }
+  else if ((m = t.match(/\b(target (?:player|opponent)) discards (a|an|\w+) cards?/))) { const n = aiNum(m[2], ctx) || 1; push(aiTargeted(side, spec(m[1]), true, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} discards ${n} at random`, x => discard(x.side, n))); }
+  if ((m = t.match(/\b(target (?:player|opponent)) mills (\w+) cards?/))) {
+    const n = aiNum(m[2], ctx);
+    push(aiTargeted(side, spec(m[1]), true, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} mills ${n}`, x => { const S = aiGame[x.side]; S.graveyard.push(...S.library.splice(0, n)); }));
+  } else if ((m = t.match(/(?:^|\b(each player|each opponent|you) |[.,] |^)mills? (\w+) cards?/))) {
     const n = aiNum(m[2], ctx); const who = !m[1] || m[1] === 'you' ? [side] : m[1] === 'each player' ? [side, opp] : [opp];
     add(`${who.map(aiNameOf).join(' and ')} mill ${n}`, () => who.forEach(w => { const S = aiGame[w]; S.graveyard.push(...S.library.splice(0, n)); }));
   }
@@ -11273,58 +11372,97 @@ function aiParseEffect(side, src, text, ctx) {
   }
   // Counters & pump
   const selfRe = src ? aiSelfRe(src) : 'it';
-  if ((m = t.match(new RegExp(`\\bput (a|an|one|two|three|four|five|x|\\d+) \\+1\\/\\+1 counters? on (each (?:other )?creature you control|target creature you control|target creature|it|each of up to [a-z]+ target creatures|${selfRe})`)))) {
+  if ((m = t.match(new RegExp(`\\bput (a|an|one|two|three|four|five|x|\\d+) \\+1\\/\\+1 counters? on (each (?:other )?creature you control|(?:up to one )?target [a-z ]*?creature(?: you control)?|it|${selfRe})`)))) {
     const n = aiNum(m[1], ctx); const who = new RegExp(`^${selfRe}$`).test(m[2]) ? 'it' : m[2];
-    if (/each/.test(who) && !/up to/.test(who)) add(`+${n}/+${n} counters on each of ${W === 'You' ? 'your' : "the AI's"} creatures`, () => aiGame[side].battlefield.filter(aiIsCreature).forEach(c => { if (!(/other/.test(who) && c === src)) c.counters = (c.counters || 0) + n; }));
+    if (/^each/.test(who)) add(`+${n}/+${n} counters on each of ${W === 'You' ? 'your' : "the AI's"} creatures`, () => aiGame[side].battlefield.filter(aiIsCreature).forEach(c => { if (!(/other/.test(who) && c === src)) c.counters = (c.counters || 0) + n; }));
     else if (who === 'it' && src && aiIsCreature(src)) add(`${n} +1/+1 counter${n === 1 ? '' : 's'} on ${src.name}`, () => { src.counters = (src.counters || 0) + n; });
-    else { const tg = aiBestCreature(side); if (tg) add(`${n} +1/+1 counter${n === 1 ? '' : 's'} on ${tg.name}`, () => { tg.counters = (tg.counters || 0) + n; }); }
+    else push(aiTargeted(side, spec(who), false, x => `${n} +1/+1 counter${n === 1 ? '' : 's'} on ${x ? aiTargetName(x) : 'target creature'}`, x => { if (x.type === 'perm') x.card.counters = (x.card.counters || 0) + n; }));
   }
   if ((m = t.match(/\bcreatures you control get \+(\d+)\/\+(\d+) until end of turn/))) {
     const p = +m[1], q = +m[2];
     add(`${W === 'You' ? 'Your' : "AI's"} creatures get +${p}/+${q} until end of turn`, () => aiGame[side].battlefield.filter(aiIsCreature).forEach(c => { c.eot = c.eot || { p: 0, t: 0 }; c.eot.p += p; c.eot.t += q; }));
-  } else if ((m = t.match(/\btarget creature (?:you control )?gets \+(\d+)\/\+(\d+) until end of turn/))) {
-    const tg = aiBestCreature(side); const p = +m[1], q = +m[2];
-    if (tg) add(`${tg.name} gets +${p}/+${q} until end of turn`, () => { tg.eot = tg.eot || { p: 0, t: 0 }; tg.eot.p += p; tg.eot.t += q; });
+  } else if ((m = t.match(/\b((?:up to one )?target [a-z ]*?creature(?: you control| an opponent controls)?) gets ([+-]\d+)\/([+-]\d+) until end of turn/))) {
+    const p = +m[2], q = +m[3]; const harm = p < 0 || q < 0;
+    push(aiTargeted(side, spec(m[1]), harm, x => `${x ? arCap(aiTargetName(x)) : 'Target creature'} gets ${m[2]}/${m[3]} until end of turn`, x => { if (x.type !== 'perm') return; const c = x.card; c.eot = c.eot || { p: 0, t: 0 }; c.eot.p += p; c.eot.t += q; }));
   }
-  // Removal
-  const victimOf = (kind) => {
-    const pool = aiGame[opp].battlefield.filter(c => !aiIsLand(c) && (kind === 'permanent' || kind === 'nonland permanent' ? true : kind === 'creature' ? aiIsCreature(c) : new RegExp('\\b' + kind + '\\b').test(aiTypeLine(c))));
-    return pool.sort((a, b) => (aiPT(b).power + aiPT(b).toughness + (b.isCommander ? 6 : 0) + aiCostValue(aiCostOf(b) || aiParseCost(''), 0)) - (aiPT(a).power + aiPT(a).toughness + (a.isCommander ? 6 : 0) + aiCostValue(aiCostOf(a) || aiParseCost(''), 0)))[0];
-  };
-  if ((m = t.match(/\bdestroy target (nonland permanent|creature|permanent|artifact|enchantment|planeswalker)/))) {
-    const v = victimOf(m[1]); if (v && !aiHasKw(v, 'indestructible')) add(`Destroy ${v.name}`, () => { if (aiGame[opp].battlefield.includes(v)) aiToGraveyard(opp, v); });
+  // Removal and tapping (any "target …" descriptor)
+  if ((m = t.match(/\bdestroy ((?:up to one )?target [a-z ']+?)(?:\.|,| and |$)/))) {
+    const sp = spec(m[1]); if (sp) push(aiTargeted(side, sp, true, x => `Destroy ${x ? aiTargetName(x) : sp.text}`, aiDestroyT, l => l.filter(x => x.side === opp && x.type === 'perm' && !aiHasKw(x.card, 'indestructible')).sort((a, b) => aiPermValue(b.card) - aiPermValue(a.card))[0]));
   }
-  if ((m = t.match(/\bexile target (nonland permanent|creature|permanent|artifact|enchantment|planeswalker)/))) {
-    const v = victimOf(m[1]);
-    if (v) add(`Exile ${v.name}`, () => { const S = aiGame[opp]; if (!S.battlefield.includes(v)) return; aiRemove(S.battlefield, v); aiReset(v); if (v.tokenData) return; if (v.isCommander) S.commandZone.push(v); else S.exile.push(v); });
+  if ((m = t.match(/\bexile ((?:up to one )?target [a-z ']+?)(?:\.|,| and |$)/)) && !/from (?:a|your|their|its owner's) graveyard/.test(m[1])) {
+    const sp = spec(m[1]); if (sp) push(aiTargeted(side, sp, true, x => `Exile ${x ? aiTargetName(x) : sp.text}`, aiExileT));
   }
-  if ((m = t.match(/\breturn target (nonland permanent|creature|permanent) (?:an opponent controls )?to its owner's hand/))) {
-    const v = victimOf(m[1]);
-    if (v) add(`Return ${v.name} to its owner's hand`, () => { const S = aiGame[opp]; if (!S.battlefield.includes(v)) return; aiRemove(S.battlefield, v); aiReset(v); if (v.tokenData) return; (v.isCommander ? S.commandZone : S.hand).push(v); });
+  if ((m = t.match(/\breturn ((?:up to one )?target [a-z ']+?) to (?:its|their) owner's hand/))) {
+    const sp = spec(m[1]); if (sp) push(aiTargeted(side, sp, true, x => `Return ${x ? aiTargetName(x) : sp.text} to its owner's hand`, aiBounceT));
   }
-  if ((m = t.match(/\b(each opponent|target opponent|target player|each player) sacrifices (a|an) (creature|permanent)/))) {
+  if ((m = t.match(/\btap ((?:up to one )?target [a-z ']+?)(?:\.|,| and |$)/))) {
+    const sp = spec(m[1]); if (sp) push(aiTargeted(side, sp, true, x => `Tap ${x ? aiTargetName(x) : sp.text}`, x => { if (x.type === 'perm') x.card.tapped = true; }, l => l.filter(x => x.side === opp && x.type === 'perm' && !x.card.tapped).sort((a, b) => aiPermValue(b.card) - aiPermValue(a.card))[0]));
+  }
+  if ((m = t.match(/\buntap ((?:up to one )?target [a-z ']+?)(?:\.|,| and |$)/))) {
+    const sp = spec(m[1]); if (sp) push(aiTargeted(side, sp, false, x => `Untap ${x ? aiTargetName(x) : sp.text}`, x => { if (x.type === 'perm') x.card.tapped = false; }));
+  }
+  if ((m = t.match(/\b(each opponent|each player) sacrifices (a|an) (creature|permanent)/))) {
     const both = m[1] === 'each player';
     add(`${both ? 'Each player sacrifices' : O + ' sacrifice' + (opp === 'ai' ? 's' : '')} a creature (weakest)`, () => {
       [opp, ...(both ? [side] : [])].forEach(w => { const c = aiWorstCreature(w); if (c) { aiLogEntry(`  → ${aiNameOf(w)} sacrifice${w === 'ai' ? 's' : ''} ${c.name}`); aiToGraveyard(w, c); } });
     });
+  } else if ((m = t.match(/\b(target (?:player|opponent)) sacrifices (a|an) (creature|permanent)/))) {
+    push(aiTargeted(side, spec(m[1]), true, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} sacrifices a creature (weakest)`, x => { const c = aiWorstCreature(x.side); if (c) { aiLogEntry(`  → ${aiNameOf(x.side)} sacrifice${x.side === 'ai' ? 's' : ''} ${c.name}`); aiToGraveyard(x.side, c); } }));
   }
   if ((m = t.match(/\breturn (?:up to one )?target creature card from your graveyard to (your hand|the battlefield)/))) {
     const S = aiGame[side];
     const pick = S.graveyard.filter(aiIsCreature).sort((a, b) => aiCostValue(aiCostOf(b) || aiParseCost(''), 0) - aiCostValue(aiCostOf(a) || aiParseCost(''), 0))[0];
     if (pick) add(`Return ${pick.name} from the graveyard to ${m[1]}`, () => { if (!S.graveyard.includes(pick)) return; aiRemove(S.graveyard, pick); if (m[1] === 'your hand') S.hand.push(pick); else aiEnterBattlefield(side, pick); });
   }
-  if ((m = t.match(/\btap target creature(?: an opponent controls)?/)) && !/untap/.test(m[0])) {
-    const v = aiBestCreature(opp, c => !c.tapped); if (v) add(`Tap ${v.name}`, () => { v.tapped = true; });
-  }
   if (defX) acts.forEach(a => { a.desc += ` [${defX.why}]`; });
   if (defX && !acts.length) acts.push({ desc: defX.why, run: () => {} });
   if ((m = t.match(/\b(scry|surveil) (\w+)/))) { const n = aiNum(m[2], ctx); add(`${m[1].charAt(0).toUpperCase() + m[1].slice(1)} ${n} (not simulated)`, () => {}); }
   return acts;
 }
-function aiRunActions(acts) {
-  acts.forEach(a => { try { a.run(); aiLogEntry(`  → ${a.desc}`); } catch (e) { console.warn(e); } });
+// Run actions in order; a targeted action pauses until you click a target
+function aiRunActions(acts, onDone, source) {
+  for (let i = 0; i < acts.length; i++) {
+    const a = acts[i];
+    if (a.target) {
+      const legal = aiAllTargets(a.target.test);
+      if (!legal.length) { aiLogEntry(`  → ${a.desc}: no legal target, no effect`); continue; }
+      aiGame.targeting = { action: a, rest: acts.slice(i + 1), onDone, source, prevMode: aiGame.mode };
+      aiGame.mode = 'target';
+      if (typeof aiRender === 'function') aiRender();
+      return;
+    }
+    try { a.run(); aiLogEntry(`  → ${a.desc}`); } catch (e) { console.warn(e); }
+  }
   ['player', 'ai'].forEach(aiCheckPermanents);
   aiCheckState();
+  if (onDone) onDone();
+}
+function arPickTarget(t) {
+  const tg = aiGame.targeting;
+  if (!tg || !tg.action.target.test(t)) { showToast('Not a legal target'); return; }
+  aiGame.targeting = null;
+  aiGame.mode = tg.prevMode || null;
+  try { tg.action.runOn(t); aiLogEntry(`  → ${tg.action.verb(t)}`); } catch (e) { console.warn(e); }
+  aiRunActions(tg.rest, tg.onDone, tg.source);
+  aiRender();
+}
+function arCancelTarget() {
+  const tg = aiGame.targeting;
+  if (!tg) return;
+  aiGame.targeting = null;
+  aiGame.mode = tg.prevMode || null;
+  aiLogEntry(`  → ${tg.action.target.upTo ? 'No target chosen' : 'Targeting cancelled; that part has no effect'}`);
+  aiRunActions(tg.rest, tg.onDone, tg.source);
+  aiRender();
+}
+// Can this card be cast right now as far as targets go? (601.2c)
+function aiTargetsAvailable(side, card) {
+  if (!(aiIsInstant(card) || aiIsSorcery(card) || /^aura|\baura\b/.test(aiTypeLine(card)))) return { ok: true };
+  const text = aiAbilityLines(card).filter(l => !/^(flash|kicker|buyback|flashback|cycling|ward)\b/.test(l)).join(' ');
+  for (const a of aiParseEffect(side, card, text, {})) {
+    if (a.target && !a.target.upTo && !aiAllTargets(a.target.test).length) return { ok: false, why: `No legal target (${a.target.spec.text})` };
+  }
+  return { ok: true };
 }
 
 // Fire an event for permanents controlled by `side`
@@ -11360,15 +11498,17 @@ function aiOfferSpellEffect(card) {
   const lines = aiAbilityLines(card).filter(l => !/^(flash|kicker|buyback|flashback|cycling|ward)\b/.test(l));
   const text = lines.join(' ');
   const acts = aiParseEffect('player', card, text, {});
+  // Targeted spells resolve right away: pick the target by clicking it (like Arena)
+  if (acts.some(a => a.target)) { aiRunActions(acts, null, card.name); return; }
   aiGame.reminders = aiGame.reminders || [];
   aiGame.reminders.push({ label: 'Spell', name: card.name, text, actions: acts });
 }
 function aiApplyReminder(i) {
   const r = aiGame.reminders[i];
   if (!r) return;
-  aiLogEntry(`You resolve ${r.name}: ${r.actions.map(a => a.desc).join('; ')}`);
-  aiRunActions(r.actions);
   aiGame.reminders.splice(i, 1);
+  aiLogEntry(`You resolve ${r.name}`);
+  aiRunActions(r.actions, null, r.name);
   aiRender();
 }
 // Opponent's plays this turn, shown big in the middle of the board (like Arena's reveal)
@@ -11900,6 +12040,8 @@ function aiCastSpell(side, card, from) {
   const cmdTax = from === 'commandZone' ? 2 * (card.casts || 0) : 0;
   const adj = aiCostAdjust(side, card);
   const tax = cmdTax + adj.delta;
+  const ta = aiTargetsAvailable(side, card);
+  if (!ta.ok) { if (isPlayer) showToast(`${card.name}: ${ta.why}`); return false; }
   let x = 0;
   if (cost.x) {
     const max = aiMaxX(side, cost, tax);
@@ -12324,6 +12466,7 @@ function aiCastLoop() {
     ].map(o => {
       const cost = aiCostOf(o.c);
       if (!cost) return null;
+      if (!aiTargetsAvailable('ai', o.c).ok) return null;
       const tax = aiExtraCost('ai', o.c, o.from);
       const x = cost.x ? aiMaxX('ai', cost, tax) : 0;
       if (cost.x && x < 1) return null;
@@ -12427,6 +12570,7 @@ function arCanPlay(c) {
   if (!aiData(c)) return false;
   if (aiIsLand(c)) return aiInMain() && !aiGame.player.landPlayed;
   if (!(aiIsInstant(c) || aiHasKw(c, 'flash')) && !aiInMain()) return false;
+  if (!aiTargetsAvailable('player', c).ok) return false;
   const cost = aiCostOf(c);
   return !!cost && aiPlanPayment('player', cost, 0, aiExtraCost('player', c, 'hand')).ok;
 }
@@ -12436,6 +12580,8 @@ function arWhyNot(c) {
   if (!aiData(c)) return 'Card data is still loading';
   if (aiIsLand(c)) return aiGame.player.landPlayed ? 'You already played a land this turn' : !aiInMain() ? 'Lands are played in a main phase' : '';
   if (!(aiIsInstant(c) || aiHasKw(c, 'flash')) && !aiInMain()) return 'Only in a main phase';
+  const ta = aiTargetsAvailable('player', c);
+  if (!ta.ok) return ta.why;
   const cost = aiCostOf(c);
   const ex = aiExtraCost('player', c, 'hand');
   if (cost && !aiPlanPayment('player', cost, 0, ex).ok) return `Needs ${aiCostText(cost, 0, ex)}; you have ${aiAvailableMana('player')} mana available`;
@@ -12476,6 +12622,7 @@ function arPerm(side, c) {
   }
   if (side === 'ai' && mode === 'block' && (aiGame.pending || []).includes(c.uid)) cls.push('attacking', arBlockSel ? 'target' : '');
   if (side === 'player' && !mode && aiCanAct() && aiCanTapForMana(c, 'player')) cls.push('mana-ready');
+  if (mode === 'target' && aiGame.targeting && aiGame.targeting.action.target.test({ type: 'perm', side, card: c })) cls.push('targetable');
   let pt = '';
   if (creature) {
     const now = aiPT(c), base = aiBasePT(c);
@@ -12529,11 +12676,11 @@ function arHud(side) {
   const pool = you ? AI_MANA.filter(k => S.pool[k]).map(k => Array(S.pool[k]).fill(`<button class="pool-spend" onclick="aiSpendPool('${k}')" title="Spend on an ability">${aiManaSym(k)}</button>`).join('')).join('') : '';
   const cmd = Object.entries(S.cmdDamage).map(([n, v]) => `<span class="ar-cmd-dmg" title="Commander damage from ${escapeHtml(n)}">⚔ ${v}</span>`).join('');
   return `<div class="ar-hud ${you ? 'you' : 'opp'}">
-    <div class="ar-avatar${S.life <= 10 ? ' low' : ''}" data-avatar="${side}">
+    <div class="ar-avatar${S.life <= 10 ? ' low' : ''}${aiGame.mode === 'target' && aiGame.targeting && aiGame.targeting.action.target.test({ type: 'player', side }) ? ' targetable' : ''}" data-avatar="${side}" onclick="arClickAvatar('${side}')">
       <span class="ar-life">${S.life}</span>
       <span class="ar-who">${you ? 'You' : 'AI'}</span>
-      <button class="ar-life-btn minus" onclick="${you ? 'aiPlayerChangeLife' : 'aiOpponentChangeLife'}(-1)" aria-label="Lose 1 life">−</button>
-      <button class="ar-life-btn plus" onclick="${you ? 'aiPlayerChangeLife' : 'aiOpponentChangeLife'}(1)" aria-label="Gain 1 life">+</button>
+      <button class="ar-life-btn minus" onclick="event.stopPropagation();${you ? 'aiPlayerChangeLife' : 'aiOpponentChangeLife'}(-1)" aria-label="Lose 1 life">−</button>
+      <button class="ar-life-btn plus" onclick="event.stopPropagation();${you ? 'aiPlayerChangeLife' : 'aiOpponentChangeLife'}(1)" aria-label="Gain 1 life">+</button>
     </div>
     <div class="ar-hud-info">
       <div class="ar-deckname">${escapeHtml(S.deckName)}</div>
@@ -12614,6 +12761,7 @@ function arActions() {
     const n = Object.keys(g.blockPlan).length;
     return { primary: { label: n ? `Done (${n} block${n === 1 ? '' : 's'})` : 'No blocks', fn: n ? 'aiConfirmBlocks(false)' : 'aiConfirmBlocks(true)' }, secondary: n ? [{ label: 'Clear blocks', fn: 'arClearBlocks()' }] : [], hint: arBlockSel ? 'Now click the attacker it blocks.' : 'Click one of your creatures, then the attacker it blocks.' };
   }
+  if (g.mode === 'target' && g.targeting) { const tg = g.targeting; return { primary: { label: tg.action.target.upTo ? 'No target' : 'Cancel', fn: 'arCancelTarget()' }, hint: `${tg.source ? tg.source + ': ' : ''}choose ${tg.action.target.spec.text}. Legal targets glow.` }; }
   if (g.mode === 'discard') return { primary: { label: `Discard ${P.hand.length - 7}`, fn: '', disabled: true }, hint: 'Hand size is 7: click cards in your hand to discard.' };
   if (g.activePlayer !== 'player') return { primary: { label: "Opponent's turn", fn: '', disabled: true } };
   const canAttack = P.battlefield.some(aiCanAttack);
@@ -12719,9 +12867,11 @@ function arFocusView() {
     </div></div>`;
 }
 function arPlaySelected() { const u = arSelHand; arSelHand = null; if (u) aiPlayerPlayCard(u); else aiRender(); }
+function arClickAvatar(side) { if (aiGame && aiGame.mode === 'target') arPickTarget({ type: 'player', side }); }
 function arClickOwn(u) {
   const c = aiGame.player.battlefield.find(x => x.uid === u);
   if (!c) return;
+  if (aiGame.mode === 'target') { arPickTarget({ type: 'perm', side: 'player', card: c }); return; }
   if (aiGame.mode === 'block') {
     if (!aiIsCreature(c) || c.tapped) { showToast('Only untapped creatures can block'); return; }
     if (aiGame.blockPlan[u]) { delete aiGame.blockPlan[u]; arBlockSel = null; aiRender(); return; }
@@ -12734,6 +12884,7 @@ function arClickOwn(u) {
 function arClickOpp(u) {
   const c = aiGame.ai.battlefield.find(x => x.uid === u);
   if (!c) return;
+  if (aiGame.mode === 'target') { arPickTarget({ type: 'perm', side: 'ai', card: c }); return; }
   if (aiGame.mode === 'block' && arBlockSel && (aiGame.pending || []).includes(u)) {
     const b = aiGame.player.battlefield.find(x => x.uid === arBlockSel);
     if (b && !aiCanBlock(b, c)) { showToast(aiHasKw(c, 'flying') ? `${c.name} has flying: only flying or reach creatures can block it` : `${b.name} can't block ${c.name}`); return; }

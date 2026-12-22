@@ -1903,6 +1903,16 @@ body.arena-open{overflow:hidden}
 .ar-card.targetable .ar-card-in{box-shadow:0 0 0 3px #ff4fd8,0 0 22px rgba(255,79,216,.75);animation:arTarget 1.1s ease-in-out infinite}
 @keyframes arTarget{50%{box-shadow:0 0 0 3px #ff4fd8,0 0 34px rgba(255,79,216,1)}}
 .ar-avatar.targetable{cursor:crosshair;box-shadow:0 0 0 4px #ff4fd8,0 0 30px rgba(255,79,216,.85);animation:arTarget 1.1s ease-in-out infinite}
+
+.ai-deck-option{justify-content:space-between}
+.ai-deck-option.disabled{opacity:.4;cursor:not-allowed}
+.ai-deck-option.friend{border-color:rgba(124,92,255,.6);background:rgba(124,92,255,.12)}
+.ai-deck-option.friend.selected{border-color:var(--danger)}
+.ai-friend{max-width:460px;margin:14px auto 0;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.ai-friend label{display:block;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim);margin-bottom:6px}
+.ai-friend-row{display:flex;gap:8px}
+.ai-friend-row input{flex:1;min-width:0;padding:9px 12px;background:var(--bg2);border:1px solid var(--line-2);border-radius:10px;color:var(--text);font-family:var(--mono);letter-spacing:.12em;text-transform:uppercase;font-size:.9rem}
+.ai-friend-info{font-size:.74rem;color:var(--text-muted);margin-top:6px}
 </style>
 </head>
 <body>
@@ -11852,33 +11862,76 @@ function aiCheckState() {
 }
 
 // ---------- Deck picker ----------
+let aiFriendDeck = null; // a friend's shared deck loaded by ID, used as the AI's deck
+function aiDeckPlayable(d) { return (d.cards || []).filter(c => !c.isCommander).reduce((s, c) => s + (c.qty || 1), 0) >= 7; }
+function aiDeckById(id) {
+  if (aiFriendDeck && String(aiFriendDeck.id) === String(id)) return aiFriendDeck;
+  return state.decks.find(d => String(d.id) === String(id));
+}
 function aiPickOpponentDeck() {
   if (!state.decks || state.decks.length === 0) { showToast('Create at least one deck first'); return; }
-  if (state.decks.length === 1) { aiSelectedDeckId = state.decks[0].id; aiStartGame(); return; }
   const el = document.getElementById('ptContent');
   if (!el) return;
+  if (!aiSelectedDeckId) { const first = aiFriendDeck || state.decks.find(aiDeckPlayable); if (first) aiSelectedDeckId = first.id; }
+  const option = (d, friend) => {
+    const cards = d.cards || [];
+    const count = cards.reduce((s, c) => s + (c.qty || 1), 0);
+    const cmdr = cards.find(c => c.isCommander);
+    const ok = aiDeckPlayable(d);
+    const sel = String(d.id) === String(aiSelectedDeckId);
+    return `<div class="ai-deck-option${sel ? ' selected' : ''}${ok ? '' : ' disabled'}${friend ? ' friend' : ''}" ${ok ? `onclick="aiSelectDeck('${escapeStr(String(d.id))}')"` : 'title="Needs at least 7 cards besides the commander"'}>
+      <div><div class="do-name">${friend ? '👤 ' : ''}${escapeHtml(d.name)}</div>
+      <div class="do-count">${count} cards${cmdr ? ' · Commander: ' + escapeHtml(cmdr.name) : ''}${friend && d.owner ? ` · shared by @${escapeHtml(d.owner.username)}` : ''}${ok ? '' : ' · too few cards to play'}</div></div>
+      ${friend ? `<button class="btn-sm" onclick="event.stopPropagation();aiClearFriendDeck()">Remove</button>` : ''}
+    </div>`;
+  };
   el.innerHTML = `
     <div style="text-align:center;padding:20px 0">
       <h3 style="margin:0 0 6px;font-size:1rem">Choose the AI's deck</h3>
-      <p style="font-size:.78rem;color:var(--text-muted);margin:0 0 12px">The AI pilots this deck. Your active deck is used for your side.</p>
+      <p style="font-size:.78rem;color:var(--text-muted);margin:0 0 12px">The AI pilots this deck. Your active deck (${escapeHtml(activeDeck().name)}) is used for your side.</p>
       <div class="ai-deck-picker">
-        ${state.decks.map(d => {
-          const cards = d.cards || [];
-          const count = cards.reduce((s, c) => s + c.qty, 0);
-          const cmdr = cards.find(c => c.isCommander);
-          return `<div class="ai-deck-option${String(d.id) === String(aiSelectedDeckId) ? ' selected' : ''}" onclick="aiSelectDeck('${d.id}')">
-            <div><div class="do-name">${escapeHtml(d.name)}</div>
-            <div class="do-count">${count} cards${cmdr ? ' · Commander: ' + escapeHtml(cmdr.name) : ''}</div></div>
-          </div>`;
-        }).join('')}
+        ${aiFriendDeck ? option(aiFriendDeck, true) : ''}
+        ${state.decks.map(d => option(d, false)).join('')}
+      </div>
+      <div class="ai-friend">
+        <label for="aiFriendId">Practice against a friend's deck</label>
+        <div class="ai-friend-row">
+          <input id="aiFriendId" maxlength="8" placeholder="Deck ID, e.g. K7PQ2XM4" autocomplete="off" autocapitalize="characters" spellcheck="false"
+            onkeydown="if(event.key==='Enter'){event.preventDefault();aiLoadFriendDeck()}">
+          <button class="btn-sm btn-primary" onclick="aiLoadFriendDeck()">Load</button>
+        </div>
+        <div class="ai-friend-info" id="aiFriendInfo">Ask your friend for the 8-character ID from their deck's Share button.</div>
       </div>
       <div class="ai-btn-row" style="justify-content:center;margin-top:12px">
-        <button class="ai-btn-danger" onclick="aiStartGame()" ${!aiSelectedDeckId ? 'disabled' : ''}>Start match</button>
+        <button class="ai-btn-danger" onclick="aiStartGame()" ${!aiSelectedDeckId || !aiDeckById(aiSelectedDeckId) ? 'disabled' : ''}>Start match</button>
         <button class="ai-btn-secondary" onclick="ptInit()">Cancel</button>
       </div>
     </div>`;
 }
 function aiSelectDeck(deckId) { aiSelectedDeckId = deckId; aiPickOpponentDeck(); }
+async function aiLoadFriendDeck() {
+  const input = document.getElementById('aiFriendId');
+  const info = document.getElementById('aiFriendInfo');
+  const id = String(input.value).trim().toUpperCase();
+  if (!/^[A-Z2-9]{8}$/.test(id)) { info.textContent = 'A deck ID is 8 letters and digits.'; return; }
+  info.textContent = 'Loading…';
+  try {
+    const j = await apiCall(`decks.php?id=${encodeURIComponent(id)}`);
+    const d = j.deck;
+    aiFriendDeck = { id: `shared:${id}`, shareId: id, name: d.name, cards: d.cards || [], owner: d.owner };
+    if (!aiDeckPlayable(aiFriendDeck)) { info.textContent = `"${d.name}" has too few cards to play.`; aiFriendDeck = null; return; }
+    aiSelectedDeckId = aiFriendDeck.id;
+    aiPickOpponentDeck();
+    showToast(`Loaded ${d.name} by @${d.owner.username}`);
+  } catch (e) {
+    info.textContent = e.status === 404 ? 'No shared deck with that ID.' : `Could not load: ${e.message}`;
+  }
+}
+function aiClearFriendDeck() {
+  if (aiFriendDeck && String(aiSelectedDeckId) === String(aiFriendDeck.id)) aiSelectedDeckId = null;
+  aiFriendDeck = null;
+  aiPickOpponentDeck();
+}
 
 function aiBuildDeck(deck) {
   const pool = [];
@@ -11891,7 +11944,7 @@ function aiBuildDeck(deck) {
 
 // ---------- Game setup ----------
 async function aiStartGame() {
-  const aiDeckObj = state.decks.find(d => String(d.id) === String(aiSelectedDeckId));
+  const aiDeckObj = aiDeckById(aiSelectedDeckId);
   const playerDeckObj = activeDeck();
   if (!aiDeckObj || !playerDeckObj) { showToast('Select decks first'); return; }
   const nonCmd = d => (d.cards || []).filter(c => !c.isCommander).reduce((s, c) => s + c.qty, 0);
@@ -12493,7 +12546,7 @@ function aiEndGame() {
   document.getElementById('arena')?.remove();
   document.body.classList.remove('arena-open');
   arSelHand = null; arBlockSel = null; arLogOpen = false;
-  aiGame = null; aiLog = []; aiSelectedDeckId = null;
+  aiGame = null; aiLog = [];
   ptInit();
 }
 

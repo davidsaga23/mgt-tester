@@ -1982,6 +1982,10 @@ body.arena-open .modal-overlay{z-index:9600}
 .cov-card summary{display:flex;align-items:center;gap:6px}
 .cov-send{margin-left:auto;font-size:.68rem;padding:3px 9px}
 .ar-trigger-btns button.rep{opacity:.75}
+
+.ar-top .ar-music-btn{margin-left:auto;font-size:1.05rem}
+.ar-top .ar-music-btn + .ar-icon-btn{margin-left:0}
+.ar-music-btn.off{opacity:.45}
 </style>
 </head>
 <body>
@@ -13085,6 +13089,7 @@ function aiEndGame() {
   document.getElementById('aiManaChooser')?.remove();
   document.getElementById('arena')?.remove();
   document.body.classList.remove('arena-open');
+  arMusic.stop();
   arSelHand = null; arBlockSel = null; arLogOpen = false;
   aiGame = null; aiLog = [];
   ptInit();
@@ -13286,6 +13291,127 @@ function aiCopyCoverage() {
   const txt = aiCoverageText();
   (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => showToast('Report copied')).catch(() => { prompt('Copy the report:', txt); });
 }
+
+// ---------- Match music: original ambient score generated live with Web Audio (no audio files, no licensing) ----------
+// D minor, slow i-VI-III-VII pads with reverb, a soft bass, sparse bell notes; denser and with a low pulse during combat.
+const arMusic = (() => {
+  let ctx = null, master = null, verb = null, timer = null, nextBar = 0, bar = 0, playing = false;
+  const PREF = 'mtg_music';
+  const prefs = () => { try { return Object.assign({ on: true, vol: 0.5 }, JSON.parse(localStorage.getItem(PREF) || '{}')); } catch (e) { return { on: true, vol: 0.5 }; } };
+  const save = p => { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch (e) {} };
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  // chords as MIDI notes: Dm, Bb, F, C, then Dm, Gm, Bb, A
+  const CHORDS = [[50, 57, 62, 65], [46, 53, 58, 62], [53, 57, 60, 65], [48, 55, 60, 64], [50, 57, 62, 65], [43, 50, 55, 58], [46, 53, 58, 62], [45, 52, 57, 61]];
+  const BELL = [62, 65, 67, 69, 72, 74, 77, 81];
+  const BAR = 7.5; // seconds per chord
+  function impulse(sec) {
+    const len = ctx.sampleRate * sec, buf = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = buf.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6); }
+    return buf;
+  }
+  function init() {
+    if (ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    ctx = new AC();
+    master = ctx.createGain(); master.gain.value = 0;
+    const comp = ctx.createDynamicsCompressor();
+    verb = ctx.createConvolver(); verb.buffer = impulse(4.5);
+    const wet = ctx.createGain(); wet.gain.value = 0.55;
+    verb.connect(wet); wet.connect(master);
+    master.connect(comp); comp.connect(ctx.destination);
+    return true;
+  }
+  function voice(freq, t, dur, { type = 'sawtooth', gain = 0.05, attack = 2.2, release = 3, cutoff = 900, detune = 0, dry = 0.35 } = {}) {
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), d = ctx.createGain();
+    o.type = type; o.frequency.value = freq; o.detune.value = detune;
+    f.type = 'lowpass'; f.frequency.setValueAtTime(cutoff * 0.6, t); f.frequency.linearRampToValueAtTime(cutoff, t + dur * 0.5); f.frequency.linearRampToValueAtTime(cutoff * 0.7, t + dur); f.Q.value = 0.7;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.setValueAtTime(gain, t + Math.max(attack, dur - release)); g.gain.linearRampToValueAtTime(0, t + dur + release * 0.6);
+    d.gain.value = dry;
+    o.connect(f); f.connect(g); g.connect(verb); g.connect(d); d.connect(master);
+    o.start(t); o.stop(t + dur + release);
+  }
+  function bell(freq, t, gain) {
+    [1, 2.01, 3.98].forEach((k, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = freq * k;
+      const a = gain / (1 + i * 2.5);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8 - i * 0.6);
+      o.connect(g); g.connect(verb); if (i === 0) { const d = ctx.createGain(); d.gain.value = 0.5; g.connect(d); d.connect(master); }
+      o.start(t); o.stop(t + 3);
+    });
+  }
+  function drum(t, gain) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.35);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+    o.connect(g); g.connect(master); g.connect(verb); o.start(t); o.stop(t + 0.7);
+  }
+  let tensionOverride = null;
+  function tension() {
+    if (tensionOverride != null) return tensionOverride;
+    if (!aiGame) return 0;
+    const combat = aiGame.mode === 'attack' || aiGame.mode === 'block' || /combat|attack|block|damage/.test(String(aiGame.step || ''));
+    const low = Math.min(aiGame.player.life, aiGame.ai.life) <= 10;
+    return (combat ? 0.6 : 0) + (low ? 0.4 : 0);
+  }
+  function scheduleBar(t) {
+    const chord = CHORDS[bar % CHORDS.length], ten = tension();
+    chord.forEach((m, i) => {
+      voice(hz(m), t, BAR, { gain: 0.032, cutoff: 700 + ten * 500, detune: -7 });
+      voice(hz(m), t, BAR, { gain: 0.032, cutoff: 700 + ten * 500, detune: 7, type: i % 2 ? 'triangle' : 'sawtooth' });
+    });
+    voice(hz(chord[0] - 12), t, BAR, { type: 'sine', gain: 0.11, attack: 0.8, release: 2, cutoff: 400, dry: 0.8 });
+    const notes = 2 + Math.round(ten * 6) + (Math.random() < 0.5 ? 1 : 0);
+    for (let i = 0; i < notes; i++) {
+      const pool = BELL.filter(n => chord.some(c => (n - c) % 12 === 0) || Math.random() < 0.3);
+      bell(hz(pool[Math.floor(Math.random() * pool.length)]), t + 0.4 + Math.random() * (BAR - 1.5), 0.05);
+    }
+    if (ten >= 0.6) for (let b = 0; b < 4; b++) drum(t + b * (BAR / 4), 0.22);
+    bar++;
+  }
+  function tick() {
+    if (!playing || !ctx) return;
+    while (nextBar < ctx.currentTime + 1.5) { scheduleBar(nextBar); nextBar += BAR; }
+  }
+  function fade(to, sec) { if (!master) return; const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(to, t + sec); }
+  function start() {
+    const p = prefs();
+    if (!p.on || playing) return;
+    if (!init()) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    playing = true; nextBar = ctx.currentTime + 0.1;
+    fade(0.9 * p.vol, 3);
+    tick(); timer = setInterval(tick, 500);
+  }
+  function stop(sec = 1.5) {
+    if (!playing) return;
+    playing = false; clearInterval(timer); timer = null;
+    fade(0, sec);
+    const live = ctx;
+    setTimeout(() => { if (!playing && live && live.state === 'running' && !(live instanceof OfflineAudioContext)) live.suspend(); }, sec * 1000 + 3500);
+  }
+  function sync() { const open = document.body.classList.contains('arena-open') && aiGame && !document.hidden; if (open) start(); else stop(); }
+  function toggle() { const p = prefs(); p.on = !p.on; save(p); if (p.on) start(); else stop(0.6); if (typeof aiRender === 'function' && aiGame) aiRender(); showToast(p.on ? 'Music on' : 'Music off'); }
+  function setVol(v) { const p = prefs(); p.vol = Math.max(0, Math.min(1, v)); save(p); if (playing) fade(0.9 * p.vol, 0.3); }
+  document.addEventListener('visibilitychange', sync);
+  // Render seconds of music without playing it (used to make previews); forceTension 0..1
+  async function renderOffline(sec, forceTension) {
+    const saved = { ctx, master, verb, bar };
+    const off = new OfflineAudioContext(2, Math.ceil(44100 * sec), 44100);
+    ctx = off; master = off.createGain(); master.gain.value = 0.9 * prefs().vol;
+    const comp = off.createDynamicsCompressor(); verb = off.createConvolver(); verb.buffer = impulse(4.5);
+    const wet = off.createGain(); wet.gain.value = 0.55; verb.connect(wet); wet.connect(master); master.connect(comp); comp.connect(off.destination);
+    const realTension = tension; bar = 0;
+    const fakeGame = aiGame;
+    try {
+      tensionOverride = forceTension;
+      for (let t = 0; t < sec; t += BAR) scheduleBar(t);
+      return await off.startRendering();
+    } finally { tensionOverride = null; ({ ctx, master, verb, bar } = saved); }
+  }
+  return { renderOffline, start, stop, sync, toggle, setVol, isOn: () => prefs().on, vol: () => prefs().vol, playing: () => playing };
+})();
 
 // ---------- "Send to Claude": report a card the AI match didn't resolve properly ----------
 const aiReportedCards = new Set();
@@ -13508,6 +13634,7 @@ function arShow(show) {
   const el = arRoot();
   el.hidden = !show;
   document.body.classList.toggle('arena-open', !!show);
+  arMusic.sync();
   const pc = document.getElementById('ptContent');
   if (pc && aiGame) pc.innerHTML = `<div class="ar-resume"><p>A match against the AI is in progress.</p><button class="ai-btn-primary" onclick="arShow(true);aiRender()">Return to match</button> <button class="ai-btn-secondary" onclick="aiEndGame()">End match</button></div>`;
 }
@@ -13794,6 +13921,7 @@ function aiRender() {
     <div class="ar-top">
       <button class="ar-icon-btn" onclick="arMenu(event)" aria-label="Match menu">☰</button>
       <span class="ar-title">${aiGame.over ? 'Game over' : aiGame.activePlayer === 'player' ? 'Your turn' : "AI's turn"} · Turn ${aiGame.turn}</span>
+      <button class="ar-icon-btn ar-music-btn${arMusic.isOn() ? '' : ' off'}" onclick="arMusic.toggle()" aria-label="${arMusic.isOn() ? 'Mute music' : 'Play music'}" title="${arMusic.isOn() ? 'Mute music' : 'Play music'}">${arMusic.isOn() ? '♪' : '♪̸'}</button>
       <button class="ar-icon-btn" onclick="arLogOpen=!arLogOpen;aiRender()" aria-label="Game log">☷</button>
     </div>
     <div class="ar-opp-hand">${arOppHand()}</div>
@@ -13989,6 +14117,8 @@ function arMenu(e) {
     aiCanAct() ? item('Draw a card (effect)', 'aiPlayerDrawCard()') : '',
     aiCanAct() ? item('Scan a physical card', 'aiScanCard()') : '',
     item('Game log', 'arLogOpen=true;aiRender()'),
+    item(arMusic.isOn() ? 'Music: on (tap to mute)' : 'Music: off (tap to play)', 'arMusic.toggle()'),
+    item(`Music volume: ${Math.round(arMusic.vol() * 100)}% (tap to change)`, `arMusic.setVol(${[0.25, 0.5, 0.75, 1][([0.25, 0.5, 0.75, 1].indexOf(arMusic.vol()) + 1) % 4] ?? 0.5});aiRender()`),
     item('Scan my whole collection', 'aiScanCollection()'),
     item('Card support check', `aiShowCoverage(['${escapeStr(String(aiGame.playerDeckId || activeDeck().id))}','${escapeStr(String(aiSelectedDeckId))}'])`),
     item('Back to the app (match keeps going)', 'arShow(false)'),

@@ -46,4 +46,11 @@ return [
     // How long cached card data / search results stay fresh (prices refresh after this).
     'card_ttl_hours'   => 24,
     'search_ttl_hours' => 24,
+
+    // "Send to Claude" card reports become GitHub issues labelled engine-gap.
+    // Fine-grained token with Issues: Read and write on this one repository. Leave empty to only store reports.
+    'github' => [
+        'token' => '',
+        'repo'  => 'davidsaga23/mgt-tester',
+    ],
 ];

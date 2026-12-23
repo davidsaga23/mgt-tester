@@ -860,7 +860,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .ai-card-mini .ai-zoom-hint{position:absolute;bottom:2px;left:2px;background:rgba(0,0,0,.7);color:#fff;font-size:.55rem;padding:1px 4px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none}
 .ai-card-mini:hover .ai-zoom-hint{opacity:1}
 @media(hover:hover){
-.ai-card-hover-preview{position:fixed;z-index:9999;pointer-events:none;border-radius:14px;overflow:hidden;box-shadow:0 12px 48px rgba(0,0,0,.7);transition:opacity .15s;opacity:0;width:312px;left:50%;top:50%;transform:translate(-50%,-50%)}
+.ai-card-hover-preview{position:fixed;z-index:9999;pointer-events:none;border-radius:14px;overflow:hidden;box-shadow:0 12px 48px rgba(0,0,0,.7);transition:opacity .15s;opacity:0;width:312px;left:50%;top:10px;transform:translateX(-50%)}
 .ai-card-hover-preview.visible{opacity:1}
 .ai-card-hover-preview img{width:100%;display:block;border-radius:12px}
 }
@@ -1973,6 +1973,15 @@ body.arena-open{overflow:hidden}
 .cov-open{display:block;margin:12px auto 0}
 
 body.arena-open .modal-overlay{z-index:9600}
+
+.rep-sheet{max-width:560px;text-align:left}
+.rep-oracle{font-size:.78rem;line-height:1.45;white-space:pre-line;background:var(--surface-2);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.rep-did{font-size:.74rem;color:var(--text-muted);white-space:pre-line;margin-bottom:8px}
+.rep-label{display:block;font-size:.74rem;font-weight:600;margin:6px 0 4px}
+.rep-sheet textarea{width:100%;box-sizing:border-box;border-radius:10px;border:1px solid var(--line-2,rgba(255,255,255,.12));background:var(--surface-2);color:var(--text);padding:8px;font:inherit;font-size:.82rem;resize:vertical}
+.cov-card summary{display:flex;align-items:center;gap:6px}
+.cov-send{margin-left:auto;font-size:.68rem;padding:3px 9px}
+.ar-trigger-btns button.rep{opacity:.75}
 </style>
 </head>
 <body>
@@ -6569,6 +6578,7 @@ async function showCard(name, context, keepNav) {
       </select>
     </div>`;
   }
+  if (aiGame && document.body.classList.contains('arena-open')) actions += `<button class="btn-secondary" onclick="closeModal();aiReportCard('${n}','','card view')">Didn't work? Send to Claude</button>`;
   actions += `<button class="btn-secondary" onclick="closeModal()">Close</button>`;
   document.getElementById('modalActions').innerHTML = actions;
 
@@ -13216,7 +13226,7 @@ async function aiShowCoverage(deckIds) {
     const cards = [...r.cards].sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name));
     return `<div class="cov-deck"><h4>${escapeHtml(r.deck)}</h4>
       <div class="cov-sum"><span class="cov-pill auto">${n('auto')} automatic</span><span class="cov-pill partial">${n('partial')} partly</span><span class="cov-pill manual">${n('manual')} by hand</span>${n('unknown') ? `<span class="cov-pill">${n('unknown')} not loaded</span>` : ''}</div>
-      ${cards.filter(c => c.status !== 'auto').map(c => `<details class="cov-card ${c.status}"><summary><span>${COV_LABEL[c.status].split(' ')[0]}</span> ${escapeHtml(c.name)}</summary>
+      ${cards.filter(c => c.status !== 'auto').map(c => `<details class="cov-card ${c.status}"><summary><span>${COV_LABEL[c.status].split(' ')[0]}</span> ${escapeHtml(c.name)}${c.status !== 'unknown' ? `<button class="btn-sm cov-send" onclick="event.preventDefault();event.stopPropagation();aiReportCoverageCard('${escapeStr(c.name)}')">Send to Claude</button>` : ''}</summary>
         ${c.lines.filter(l => l.status !== 'auto' || (l.missed && l.missed.length)).map(l => `<div class="cov-line"><div class="cov-text">“${manaHtml(l.line)}”</div><div class="cov-what">${manaHtml(l.what)}${l.missed && l.missed.length ? ` · <b>Not done:</b> ${escapeHtml(l.missed.join(' '))}` : ''}</div></div>`).join('')}
       </details>`).join('')}
       <details class="cov-card auto"><summary><span>✅</span> ${n('auto')} cards fully automatic</summary><div class="cov-line cov-what">${cards.filter(c => c.status === 'auto').map(c => escapeHtml(c.name)).join(', ')}</div></details>
@@ -13225,14 +13235,76 @@ async function aiShowCoverage(deckIds) {
   ov.querySelector('.cov-sheet').innerHTML = `<div class="cs-name">Card support check</div>
     <p class="cs-hint" style="margin:4px 0 12px">What the AI match does by itself for each card. “By hand” cards still work: use the trigger reminders, the ☰ menu and the graveyard buttons. Copy the report and send it to keep improving the engine.</p>
     ${body}
-    <div class="ai-btn-row" style="justify-content:center;margin-top:12px"><button class="ai-btn-danger" onclick="aiCopyCoverage()">Copy report</button><button class="ai-btn-secondary" onclick="document.getElementById('aiCov')?.remove()">Close</button></div>`;
+    <div class="ai-btn-row" style="justify-content:center;margin-top:12px"><button class="ai-btn-danger" onclick="aiSendAllCoverage()">Send all gaps to Claude</button><button class="ai-btn-secondary" onclick="aiCopyCoverage()">Copy report</button><button class="ai-btn-secondary" onclick="document.getElementById('aiCov')?.remove()">Close</button></div>`;
 }
 function aiCoverageText() {
   return (aiCovLast || []).map(r => [`# ${r.deck}`, ...r.cards.filter(c => c.status !== 'auto').map(c => `- ${c.name} [${c.status}]\n` + c.lines.filter(l => l.status !== 'auto' || (l.missed && l.missed.length)).map(l => `    "${l.line}" -> ${l.what}${l.missed && l.missed.length ? ' | not done: ' + l.missed.join(' ') : ''}`).join('\n'))].join('\n')).join('\n\n');
 }
+function aiCoverageDid(name) {
+  for (const r of aiCovLast || []) { const c = r.cards.find(x => x.name === name); if (c) return c.lines.filter(l => l.status !== 'auto' || (l.missed && l.missed.length)).map(l => `"${l.line}" -> ${l.what}${l.missed && l.missed.length ? ' | not done: ' + l.missed.join(' ') : ''}`).join('\n'); }
+  return '';
+}
+function aiReportCoverageCard(name) { aiReportCard(name, 'Support check: ' + aiCoverageDid(name), 'support check'); }
+async function aiSendAllCoverage() {
+  if (!auth || !auth.token) { showToast('Sign in first (More → Sign in) to send cards to Claude'); return; }
+  const names = [...new Set((aiCovLast || []).flatMap(r => r.cards.filter(c => c.status === 'manual' || c.status === 'partial').map(c => c.name)))].filter(n => !aiReportedCards.has(n));
+  if (!names.length) { showToast('Nothing new to send'); return; }
+  const max = Math.min(names.length, 20);
+  if (!confirm(`Send ${max} card${max === 1 ? '' : 's'} to Claude${names.length > max ? ` (the first ${max} of ${names.length}; there is a daily limit)` : ''}? Claude works on reported cards every night.`)) return;
+  let sent = 0;
+  for (const n of names.slice(0, max)) {
+    try { await aiSendReport({ card: n, did: 'Support check: ' + aiCoverageDid(n), note: '', context: 'support check (batch)' }); sent++; }
+    catch (e) { showToast(e.status === 429 ? e.message : `Stopped after ${sent}: ${e.message}`); break; }
+  }
+  if (sent) showToast(`Sent ${sent} card${sent === 1 ? '' : 's'} to Claude`);
+}
 function aiCopyCoverage() {
   const txt = aiCoverageText();
   (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => showToast('Report copied')).catch(() => { prompt('Copy the report:', txt); });
+}
+
+// ---------- "Send to Claude": report a card the AI match didn't resolve properly ----------
+const aiReportedCards = new Set();
+async function aiSendReport({ card, did, note, context }) {
+  const d = (typeof cachedCard === 'function' && cachedCard(card)) || {};
+  const r = await apiCall('engine_reports.php', { json: { card, type_line: d.type_line || '', oracle: d.oracle_text || (d.card_faces || []).map(f => f.oracle_text).join('\n//\n') || '', did: did || '', note: note || '', context: context || '' } });
+  aiReportedCards.add(card);
+  return r;
+}
+function aiReportCard(name, did, context) {
+  if (!auth || !auth.token) { showToast('Sign in first (More → Sign in) to send cards to Claude'); return; }
+  document.getElementById('aiReport')?.remove();
+  const d = (typeof cachedCard === 'function' && cachedCard(name)) || {};
+  const log = aiGame ? (aiGame.log || []).filter(l => l.msg.toLowerCase().includes(name.toLowerCase())).slice(-4).map(l => l.msg.trim()).join(' / ') : '';
+  const didText = [did, log ? 'Log: ' + log : ''].filter(Boolean).join('\n');
+  const ov = document.createElement('div');
+  ov.id = 'aiReport';
+  ov.className = 'ai-mana-chooser';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet rep-sheet">
+    <div class="cs-name">Send ${escapeHtml(name)} to Claude</div>
+    <p class="cs-hint" style="margin:4px 0 10px">Claude works on reported cards every night and ships the fix once all tests pass. ${aiReportedCards.has(name) ? '<b>You already sent this card today.</b>' : ''}</p>
+    ${d.oracle_text ? `<div class="rep-oracle">${manaHtml(d.oracle_text)}</div>` : ''}
+    ${didText ? `<div class="rep-did"><b>What the game did:</b> ${manaHtml(didText)}</div>` : ''}
+    <label class="rep-label" for="aiRepNote">What should have happened? (optional)</label>
+    <textarea id="aiRepNote" maxlength="600" rows="3" placeholder="e.g. It entered but the opponent didn't sacrifice anything"></textarea>
+    <div class="ai-btn-row" style="justify-content:center;margin-top:10px">
+      <button class="ai-btn-danger" id="aiRepSend">Send</button>
+      <button class="ai-btn-secondary" onclick="document.getElementById('aiReport')?.remove()">Cancel</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('#aiRepSend').onclick = async () => {
+    const btn = ov.querySelector('#aiRepSend');
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      const r = await aiSendReport({ card: name, did: didText, note: ov.querySelector('#aiRepNote').value, context });
+      ov.remove();
+      showToast(r.merged ? `Added to the existing report for ${name}` : `Sent ${name} to Claude. It'll be worked on tonight.`);
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Send';
+      showToast(e.status === 401 ? 'Please sign in again' : e.message);
+    }
+  };
 }
 
 // ---------- Visual effects: who hit what, what died, life changes ----------
@@ -13664,7 +13736,7 @@ function arCenter() {
   }
   (g.reminders || []).forEach((r, i) => parts.push(`<div class="ar-trigger"><div class="ar-trigger-body"><b>${escapeHtml(r.label)} · ${escapeHtml(r.name)}</b><span>${manaHtml(arCap(r.text))}</span>
     ${r.actions && r.actions.length ? `<small>Apply will: ${manaHtml(r.actions.map(a => a.desc).join('; '))}</small>` : '<small>Resolve this by hand (life, ±, tokens).</small>'}</div>
-    <div class="ar-trigger-btns">${r.actions && r.actions.length ? `<button class="go" onclick="aiApplyReminder(${i})">Apply</button>` : ''}${/token|amass/i.test(r.text) ? `<button onclick="aiOpenTokenSheet()">Tokens…</button>` : ''}<button onclick="aiDismissReminder(${i})">${r.actions && r.actions.length ? 'Skip' : 'Done'}</button></div></div>`));
+    <div class="ar-trigger-btns">${r.actions && r.actions.length ? `<button class="go" onclick="aiApplyReminder(${i})">Apply</button>` : ''}${/token|amass/i.test(r.text) ? `<button onclick="aiOpenTokenSheet()">Tokens…</button>` : ''}<button onclick="aiDismissReminder(${i})">${r.actions && r.actions.length ? 'Skip' : 'Done'}</button><button class="rep" title="Send this card to Claude so the engine learns it" onclick="aiReportCard('${escapeStr(r.name)}', ${escapeHtml(JSON.stringify((r.actions && r.actions.length ? 'Apply would: ' + r.actions.map(a => a.desc).join('; ') : 'No automatic effect; resolve by hand')))}, 'trigger reminder')">Report</button></div></div>`));
   const a = arActions();
   if (a.hint) parts.push(`<div class="ar-hint">${manaSyms(a.hint)}</div>`);
   return parts.join('');
@@ -13971,8 +14043,8 @@ document.addEventListener('keydown', e => {
     const card = cardOf(e);
     if (!card || !card.closest('#ptContent, #arena, #arZone, #arGyPick, .ai-mana-chooser') || card.classList.contains('face-down')) return;
     hoverEl.querySelector('img').src = cardImageUrl(card.dataset.cardName, 'normal');
-    // Centered on screen, 25% bigger than before; shrinks to fit short windows
-    hoverEl.style.width = Math.min(312, Math.floor((window.innerHeight - 40) / 1.396)) + 'px';
+    // Top-center, 25% bigger than before, so your own side of the board stays visible; at most ~60% of the window height
+    hoverEl.style.width = Math.min(312, Math.floor((window.innerHeight * 0.62) / 1.396)) + 'px';
     hoverEl.classList.add('visible');
   });
   document.addEventListener('mouseout', function (e) {

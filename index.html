@@ -1916,6 +1916,25 @@ body.arena-open{overflow:hidden}
 
 .ar-card.sacrificing .ar-card-in{box-shadow:0 0 0 3px #ff453a,0 0 26px rgba(255,69,58,.9);filter:grayscale(.4) brightness(.8)}
 .ar-card.sacrificing::after{content:'✕';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:900;color:#ff453a;text-shadow:0 0 10px #000;pointer-events:none;z-index:3}
+
+/* Match effects */
+#arFxLayer{position:fixed;inset:0;pointer-events:none;z-index:190;overflow:hidden}
+.fx-num{position:fixed;font-size:1.7rem;font-weight:900;color:#ff5a4e;text-shadow:0 2px 0 #3a0400,0 0 18px rgba(255,60,40,.9);white-space:nowrap;font-variant-numeric:tabular-nums}
+.fx-num.big{font-size:2.6rem}
+.fx-num.heal{color:#5dff96;text-shadow:0 2px 0 #053a16,0 0 18px rgba(60,255,130,.8)}
+.fx-beam{position:fixed;height:5px;margin-top:-2.5px;transform-origin:0 50%;border-radius:4px;background:linear-gradient(90deg,rgba(255,90,78,.1),#ff5a4e 60%,#ffd0c8);box-shadow:0 0 14px #ff5a4e,0 0 30px rgba(255,90,78,.6)}
+.fx-beam.heal{background:linear-gradient(90deg,rgba(60,255,130,.1),#3ccf6e 60%,#d9ffe6);box-shadow:0 0 14px #3ccf6e}
+.fx-beam.exile{background:linear-gradient(90deg,rgba(90,170,255,.1),#5aaaff 60%,#e0f0ff);box-shadow:0 0 14px #5aaaff}
+.fx-beam.buff{background:linear-gradient(90deg,rgba(255,200,80,.1),#ffc850 60%,#fff2cc);box-shadow:0 0 14px #ffc850}
+.fx-burst{position:fixed;width:70px;height:70px;border-radius:50%;border:4px solid #ff5a4e;box-shadow:0 0 30px #ff5a4e,inset 0 0 20px #ff5a4e}
+.fx-burst.heal{border-color:#3ccf6e;box-shadow:0 0 30px #3ccf6e}
+.fx-burst.exile{border-color:#5aaaff;box-shadow:0 0 30px #5aaaff}
+.fx-burst.buff{border-color:#ffc850;box-shadow:0 0 30px #ffc850}
+.fx-ghost{position:fixed;border-radius:7px}
+.fx-ghost-in{position:absolute;inset:0;border-radius:7px;overflow:hidden;box-shadow:0 0 0 2px #ff453a,0 0 30px rgba(255,69,58,.8)}
+.fx-ghost-in img{width:100%;height:100%;object-fit:cover;display:block}
+.fx-tag{position:absolute;left:50%;top:-12px;transform:translateX(-50%);font-size:.66rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;white-space:nowrap;color:#fff;background:#d92c22;box-shadow:0 4px 12px rgba(0,0,0,.6)}
+.fx-tag.exile{background:#2f74d0}.fx-tag.hand{background:#6b5cff}.fx-tag.cmd{background:#c9921e;color:#1a1200}.fx-tag.gone,.fx-tag.lib{background:#4a4a58}
 </style>
 </head>
 <body>
@@ -11302,6 +11321,7 @@ function aiBounceT(t) { if (t.type !== 'perm') return; const S = aiGame[t.side],
 function aiDamageT(t, n) {
   if (t.type === 'player') { aiGame[t.side].life -= n; return; }
   const c = t.card;
+  aiFx({ to: { uid: c.uid }, amount: -n, kind: 'damage' });
   if (aiIsPlaneswalker(c)) { c.loyalty = Math.max(0, (c.loyalty || 0) - n); return; }
   if (n >= aiPT(c).toughness && !aiHasKw(c, 'indestructible')) { aiLogEntry(`  → ${c.name} is destroyed by lethal damage`); aiToGraveyard(t.side, c); }
   else aiLogEntry(`  → ${c.name} survives (${n} damage, toughness ${aiPT(c).toughness})`);
@@ -11446,6 +11466,7 @@ function aiParseEffect(side, src, text, ctx) {
     const pick = S.graveyard.filter(aiIsCreature).sort((a, b) => aiCostValue(aiCostOf(b) || aiParseCost(''), 0) - aiCostValue(aiCostOf(a) || aiParseCost(''), 0))[0];
     if (pick) add(`Return ${pick.name} from the graveyard to ${m[1]}`, () => { if (!S.graveyard.includes(pick)) return; aiRemove(S.graveyard, pick); if (m[1] === 'your hand') S.hand.push(pick); else aiEnterBattlefield(side, pick); });
   }
+  acts.forEach(a => { a.src = a.src || src; a.side = a.side || side; });
   if (defX) acts.forEach(a => { a.desc += ` [${defX.why}]`; });
   if (defX && !acts.length) acts.push({ desc: defX.why, run: () => {} });
   if ((m = t.match(/\b(scry|surveil) (\w+)/))) { const n = aiNum(m[2], ctx); add(`${m[1].charAt(0).toUpperCase() + m[1].slice(1)} ${n} (not simulated)`, () => {}); }
@@ -11503,7 +11524,7 @@ function aiRunActions(acts, onDone, source) {
     }
     if (a.target && (a.chosen || a.skipped)) {
       if (a.skipped || !a.target.test(a.chosen)) { aiLogEntry(`  → ${a.skipped ? 'No target chosen' : 'Target no longer legal'}: ${a.desc}`); continue; }
-      try { a.runOn(a.chosen); aiLogEntry(`  → ${a.verb(a.chosen)}`); } catch (e) { console.warn(e); }
+      try { const T = a.chosen; aiFx({ from: { uid: a.src && a.src.uid, side: a.side }, to: T.type === 'player' ? { side: T.side } : T.type === 'perm' ? { uid: T.card.uid } : null, kind: /^(destroy|exile|return|counter|tap)|damage|sacrifice|loses/i.test(a.desc) ? (/^exile/i.test(a.desc) ? 'exile' : 'damage') : 'buff' }); aiFxRun(a.src, a.side, () => a.runOn(T)); aiLogEntry(`  → ${a.verb(T)}`); } catch (e) { console.warn(e); }
       continue;
     }
     if (a.target) {
@@ -11514,7 +11535,7 @@ function aiRunActions(acts, onDone, source) {
       if (typeof aiRender === 'function') aiRender();
       return;
     }
-    try { a.run(); aiLogEntry(`  → ${a.desc}`); } catch (e) { console.warn(e); }
+    try { if (a.aiTarget) { const T = a.aiTarget; aiFx({ from: { uid: a.src && a.src.uid, side: a.side }, to: T.type === 'player' ? { side: T.side } : T.type === 'perm' ? { uid: T.card.uid } : null, kind: /^(destroy|exile|return|counter|tap)|damage|sacrifice|loses/i.test(a.desc) ? (/^exile/i.test(a.desc) ? 'exile' : 'damage') : 'buff' }); } aiFxRun(a.src, a.side, () => a.run()); aiLogEntry(`  → ${a.desc}`); } catch (e) { console.warn(e); }
   }
   ['player', 'ai'].forEach(aiCheckPermanents);
   aiCheckState();
@@ -11526,7 +11547,7 @@ function arPickTarget(t) {
   if (tg.collect) { aiGame.targeting = null; aiGame.mode = tg.prevMode || null; tg.action.chosen = t; tg.onCollected(); return; }
   aiGame.targeting = null;
   aiGame.mode = tg.prevMode || null;
-  try { tg.action.runOn(t); aiLogEntry(`  → ${tg.action.verb(t)}`); } catch (e) { console.warn(e); }
+  try { const a = tg.action, T = t; aiFx({ from: { uid: a.src && a.src.uid, side: a.side }, to: T.type === 'player' ? { side: T.side } : T.type === 'perm' ? { uid: T.card.uid } : null, kind: /^(destroy|exile|return|counter|tap)|damage|sacrifice|loses/i.test(a.desc) ? (/^exile/i.test(a.desc) ? 'exile' : 'damage') : 'buff' }); aiFxRun(a.src, a.side, () => a.runOn(T)); aiLogEntry(`  → ${a.verb(T)}`); } catch (e) { console.warn(e); }
   aiRunActions(tg.rest, tg.onDone, tg.source);
   aiRender();
 }
@@ -12047,7 +12068,7 @@ async function aiStartGame() {
     ai: mkSide(aiBuildDeck(aiDeckObj), ac, aiDeckObj.name),
     turn: 0, activePlayer: null, starting: Math.random() < 0.5 ? 'player' : 'ai',
     step: 'mulligan', mode: null, attackSel: [], blockPlan: {}, pending: null, bottomSel: [],
-    over: null, log: [], stack: [], phase: 'player-keep', aiDeckRef: aiDeckObj.id
+    over: null, log: [], stack: [], fx: [], gid: uid(), phase: 'player-keep', aiDeckRef: aiDeckObj.id
   };
   aiGame.player.hand = aiGame.player.library.splice(0, 7);
   aiGame.ai.hand = aiGame.ai.library.splice(0, 7);
@@ -12556,7 +12577,7 @@ function aiResolveCombat(attSide, attackers, blocks) {
   const first = c => aiHasKw(c, 'first strike') || aiHasKw(c, 'double strike');
   const regular = c => !aiHasKw(c, 'first strike') || aiHasKw(c, 'double strike');
   const anyFirst = [...attackers, ...[...blocks.values()].flat()].some(first);
-  const mark = (target, amt, src) => { marked.set(target.uid, (marked.get(target.uid) || 0) + amt); if (amt > 0 && aiHasKw(src, 'deathtouch')) dt.add(target.uid); };
+  const mark = (target, amt, src) => { if (amt > 0) aiFx({ from: { uid: src.uid }, to: { uid: target.uid }, amount: -amt, kind: 'damage' }); marked.set(target.uid, (marked.get(target.uid) || 0) + amt); if (amt > 0 && aiHasKw(src, 'deathtouch')) dt.add(target.uid); };
   const lifelink = (src, side, amt) => { if (amt > 0 && aiHasKw(src, 'lifelink')) { aiGame[side].life += amt; aiLogEntry(`  ${src.name} lifelink: +${amt} life`); } };
 
   for (const step of anyFirst ? ['first', 'regular'] : ['regular']) {
@@ -12582,7 +12603,7 @@ function aiResolveCombat(attSide, attackers, blocks) {
         });
         if (power > 0 && aiHasKw(atk, 'trample')) hit = power;
       }
-      if (hit > 0) { toPlayer += hit; if (atk.isCommander) cmdHits.push([atk.name, hit]); (aiGame._dmgHits = aiGame._dmgHits || []).push(atk); }
+      if (hit > 0) { aiFx({ from: { uid: atk.uid }, to: { side: defSide }, amount: -hit, kind: 'damage' }); toPlayer += hit; if (atk.isCommander) cmdHits.push([atk.name, hit]); (aiGame._dmgHits = aiGame._dmgHits || []).push(atk); }
       lifelink(atk, attSide, dealt + hit);
     }
     blocks.forEach((bls, au) => {
@@ -12860,6 +12881,156 @@ function aiCardTile(c, opts) {
     ${o.hint ? `<span class="ai-zoom-hint">${o.hint}</span>` : ''}
     ${o.edit ? `<button class="ai-edit" onclick="event.stopPropagation();aiOpenCardSheet('${o.edit}','${c.uid}')" title="Counters and effects" aria-label="Counters and effects for ${escapeHtml(c.name)}">±</button>` : ''}
   </div>`;
+}
+
+// ---------- Visual effects: who hit what, what died, life changes ----------
+const AR_RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let arFxState = null;
+let arFxRects = {};
+function aiFx(ev) { if (aiGame) (aiGame.fx = aiGame.fx || []).push(ev); }
+// Run an effect with a known source, so life changes and hits can be drawn from it
+function aiFxRun(src, side, fn) {
+  const before = { player: aiGame.player.life, ai: aiGame.ai.life };
+  const prev = aiGame.curSrc;
+  aiGame.curSrc = { uid: src && src.uid, side };
+  try { fn(); } finally {
+    ['player', 'ai'].forEach(s => { const d = aiGame[s].life - before[s]; if (d) aiFx({ from: aiGame.curSrc, to: { side: s }, amount: d, kind: d < 0 ? 'damage' : 'heal' }); });
+    aiGame.curSrc = prev;
+  }
+}
+function arFxLayer() {
+  let l = document.getElementById('arFxLayer');
+  if (!l) { l = document.createElement('div'); l.id = 'arFxLayer'; document.body.appendChild(l); }
+  return l;
+}
+function arRectOf(el) { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }
+// Remember where everything is before the board re-renders (cards that leave are animated from here)
+function arFxCapture(root) {
+  arFxRects = {};
+  root.querySelectorAll('.ar-card[data-uid]').forEach(el => {
+    const r = arRectOf(el);
+    const inner = el.querySelector('.ar-card-in');
+    const html = inner ? inner.innerHTML : '';
+    (el.dataset.uids ? el.dataset.uids.split(',') : [el.dataset.uid]).forEach(u => { arFxRects[u] = { ...r, html }; });
+  });
+}
+function arFxPos(ref, root) {
+  if (!ref) return null;
+  if (ref.uid) {
+    const el = root.querySelector(`.ar-card[data-uid="${ref.uid}"]`) || root.querySelector(`.ar-pile[data-uids*="${ref.uid}"]`);
+    if (el) return arRectOf(el);
+    if (arFxRects[ref.uid]) return arFxRects[ref.uid];
+  }
+  if (ref.side) { const a = root.querySelector(`[data-avatar="${ref.side}"]`); if (a) return arRectOf(a); }
+  return null;
+}
+function arFxDest(u, side, root) {
+  const S = aiGame[side];
+  const has = z => S[z].some(c => c.uid === u);
+  const hud = `.ar-hud.${side === 'player' ? 'you' : 'opp'}`;
+  const q = sel => { const el = root.querySelector(sel); return el ? arRectOf(el) : null; };
+  if (has('graveyard')) return { kind: 'grave', label: 'Destroyed', rect: q(`${hud} .z-graveyard`) };
+  if (has('exile')) return { kind: 'exile', label: 'Exiled', rect: q(`${hud} .z-exile`) };
+  if (has('hand')) return { kind: 'hand', label: 'To hand', rect: side === 'player' ? q('.ar-hand') : q(`[data-avatar="ai"]`) };
+  if (has('commandZone')) return { kind: 'cmd', label: 'Command zone', rect: q(`${hud} .ar-cz`) || q(`[data-avatar="${side}"]`) };
+  if (has('library')) return { kind: 'lib', label: 'To library', rect: q(`${hud} .z-library`) };
+  return { kind: 'gone', label: 'Gone', rect: null };
+}
+function arFxNumber(layer, r, amount, big) {
+  if (!r) return;
+  const el = document.createElement('div');
+  el.className = `fx-num${amount > 0 ? ' heal' : ''}${big ? ' big' : ''}`;
+  el.textContent = (amount > 0 ? '+' : '−') + Math.abs(amount);
+  el.style.left = (r.x + r.w / 2) + 'px';
+  el.style.top = (r.y + r.h / 2) + 'px';
+  layer.appendChild(el);
+  el.animate([{ transform: 'translate(-50%,-50%) scale(.6)', opacity: 0 }, { transform: 'translate(-50%,-70%) scale(1.25)', opacity: 1, offset: .2 },
+    { transform: 'translate(-50%,-160%) scale(1)', opacity: 0 }], { duration: AR_RM ? 1200 : 1500, easing: 'ease-out' }).onfinish = () => el.remove();
+}
+function arFxBeam(layer, a, b, kind) {
+  const x1 = a.x + a.w / 2, y1 = a.y + a.h / 2, x2 = b.x + b.w / 2, y2 = b.y + b.h / 2;
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  if (len < 8) return;
+  const beam = document.createElement('div');
+  beam.className = `fx-beam ${kind || 'damage'}`;
+  beam.style.left = x1 + 'px'; beam.style.top = y1 + 'px'; beam.style.width = len + 'px';
+  beam.style.transform = `rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)`;
+  layer.appendChild(beam);
+  beam.animate([{ clipPath: 'inset(0 100% 0 0)', opacity: 1 }, { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: .45 }, { clipPath: 'inset(0 0 0 100%)', opacity: .2 }],
+    { duration: 520, easing: 'ease-in-out' }).onfinish = () => beam.remove();
+  const burst = document.createElement('div');
+  burst.className = `fx-burst ${kind || 'damage'}`;
+  burst.style.left = x2 + 'px'; burst.style.top = y2 + 'px';
+  layer.appendChild(burst);
+  burst.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.6)', opacity: 1, offset: .35 },
+    { transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }], { duration: 560, delay: 220, easing: 'ease-out', fill: 'backwards' }).onfinish = () => burst.remove();
+}
+function arFxGhost(layer, r, dest) {
+  const el = document.createElement('div');
+  el.className = 'fx-ghost';
+  el.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+  el.innerHTML = `<div class="fx-ghost-in">${r.html}</div><span class="fx-tag ${dest.kind}">${dest.label}</span>`;
+  layer.appendChild(el);
+  if (AR_RM) { el.animate([{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], { duration: 1300 }).onfinish = () => el.remove(); return; }
+  const hit = el.animate([{ transform: 'none', filter: 'none' }, { transform: 'translateX(-5px) rotate(-3deg)', filter: 'brightness(1.8) saturate(3) hue-rotate(-20deg)', offset: .25 },
+    { transform: 'translateX(5px) rotate(3deg)', offset: .5 }, { transform: 'none', filter: 'grayscale(1) brightness(.75)' }], { duration: 620, fill: 'forwards' });
+  hit.onfinish = () => {
+    let to;
+    if (dest.rect) {
+      const dx = dest.rect.x + dest.rect.w / 2 - (r.x + r.w / 2), dy = dest.rect.y + dest.rect.h / 2 - (r.y + r.h / 2);
+      const sc = Math.max(.25, Math.min(1, dest.rect.w / r.w));
+      to = { transform: `translate(${dx}px,${dy}px) scale(${sc}) rotate(${dest.kind === 'exile' ? 0 : -10}deg)`, opacity: .15, filter: dest.kind === 'exile' ? 'grayscale(1) brightness(1.6) hue-rotate(180deg)' : 'grayscale(1) brightness(.6)' };
+    } else to = { transform: 'scale(.4) rotate(8deg)', opacity: 0, filter: 'grayscale(1) blur(3px)' };
+    el.animate([{ transform: 'none', opacity: 1, filter: 'grayscale(1) brightness(.75)' }, to], { duration: 700, delay: 350, easing: 'cubic-bezier(.55,0,.8,.2)', fill: 'forwards' }).onfinish = () => el.remove();
+  };
+}
+// Play everything that happened since the last render
+function arFxPlay(root) {
+  const g = aiGame;
+  const bf = {};
+  ['player', 'ai'].forEach(s => g[s].battlefield.forEach(c => { bf[c.uid] = s; }));
+  const life = { player: g.player.life, ai: g.ai.life };
+  const events = (g.fx || []).slice(-30);
+  g.fx = [];
+  if (!arFxState || arFxState.gid !== g.gid) { arFxState = { gid: g.gid, bf, life }; return; }
+  const layer = arFxLayer();
+  let t = 0;
+  const lifeAt = {}, deathAt = {};
+  events.forEach(ev => {
+    const at = t;
+    const from = arFxPos(ev.from, root), to = arFxPos(ev.to, root);
+    const kind = ev.kind === 'heal' || ev.amount > 0 ? 'heal' : ev.kind === 'exile' ? 'exile' : ev.kind === 'buff' ? 'buff' : 'damage';
+    if (from && to && ev.from && !AR_RM) setTimeout(() => arFxBeam(layer, from, to, kind), at);
+    if (ev.to && ev.to.uid) {
+      deathAt[ev.to.uid] = at + 260;
+      if (ev.amount && bf[ev.to.uid]) setTimeout(() => arFxNumber(layer, arFxPos(ev.to, root), ev.amount), at + 260);
+    } else if (ev.to && ev.to.side) lifeAt[ev.to.side] = Math.max(lifeAt[ev.to.side] || 0, at + 260);
+    if (ev.from || ev.amount) t += AR_RM ? 0 : 230;
+  });
+  Object.entries(arFxState.bf).forEach(([u, side]) => {
+    if (bf[u] || !arFxRects[u]) return;
+    const dest = arFxDest(u, side, root), r = arFxRects[u];
+    setTimeout(() => arFxGhost(layer, r, dest), deathAt[u] || 0);
+  });
+  ['player', 'ai'].forEach(s => {
+    const d = life[s] - arFxState.life[s];
+    if (!d) return;
+    setTimeout(() => {
+      const el = root.querySelector(`[data-avatar="${s}"]`);
+      if (!el) return;
+      arFxNumber(layer, arRectOf(el), d, true);
+      if (!AR_RM) el.animate(d < 0
+        ? [{ transform: 'none' }, { transform: 'translateX(-7px) rotate(-4deg)' }, { transform: 'translateX(7px) rotate(4deg)' }, { transform: 'translateX(-3px)' }, { transform: 'none' }]
+        : [{ boxShadow: '0 0 0 3px rgba(255,255,255,.12)' }, { boxShadow: '0 0 0 6px #3ccf6e, 0 0 36px #3ccf6e' }, { boxShadow: '0 0 0 3px rgba(255,255,255,.12)' }], { duration: 450 });
+    }, lifeAt[s] || 0);
+  });
+  if (!AR_RM) Object.keys(bf).forEach(u => {
+    if (arFxState.bf[u]) return;
+    const el = root.querySelector(`.ar-card[data-uid="${u}"]`) || root.querySelector(`.ar-pile[data-uids*="${u}"]`);
+    if (el) el.animate([{ transform: 'scale(.55)', opacity: 0, filter: 'brightness(2.2)' }, { transform: 'scale(1.08)', opacity: 1, offset: .6 }, { transform: 'scale(1)', filter: 'none' }],
+      { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  });
+  arFxState = { gid: g.gid, bf, life };
 }
 
 // ---------- Arena-style match view ----------
@@ -13170,6 +13341,7 @@ function aiRender() {
   }
 
   const act = arActions();
+  arFxCapture(root);
   root.innerHTML = `
     <div class="ar-top">
       <button class="ar-icon-btn" onclick="arMenu(event)" aria-label="Match menu">☰</button>
@@ -13197,6 +13369,7 @@ function aiRender() {
       }).join('')}</div></aside>` : ''}`;
   const lb = document.getElementById('aiLogBox');
   if (lb) lb.scrollTop = lb.scrollHeight;
+  arFxPlay(root);
   requestAnimationFrame(arDrawArrows);
 }
 

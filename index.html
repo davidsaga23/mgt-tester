@@ -1956,6 +1956,11 @@ body.arena-open{overflow:hidden}
 .type-legend i{display:inline-block;width:12px;height:8px;border-radius:4px}
 .type-legend i.band{background:rgba(255,255,255,.14);border:1px dashed rgba(255,255,255,.45);border-radius:2px}
 .type-source{font-size:.66rem;color:var(--text-muted);margin:8px 0 0;line-height:1.4}
+
+.ar-zone-acts{display:grid;grid-template-columns:1fr;gap:3px;margin-top:4px}
+.ar-zone-acts button{margin-top:0!important}
+.ar-zone-acts button.pick{background:var(--purple,#7c5cff);border-color:transparent;color:#fff;font-weight:700}
+.ar-zone-card.targetable img{box-shadow:0 0 0 2px #ff5fa2,0 0 18px rgba(255,95,162,.6)}
 </style>
 </head>
 <body>
@@ -10954,8 +10959,24 @@ function aiUnblockable(card) {
     return t === `${nm} can't be blocked.` || t === "this creature can't be blocked.";
   });
 }
-function aiEntersTapped(card) {
-  return aiOracle(card).toLowerCase().split('\n').some(l => /enters( the battlefield)? tapped\.?$/.test(l.trim()) && !/if you don't/.test(l));
+function aiEntersTapped(card, side) {
+  const lines = aiOracle(card).toLowerCase().split('\n').map(l => l.trim());
+  if (lines.some(l => /enters( the battlefield)? tapped\.?$/.test(l) && !/if you don't/.test(l))) return true;
+  const u = lines.map(l => l.match(/enters(?: the battlefield)? tapped unless (.+?)\.?$/)).find(Boolean);
+  if (!u || !side || !aiGame) return false;
+  return !aiEntryConditionMet(u[1], card, side);
+}
+// "unless you control three or more other Swamps", "two or fewer other lands", "a Swamp or a Forest", "two or more opponents"
+function aiEntryConditionMet(cond, card, side) {
+  const mine = aiGame[side].battlefield.filter(c => c !== card);
+  const count = desc => mine.filter(c => aiMatchesDesc(c, desc, null)).length;
+  let m;
+  if ((m = cond.match(/^you control (\w+) or more (?:other )?(.+)$/))) return count(m[2]) >= aiNum(m[1]);
+  if ((m = cond.match(/^you control (\w+) or fewer (?:other )?(.+)$/))) return count(m[2]) <= aiNum(m[1]);
+  if ((m = cond.match(/^you control an? (.+)$/))) return m[1].split(/,? or an? |, an? /).some(d => count(d.replace(/^other /, '')) > 0);
+  if ((m = cond.match(/^you have (\w+) or more opponents$/))) return 1 >= aiNum(m[1]);
+  if ((m = cond.match(/^you have (\w+) or (?:more|greater) life$/))) return aiGame[side].life >= aiNum(m[1]);
+  return true;
 }
 function aiBasePT(card) {
   if (card.tokenData) return { power: card.tokenData.p || 0, toughness: card.tokenData.t || 0 };
@@ -11138,7 +11159,7 @@ function aiMatchesDesc(card, desc, src) {
   for (const raw of words) {
     const w = aiSingular(raw);
     if (w === 'other') { if (card === src) return false; continue; }
-    if (w === 'spell' || w === 'permanent') continue;
+    if (w === 'spell' || w === 'permanent' || w === 'card') continue;
     if (AI_COLOR_LETTER[w]) { if (!aiCardColors(card).includes(AI_COLOR_LETTER[w])) return false; continue; }
     if (w === 'colorless') { if (aiCardColors(card).length) return false; continue; }
     if (w === 'multicolored') { if (aiCardColors(card).length < 2) return false; continue; }
@@ -11252,6 +11273,10 @@ function aiTriggerEffect(event, line, card, ctx) {
     'combat-damage': [new RegExp(`^whenever ${self} deals combat damage to a player, (.+)$`)],
     cast: [/^whenever you cast (?:a|an) ([a-z ,]*?)spell, (.+)$/]
   }[event] || [];
+  if (event === 'etb') {
+    const cm = line.match(new RegExp(`^when(?:ever)? ${self} enters(?: the battlefield)? (untapped|tapped), (.+)$`));
+    if (cm) return (cm[1] === 'tapped') === !!ctx.card.tapped ? cm[2] : null;
+  }
   for (const re of P) {
     const m = line.match(re);
     if (!m) continue;
@@ -11324,7 +11349,7 @@ function aiParseTarget(str) {
 }
 function aiTargetTest(caster, spec) {
   return t => {
-    if (!t || t.type === 'stack') return false;
+    if (!t || t.type === 'stack' || t.type === 'gy') return false;
     if (t.type === 'player') {
       if (spec.any) return true;
       if (spec.noun === 'player' || spec.noun === 'creature or player' || spec.noun === 'player or planeswalker') return true;
@@ -11359,9 +11384,10 @@ function aiAllTargets(test) {
     aiGame[side].battlefield.forEach(card => { const t = { type: 'perm', side, card }; if (test(t)) out.push(t); });
   });
   (aiGame.stack || []).forEach(item => { const t = { type: 'stack', item, side: item.side }; if (test(t)) out.push(t); });
+  ['player', 'ai'].forEach(side => aiGame[side].graveyard.forEach(card => { const t = { type: 'gy', side, card }; if (test(t)) out.push(t); }));
   return out;
 }
-function aiTargetName(t) { if (t.type === 'stack') return `${t.item.card.name} (on the stack)`; return t.type === 'player' ? (t.side === 'player' ? 'you' : 'the AI') : `${t.side === 'player' ? 'your' : "the AI's"} ${t.card.name}`; }
+function aiTargetName(t) { if (t.type === 'stack') return `${t.item.card.name} (on the stack)`; if (t.type === 'gy') return `${t.card.name} in ${t.side === 'player' ? 'your' : "the AI's"} graveyard`; return t.type === 'player' ? (t.side === 'player' ? 'you' : 'the AI') : `${t.side === 'player' ? 'your' : "the AI's"} ${t.card.name}`; }
 function aiPermValue(c) { return aiPT(c).power + aiPT(c).toughness + (c.isCommander ? 6 : 0) + aiCostValue(aiCostOf(c) || aiParseCost(''), 0); }
 // The AI's choice: harmful effects at the opponent's best thing, helpful ones on its own best creature
 function aiAutoTarget(caster, test, harm, prefer) {
@@ -11531,10 +11557,34 @@ function aiParseEffect(side, src, text, ctx) {
       whos.forEach(w => push(mk(w)));
     }
   }
-  if ((m = t.match(/\breturn (?:up to one )?target creature card from your graveyard to (your hand|the battlefield)/))) {
-    const S = aiGame[side];
-    const pick = S.graveyard.filter(aiIsCreature).sort((a, b) => aiCostValue(aiCostOf(b) || aiParseCost(''), 0) - aiCostValue(aiCostOf(a) || aiParseCost(''), 0))[0];
-    if (pick) add(`Return ${pick.name} from the graveyard to ${m[1]}`, () => { if (!S.graveyard.includes(pick)) return; aiRemove(S.graveyard, pick); if (m[1] === 'your hand') S.hand.push(pick); else aiEnterBattlefield(side, pick); });
+  // "Return/put/exile target [type] card from [whose] graveyard [where]" — you pick the card, the AI picks its best
+  for (const gm of t.matchAll(/\b(return|put|exile) (up to one )?target ([a-z ]*?)card from (your|a|an opponent's|target player's|that player's) graveyard(?: (?:to|into|onto|on) (your hand|its owner's hand|the battlefield(?: under your control)?|top of (?:your|its owner's) library|the bottom of (?:your|its owner's) library))?/g)) {
+    const verbWord = gm[1], upTo = !!gm[2], desc = gm[3].trim(), whose = gm[4];
+    const dest = verbWord === 'exile' ? 'exile' : !gm[5] ? null : /hand/.test(gm[5]) ? 'hand' : /battlefield/.test(gm[5]) ? 'battlefield' : /bottom/.test(gm[5]) ? 'bottom' : 'top';
+    if (!dest) continue;
+    const ownerOk = sd => whose === 'your' ? sd === side : whose === "an opponent's" ? sd !== side : true;
+    const test = x => x && x.type === 'gy' && aiGame[x.side].graveyard.includes(x.card) && ownerOk(x.side) && aiMatchesDesc(x.card, desc, null);
+    const where = { hand: "to its owner's hand", battlefield: 'onto the battlefield', top: "on top of its owner's library", bottom: "on the bottom of its owner's library", exile: 'into exile' }[dest];
+    const runOn = x => {
+      const S = aiGame[x.side], c = x.card;
+      if (!S.graveyard.includes(c)) return;
+      aiRemove(S.graveyard, c); aiReset(c);
+      if (dest === 'hand') S.hand.push(c);
+      else if (dest === 'top') S.library.unshift(c);
+      else if (dest === 'bottom') S.library.push(c);
+      else if (dest === 'exile') S.exile.push(c);
+      else aiEnterBattlefield(side, c);
+    };
+    const verb = x => `${arCap(verbWord === 'return' ? 'return' : verbWord === 'exile' ? 'exile' : 'put')} ${x ? x.card.name : `target ${desc ? desc + ' ' : ''}card`} ${verbWord === 'exile' ? 'from the graveyard' : where}`;
+    if (side === 'ai') {
+      const legal = aiAllTargets(test);
+      const prefer = dest === 'exile' ? legal.filter(x => x.side !== side) : legal.filter(x => x.side === side);
+      const pick = (prefer.length ? prefer : legal).sort((a, b) => aiPermValue(b.card) - aiPermValue(a.card))[0];
+      if (pick) push({ desc: verb(pick), aiTarget: pick, run: () => { if (test(pick)) runOn(pick); } });
+    } else {
+      const spec = { text: `target ${desc ? desc + ' ' : ''}card in ${whose === 'your' ? 'your' : whose === 'a' ? 'a' : "an opponent's"} graveyard`, upTo };
+      push({ desc: `${verb(null)}${upTo ? ' (up to one, you choose)' : ' (you choose)'}`, target: { test, spec, upTo }, runOn, verb });
+    }
   }
   acts.forEach(a => { a.src = a.src || src; a.side = a.side || side; });
   if (defX) acts.forEach(a => { a.desc += ` [${defX.why}]`; });
@@ -11981,7 +12031,7 @@ function aiToGraveyard(side, card, from) {
 }
 function aiEnterBattlefield(side, card) {
   const S = aiGame[side];
-  card.tapped = aiEntersTapped(card);
+  card.tapped = aiEntersTapped(card, side);
   card.summonSick = aiIsCreature(card);
   card.counters = card.counters || 0;
   aiApplyEntryCounters(card, side);
@@ -12920,7 +12970,7 @@ function aiPlayBestLand() {
   const have = new Set(A.battlefield.flatMap(c => aiManaOptions(c, 'ai').flat()));
   const wanted = {};
   [...A.hand, ...A.commandZone].forEach(c => { const cost = aiCostOf(c); if (cost) AI_MANA.forEach(k => { wanted[k] = (wanted[k] || 0) + cost.colored[k]; }); });
-  const score = l => aiManaOptions(l, 'ai').flat().reduce((s, k) => s + (have.has(k) ? 0 : (wanted[k] || 0) * 2) + (wanted[k] ? 1 : 0), 0) - (aiEntersTapped(l) ? 1 : 0);
+  const score = l => aiManaOptions(l, 'ai').flat().reduce((s, k) => s + (have.has(k) ? 0 : (wanted[k] || 0) * 2) + (wanted[k] ? 1 : 0), 0) - (aiEntersTapped(l, 'ai') ? 1 : 0);
   const land = lands.sort((a, b) => score(b) - score(a))[0];
   aiRemove(A.hand, land);
   aiEnterBattlefield('ai', land);
@@ -13495,6 +13545,7 @@ function aiRender() {
   const lb = document.getElementById('aiLogBox');
   if (lb) lb.scrollTop = lb.scrollHeight;
   arFxPlay(root);
+  arSyncGyPicker();
   requestAnimationFrame(arDrawArrows);
 }
 
@@ -13597,9 +13648,60 @@ function arShowZone(side, zone) {
   ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet" style="max-width:640px">
     <div class="cs-name" style="margin-bottom:10px">${side === 'player' ? 'Your' : "AI's"} ${zone} (${S[zone].length})</div>
     <div class="ar-zone-grid">${S[zone].map(c => `<div class="ar-zone-card" data-card-name="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','ai-preview')"><img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" onerror="imgRetry(this)">
-      ${side === 'player' ? `<div class="ar-zone-acts"><button onclick="event.stopPropagation();aiPlayerMoveCard('${c.uid}','${zone}','hand');document.getElementById('arZone')?.remove()">To hand</button></div>` : ''}</div>`).join('') || '<p class="cs-hint">Empty</p>'}</div>
+      ${arZoneActions(side, zone, c)}</div>`).join('') || '<p class="cs-hint">Empty</p>'}</div>
+    ${side === 'player' && S[zone].length ? `<p class="cs-hint" style="margin:10px 0 0">Moving cards by hand is for effects the game doesn't resolve for you. Effects it does handle will ask you to pick the card.</p>` : ''}
     <button class="ai-btn-secondary cs-done" onclick="this.closest('.ai-mana-chooser').remove()">Close</button></div>`;
   document.body.appendChild(ov);
+}
+function arZoneActions(side, zone, c) {
+  const moves = side === 'player'
+    ? [['hand', 'Hand'], ['battlefield', 'Battlefield'], ['top', 'Top of deck'], ['bottom', 'Bottom of deck'], zone === 'exile' ? ['graveyard', 'Graveyard'] : ['exile', 'Exile']]
+    : zone === 'graveyard' ? [['exile', 'Exile']] : [];
+  if (!moves.length) return '';
+  return `<div class="ar-zone-acts">${moves.map(([to, label]) => `<button onclick="event.stopPropagation();aiZoneMove('${side}','${c.uid}','${zone}','${to}')">${label}</button>`).join('')}</div>`;
+}
+// Move a card out of a graveyard or exile by hand. Top of library = the next card drawn.
+function aiZoneMove(side, u, from, to) {
+  const S = aiGame[side];
+  const card = S[from].find(c => c.uid === u);
+  if (!card) return;
+  aiRemove(S[from], card);
+  aiReset(card);
+  const where = { hand: 'hand', battlefield: 'the battlefield', top: 'the top of the library', bottom: 'the bottom of the library', exile: 'exile', graveyard: 'the graveyard' }[to];
+  aiLogEntry(`${side === 'player' ? 'You moved' : "You moved the AI's"} ${card.name} from ${from} to ${where}`);
+  if (to === 'top') S.library.unshift(card);
+  else if (to === 'bottom') S.library.push(card);
+  else if (to === 'battlefield') aiEnterBattlefield(side, card);
+  else S[to].push(card);
+  document.getElementById('arZone')?.remove();
+  showToast(`${card.name} → ${where}`);
+  aiRender();
+}
+// When an effect targets a card in a graveyard, list the legal cards to choose from
+function arSyncGyPicker() {
+  const tg = aiGame && aiGame.mode === 'target' && aiGame.targeting;
+  const legal = tg ? aiAllTargets(tg.action.target.test).filter(x => x.type === 'gy') : [];
+  const old = document.getElementById('arGyPick');
+  if (!legal.length) { if (old) old.remove(); return; }
+  if (old && old.dataset.key === String(legal.length) + tg.action.desc) return;
+  if (old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'arGyPick';
+  ov.dataset.key = String(legal.length) + tg.action.desc;
+  ov.className = 'ai-mana-chooser';
+  aiGame._gyLegal = legal;
+  ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet" style="max-width:640px">
+    <div class="cs-name" style="margin-bottom:4px">${tg.source ? escapeHtml(tg.source) + ': ' : ''}choose ${escapeHtml(tg.action.target.spec.text)}</div>
+    <p class="cs-hint" style="margin:0 0 10px">${escapeHtml(arCap(tg.action.verb(null)))}</p>
+    <div class="ar-zone-grid">${legal.map((x, i) => `<div class="ar-zone-card targetable" data-card-name="${escapeHtml(x.card.name)}"><img src="${cardImageUrl(x.card.name, 'small')}" alt="${escapeHtml(x.card.name)}" onerror="imgRetry(this)" onclick="showCard('${escapeStr(x.card.name)}','ai-preview')">
+      <div class="ar-zone-acts"><button class="pick" onclick="arPickGy(${i})">Choose${x.side === 'ai' ? ' (AI)' : ''}</button></div></div>`).join('')}</div>
+    <button class="ai-btn-secondary cs-done" onclick="document.getElementById('arGyPick')?.remove();arCancelTarget()">${tg.action.target.upTo ? 'No target' : 'Cancel'}</button></div>`;
+  document.body.appendChild(ov);
+}
+function arPickGy(i) {
+  const x = (aiGame._gyLegal || [])[i];
+  document.getElementById('arGyPick')?.remove();
+  if (x) arPickTarget(x);
 }
 function arMenu(e) {
   e.stopPropagation();

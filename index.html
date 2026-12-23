@@ -1935,6 +1935,13 @@ body.arena-open{overflow:hidden}
 .fx-ghost-in img{width:100%;height:100%;object-fit:cover;display:block}
 .fx-tag{position:absolute;left:50%;top:-12px;transform:translateX(-50%);font-size:.66rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;white-space:nowrap;color:#fff;background:#d92c22;box-shadow:0 4px 12px rgba(0,0,0,.6)}
 .fx-tag.exile{background:#2f74d0}.fx-tag.hand{background:#6b5cff}.fx-tag.cmd{background:#c9921e;color:#1a1200}.fx-tag.gone,.fx-tag.lib{background:#4a4a58}
+
+.ai-precon-list{max-height:260px;overflow:auto;margin-top:8px;text-align:left;border-radius:12px}
+.ai-precon-list:empty{display:none}
+.ai-precon-list .swap-row{cursor:pointer}
+.ai-guest-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#aiPreconQ{text-transform:none;letter-spacing:normal;font-family:inherit}
+#aiPreconQ::placeholder{text-transform:none;letter-spacing:normal;font-family:inherit}
 </style>
 </head>
 <body>
@@ -3233,10 +3240,8 @@ function createDeckFromSheet() {
   showToast(`Created "${deck.name}"`);
 }
 
-async function createDeckFromPrecon(fileName) {
-  const el = document.getElementById('preconList');
-  if (el) el.innerHTML = '<div class="loading">Loading the decklist</div>';
-  try {
+// Fetch one precon and return {name, cards} in the app's deck format
+async function fetchPreconDeck(fileName) {
     let d = null;
     if (apiStatus.available) {
       try { const j = await fetchJson(`${API_BASE}/precons.php?deck=${encodeURIComponent(fileName)}`); d = j.deck; } catch (e) {}
@@ -3258,8 +3263,16 @@ async function createDeckFromPrecon(fileName) {
       if (c.isCommander) entry.isCommander = true;
       cards.push(entry);
     });
+    return { name: d.name, cards };
+}
+
+async function createDeckFromPrecon(fileName) {
+  const el = document.getElementById('preconList');
+  if (el) el.innerHTML = '<div class="loading">Loading the decklist</div>';
+  try {
+    const { name: preconName, cards } = await fetchPreconDeck(fileName);
     const typed = (document.getElementById('newDeckName') || {}).value || '';
-    const deck = makeDeck(typed.trim() || d.name, cards);
+    const deck = makeDeck(typed.trim() || preconName, cards);
     deck.precon = true;
     state.decks.push(deck);
     closeProfile();
@@ -11977,9 +11990,9 @@ function aiPickOpponentDeck() {
     const ok = aiDeckPlayable(d);
     const sel = String(d.id) === String(aiSelectedDeckId);
     return `<div class="ai-deck-option${sel ? ' selected' : ''}${ok ? '' : ' disabled'}${friend ? ' friend' : ''}" ${ok ? `onclick="aiSelectDeck('${escapeStr(String(d.id))}')"` : 'title="Needs at least 7 cards besides the commander"'}>
-      <div><div class="do-name">${friend ? '👤 ' : ''}${escapeHtml(d.name)}</div>
-      <div class="do-count">${count} cards${cmdr ? ' · Commander: ' + escapeHtml(cmdr.name) : ''}${friend && d.owner ? ` · shared by @${escapeHtml(d.owner.username)}` : ''}${ok ? '' : ' · too few cards to play'}</div></div>
-      ${friend ? `<button class="btn-sm" onclick="event.stopPropagation();aiClearFriendDeck()">Remove</button>` : ''}
+      <div><div class="do-name">${friend ? (d.precon ? '📦 ' : '👤 ') : ''}${escapeHtml(d.name)}</div>
+      <div class="do-count">${count} cards${cmdr ? ' · Commander: ' + escapeHtml(cmdr.name) : ''}${friend && d.owner ? ` · shared by @${escapeHtml(d.owner.username)}` : ''}${friend && d.precon ? ` · official precon${d.year ? ', ' + d.year : ''}` : ''}${ok ? '' : ' · too few cards to play'}</div></div>
+      ${friend ? `<div class="ai-guest-btns">${d.precon ? `<button class="btn-sm" onclick="event.stopPropagation();aiSavePreconAsMine()">Add to my decks</button>` : ''}<button class="btn-sm" onclick="event.stopPropagation();aiClearFriendDeck()">Remove</button></div>` : ''}
     </div>`;
   };
   el.innerHTML = `
@@ -11989,6 +12002,15 @@ function aiPickOpponentDeck() {
       <div class="ai-deck-picker">
         ${aiFriendDeck ? option(aiFriendDeck, true) : ''}
         ${state.decks.map(d => option(d, false)).join('')}
+      </div>
+      <div class="ai-friend">
+        <label for="aiPreconQ">Practice against an official precon</label>
+        <div class="ai-friend-row">
+          <input id="aiPreconQ" placeholder="Search, e.g. Necron, dragons, 2025" autocomplete="off" spellcheck="false" oninput="aiRenderPreconResults()" onfocus="aiRenderPreconResults()">
+          <button class="btn-sm" onclick="aiRandomPrecon()" title="Pick a random precon">Surprise me</button>
+        </div>
+        <div class="ai-precon-list" id="aiPreconList"></div>
+        <div class="ai-friend-info" id="aiPreconInfo">Every Commander precon since 2011, newest first. The AI plays it as printed.</div>
       </div>
       <div class="ai-friend">
         <label for="aiFriendId">Practice against a friend's deck</label>
@@ -12023,6 +12045,52 @@ async function aiLoadFriendDeck() {
   } catch (e) {
     info.textContent = e.status === 404 ? 'No shared deck with that ID.' : `Could not load: ${e.message}`;
   }
+}
+async function aiRenderPreconResults() {
+  const box = document.getElementById('aiPreconList');
+  const info = document.getElementById('aiPreconInfo');
+  if (!box) return;
+  if (!preconList) {
+    box.innerHTML = '<div class="swap-empty">Loading precons…</div>';
+    try { await loadPreconList(); } catch (e) { box.innerHTML = ''; if (info) info.textContent = `Could not load the precon list: ${e.message}`; return; }
+  }
+  const q = ((document.getElementById('aiPreconQ') || {}).value || '').trim().toLowerCase();
+  const rows = preconList.filter(d => !q || d.name.toLowerCase().includes(q) || d.code.toLowerCase().includes(q) || (d.releaseDate || '').includes(q)).slice(0, 30);
+  box.innerHTML = rows.length ? rows.map(d => `<div class="swap-row" onclick="aiLoadPrecon('${escapeStr(d.fileName)}')">
+      <div class="swap-info"><div class="swap-name">${escapeHtml(d.name)}</div><div class="swap-type">${escapeHtml(d.code)} · ${escapeHtml((d.releaseDate || '').slice(0, 4))}</div></div>
+      <button class="btn-sm btn-primary">Play against</button></div>`).join('') : '<div class="swap-empty">No precon matches.</div>';
+}
+async function aiRandomPrecon() {
+  try { await loadPreconList(); } catch (e) { showToast('Could not load the precon list'); return; }
+  if (!preconList.length) return;
+  aiLoadPrecon(preconList[Math.floor(Math.random() * preconList.length)].fileName);
+}
+async function aiLoadPrecon(fileName) {
+  const info = document.getElementById('aiPreconInfo');
+  const box = document.getElementById('aiPreconList');
+  if (box) box.innerHTML = '<div class="loading">Loading the decklist</div>';
+  try {
+    const meta = (preconList || []).find(d => d.fileName === fileName) || {};
+    const d = await fetchPreconDeck(fileName);
+    const deck = { id: `precon:${fileName}`, name: d.name || meta.name || fileName, cards: d.cards, precon: true, year: (meta.releaseDate || '').slice(0, 4) };
+    if (!aiDeckPlayable(deck)) { if (info) info.textContent = `"${deck.name}" has too few cards to play.`; if (box) box.innerHTML = ''; return; }
+    aiFriendDeck = deck;
+    aiSelectedDeckId = deck.id;
+    aiPickOpponentDeck();
+    showToast(`The AI will play ${deck.name}`);
+  } catch (e) {
+    if (box) box.innerHTML = '';
+    if (info) info.textContent = `Could not load that precon: ${e.message}`;
+  }
+}
+function aiSavePreconAsMine() {
+  if (!aiFriendDeck || !aiFriendDeck.precon) return;
+  const deck = makeDeck(aiFriendDeck.name, clone(aiFriendDeck.cards));
+  deck.precon = true;
+  state.decks.push(deck);
+  persist();
+  aiPickOpponentDeck();
+  showToast(`Added "${deck.name}" to your decks. Pick it in the deck menu to play it yourself.`);
 }
 function aiClearFriendDeck() {
   if (aiFriendDeck && String(aiSelectedDeckId) === String(aiFriendDeck.id)) aiSelectedDeckId = null;

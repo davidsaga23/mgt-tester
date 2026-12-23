@@ -11235,7 +11235,7 @@ function aiParseTarget(str) {
 }
 function aiTargetTest(caster, spec) {
   return t => {
-    if (!t) return false;
+    if (!t || t.type === 'stack') return false;
     if (t.type === 'player') {
       if (spec.any) return true;
       if (spec.noun === 'player' || spec.noun === 'creature or player' || spec.noun === 'player or planeswalker') return true;
@@ -11269,14 +11269,16 @@ function aiAllTargets(test) {
     if (test({ type: 'player', side })) out.push({ type: 'player', side });
     aiGame[side].battlefield.forEach(card => { const t = { type: 'perm', side, card }; if (test(t)) out.push(t); });
   });
+  (aiGame.stack || []).forEach(item => { const t = { type: 'stack', item, side: item.side }; if (test(t)) out.push(t); });
   return out;
 }
-function aiTargetName(t) { return t.type === 'player' ? (t.side === 'player' ? 'you' : 'the AI') : `${t.side === 'player' ? 'your' : "the AI's"} ${t.card.name}`; }
+function aiTargetName(t) { if (t.type === 'stack') return `${t.item.card.name} (on the stack)`; return t.type === 'player' ? (t.side === 'player' ? 'you' : 'the AI') : `${t.side === 'player' ? 'your' : "the AI's"} ${t.card.name}`; }
 function aiPermValue(c) { return aiPT(c).power + aiPT(c).toughness + (c.isCommander ? 6 : 0) + aiCostValue(aiCostOf(c) || aiParseCost(''), 0); }
 // The AI's choice: harmful effects at the opponent's best thing, helpful ones on its own best creature
 function aiAutoTarget(caster, test, harm, prefer) {
   const opp = aiOther(caster);
   const legal = aiAllTargets(test);
+  if (aiGame.aiTargetHint) { const h = legal.find(x => x.type === 'perm' && aiGame.aiTargetHint.includes(x.card.uid)); if (h) return h; }
   if (prefer) { const p = prefer(legal); if (p) return p; }
   const want = legal.filter(t => t.side === (harm ? opp : caster));
   const perms = want.filter(t => t.type === 'perm').sort((a, b) => aiPermValue(b.card) - aiPermValue(a.card));
@@ -11288,7 +11290,7 @@ function aiTargeted(caster, spec, harm, verb, runOn, prefer) {
   if (caster === 'ai') {
     const t = aiAutoTarget(caster, test, harm, prefer);
     if (!t) return null;
-    return { desc: verb(t), run: () => runOn(t) };
+    return { desc: verb(t), aiTarget: t, run: () => { if (test(t)) runOn(t); else aiLogEntry(`  → ${verb(t)}: target no longer legal`); } };
   }
   return { desc: `${verb(null)}${spec.upTo ? ' (up to one, you choose)' : ' (you choose)'}`, target: { test, spec, upTo: spec.upTo }, runOn, verb };
 }
@@ -11398,6 +11400,17 @@ function aiParseEffect(side, src, text, ctx) {
     const p = +m[2], q = +m[3]; const harm = p < 0 || q < 0;
     push(aiTargeted(side, spec(m[1]), harm, x => `${x ? arCap(aiTargetName(x)) : 'Target creature'} gets ${m[2]}/${m[3]} until end of turn`, x => { if (x.type !== 'perm') return; const c = x.card; c.eot = c.eot || { p: 0, t: 0 }; c.eot.p += p; c.eot.t += q; }));
   }
+  // Counterspells: "counter target [creature / noncreature / instant or sorcery] spell [unless its controller pays {N}]"
+  if ((m = t.match(/\bcounter target ((?:[a-z-]+ )*?)spell(?: unless its controller pays \{(\d+)\})?/))) {
+    const adj = m[1].trim(), pay = m[2] ? +m[2] : 0;
+    const okKind = c => !adj ? true : adj === 'creature' ? aiIsCreature(c) : adj === 'noncreature' ? !aiIsCreature(c) : /instant or sorcery/.test(adj) ? (aiIsInstant(c) || aiIsSorcery(c)) : aiMatchesDesc(c, adj, null);
+    const test = x => !!x && x.type === 'stack' && (aiGame.stack || []).includes(x.item) && x.item.card !== src && okKind(x.item.card);
+    const verb = x => `Counter ${x ? x.item.card.name : `target ${adj ? adj + ' ' : ''}spell`}${pay ? ` unless its controller pays {${pay}}` : ''}`;
+    if (side === 'ai') {
+      const tgt = aiAllTargets(test).filter(x => x.item.side !== side).pop();
+      if (tgt) acts.push({ desc: verb(tgt), aiTarget: tgt, run: () => { if (test(tgt)) aiCounterItem(tgt.item, pay); else aiLogEntry('  → that spell is gone'); } });
+    } else acts.push({ desc: verb(null) + ' (you choose)', target: { test, spec: { text: `target ${adj ? adj + ' ' : ''}spell` }, upTo: false }, runOn: x => aiCounterItem(x.item, pay), verb });
+  }
   // Removal and tapping (any "target …" descriptor)
   if ((m = t.match(/\bdestroy ((?:up to one )?target [a-z ']+?)(?:\.|,| and |$)/))) {
     const sp = spec(m[1]); if (sp) push(aiTargeted(side, sp, true, x => `Destroy ${x ? aiTargetName(x) : sp.text}`, aiDestroyT, l => l.filter(x => x.side === opp && x.type === 'perm' && !aiHasKw(x.card, 'indestructible')).sort((a, b) => aiPermValue(b.card) - aiPermValue(a.card))[0]));
@@ -11488,6 +11501,11 @@ function aiRunActions(acts, onDone, source) {
       if (typeof aiRender === 'function') aiRender();
       return;
     }
+    if (a.target && (a.chosen || a.skipped)) {
+      if (a.skipped || !a.target.test(a.chosen)) { aiLogEntry(`  → ${a.skipped ? 'No target chosen' : 'Target no longer legal'}: ${a.desc}`); continue; }
+      try { a.runOn(a.chosen); aiLogEntry(`  → ${a.verb(a.chosen)}`); } catch (e) { console.warn(e); }
+      continue;
+    }
     if (a.target) {
       const legal = aiAllTargets(a.target.test);
       if (!legal.length) { aiLogEntry(`  → ${a.desc}: no legal target, no effect`); continue; }
@@ -11505,6 +11523,7 @@ function aiRunActions(acts, onDone, source) {
 function arPickTarget(t) {
   const tg = aiGame.targeting;
   if (!tg || !tg.action.target.test(t)) { showToast('Not a legal target'); return; }
+  if (tg.collect) { aiGame.targeting = null; aiGame.mode = tg.prevMode || null; tg.action.chosen = t; tg.onCollected(); return; }
   aiGame.targeting = null;
   aiGame.mode = tg.prevMode || null;
   try { tg.action.runOn(t); aiLogEntry(`  → ${tg.action.verb(t)}`); } catch (e) { console.warn(e); }
@@ -11514,6 +11533,7 @@ function arPickTarget(t) {
 function arCancelTarget() {
   const tg = aiGame.targeting;
   if (!tg) return;
+  if (tg.collect) { aiGame.targeting = null; aiGame.mode = tg.prevMode || null; tg.action.skipped = true; tg.onCollected(); return; }
   aiGame.targeting = null;
   aiGame.mode = tg.prevMode || null;
   aiLogEntry(`  → ${tg.action.target.upTo ? 'No target chosen' : 'Targeting cancelled; that part has no effect'}`);
@@ -12027,7 +12047,7 @@ async function aiStartGame() {
     ai: mkSide(aiBuildDeck(aiDeckObj), ac, aiDeckObj.name),
     turn: 0, activePlayer: null, starting: Math.random() < 0.5 ? 'player' : 'ai',
     step: 'mulligan', mode: null, attackSel: [], blockPlan: {}, pending: null, bottomSel: [],
-    over: null, log: [], phase: 'player-keep', aiDeckRef: aiDeckObj.id
+    over: null, log: [], stack: [], phase: 'player-keep', aiDeckRef: aiDeckObj.id
   };
   aiGame.player.hand = aiGame.player.library.splice(0, 7);
   aiGame.ai.hand = aiGame.ai.library.splice(0, 7);
@@ -12090,6 +12110,164 @@ function aiToggleBottom(u) {
 }
 
 // ---------- Player turn ----------
+// ---------- The stack and priority (rules 405, 117) ----------
+/*
+  Every spell goes on the stack and resolves top-down. Targets are chosen when a spell is cast (601.2c)
+  and checked again on resolution (608.2b). Like Arena, the game only stops for you when you can
+  actually respond (an instant or flash card you can pay for); otherwise it passes automatically.
+  Triggered abilities still resolve immediately (simplification).
+*/
+function aiStackItemDesc(item) {
+  const parts = (item.acts || []).map(a => a.chosen ? a.verb(a.chosen) : a.desc).filter(Boolean);
+  return parts.join('; ') || (item.permanent ? 'Permanent spell' : '');
+}
+function aiPushStack(item) {
+  aiGame.stack = aiGame.stack || [];
+  item.id = uid();
+  aiGame.stack.push(item);
+  aiLogEntry(`  ⤷ on the stack: ${item.card.name}${aiStackItemDesc(item) ? ' (' + aiStackItemDesc(item) + ')' : ''}`);
+}
+// Can you respond right now? (any instant/flash you can pay for, with legal targets)
+function aiPlayerHasResponse() {
+  if (!aiGame || aiGame.over) return false;
+  const P = aiGame.player;
+  return P.hand.some(c => (aiIsInstant(c) || aiHasKw(c, 'flash')) && aiData(c) && aiTargetsAvailable('player', c).ok &&
+    aiCostOf(c) && aiPlanPayment('player', aiCostOf(c), 0, aiExtraCost('player', c, 'hand')).ok);
+}
+// Resolve the stack, giving you a chance to respond to each AI object. `then` runs when it's empty.
+function aiStackSettle(then) {
+  const st = aiGame.stack || (aiGame.stack = []);
+  if (aiGame.over) { aiGame.stack = []; aiGame.mode = null; aiRender(); return; }
+  if (!st.length) {
+    if (aiGame.mode === 'priority') aiGame.mode = aiGame.priorityPrev || null;
+    aiGame.priorityThen = null;
+    if (then) then();
+    return;
+  }
+  const top = st[st.length - 1];
+  if (top.side === 'ai' && !top.offered && aiPlayerHasResponse()) {
+    top.offered = true;
+    if (aiGame.mode !== 'priority') aiGame.priorityPrev = aiGame.mode;
+    aiGame.mode = 'priority';
+    aiGame.priorityThen = then;
+    aiGame.priorityLabel = null;
+    aiRender();
+    return;
+  }
+  aiResolveTop(() => aiStackSettle(then));
+}
+// You pass priority: the top object resolves (or, with an empty stack, the game moves on)
+function arResolve() {
+  const then = aiGame.priorityThen;
+  if (!(aiGame.stack || []).length) {
+    aiGame.mode = aiGame.priorityPrev || null;
+    aiGame.priorityThen = null;
+    aiGame.priorityLabel = null;
+    if (then) then();
+    aiRender();
+    return;
+  }
+  aiResolveTop(() => aiStackSettle(then));
+}
+// Offer an empty-stack priority stop (e.g. AI's end step) when you have something to play
+function aiOfferPriority(label, then) {
+  if (aiPlayerHasResponse()) {
+    aiGame.priorityPrev = aiGame.mode;
+    aiGame.mode = 'priority';
+    aiGame.priorityThen = then;
+    aiGame.priorityLabel = label;
+    aiRender();
+  } else then();
+}
+function aiResolveTop(done) {
+  const st = aiGame.stack;
+  const item = st.pop();
+  if (!item) { done(); return; }
+  const S = aiGame[item.side], card = item.card;
+  aiLogEntry(`${card.name} resolves`);
+  if (item.permanent) {
+    card.xPaid = item.x;
+    aiEnterBattlefield(item.side, card);
+    aiCheckState();
+    done();
+    return;
+  }
+  const finish = () => {
+    if (!S.graveyard.includes(card)) S.graveyard.push(card);
+    aiCheckState();
+    done();
+  };
+  const acts = item.acts || [];
+  const targeted = acts.filter(a => a.target);
+  if (targeted.length && targeted.every(a => !a.chosen || !a.target.test(a.chosen))) {
+    aiLogEntry(`  → ${card.name} has no legal targets left and does nothing`);
+    finish();
+    return;
+  }
+  if (!acts.length && item.side === 'player') { aiOfferSpellEffect(card, true); finish(); return; }
+  if (!acts.length) { aiLogEntry('  → effect not simulated by the engine'); finish(); return; }
+  aiRunActions(acts, finish, card.name);
+}
+// Counter a spell on the stack (701.5)
+function aiCounterItem(item, unlessPay) {
+  const st = aiGame.stack;
+  if (!st.includes(item)) return;
+  if (unlessPay) {
+    const cost = aiParseCost(`{${unlessPay}}`);
+    const plan = aiPlanPayment(item.side, cost, 0, 0);
+    if (plan.ok) {
+      aiApplyPayment(item.side, plan);
+      aiLogEntry(`  → ${aiNameOf(item.side)} pay${item.side === 'ai' ? 's' : ''} {${unlessPay}}, so ${item.card.name} isn't countered`);
+      return;
+    }
+  }
+  aiRemove(st, item);
+  const S = aiGame[item.side];
+  if (item.card.isCommander) { S.commandZone.push(item.card); aiLogEntry(`  → ${item.card.name} is countered and returns to the command zone`); }
+  else { S.graveyard.push(item.card); aiLogEntry(`  → ${item.card.name} is countered`); }
+}
+
+// Choose targets for your spell before it goes on the stack (601.2c)
+function aiCollectTargets(acts, done, source) {
+  const a = acts.find(x => x.target && !x.chosen && !x.skipped);
+  if (!a) { done(); return; }
+  const legal = aiAllTargets(a.target.test);
+  if (!legal.length) { a.skipped = true; aiCollectTargets(acts, done, source); return; }
+  aiGame.targeting = { action: a, collect: true, onCollected: () => aiCollectTargets(acts, done, source), source, prevMode: aiGame.mode };
+  aiGame.mode = 'target';
+  aiRender();
+}
+
+// ---------- AI instant-speed play ----------
+// Counter your spell when it matters: big spells, your commander, or something aimed at the AI.
+function aiAIRespond() {
+  const st = aiGame.stack || [];
+  const top = st[st.length - 1];
+  if (!top || top.side !== 'player' || top.aiConsidered || aiGame.over) return;
+  top.aiConsidered = true;
+  const value = aiCostValue(aiCostOf(top.card) || aiParseCost(''), top.x || 0);
+  const aimedAtAI = (top.acts || []).some(a => a.chosen && a.chosen.side === 'ai');
+  if (value < 3 && !top.card.isCommander && !aimedAtAI) return;
+  const A = aiGame.ai;
+  const counter = A.hand.find(c => (aiIsInstant(c) || aiHasKw(c, 'flash')) && /\bcounter target\b/.test(aiOracle(c).toLowerCase()) &&
+    aiCostOf(c) && aiTargetsAvailable('ai', c).ok && aiPlanPayment('ai', aiCostOf(c), 0, aiExtraCost('ai', c, 'hand')).ok);
+  if (counter) aiCastSpell('ai', counter, 'hand');
+}
+// Held instants (removal, tricks) cast at a chosen moment, aimed at a hinted target if possible
+function aiAICastHeldInstant(pick, hintUids, then) {
+  const A = aiGame.ai;
+  const c = A.hand.find(x => aiIsInstant(x) && pick(x) && aiCostOf(x) && aiTargetsAvailable('ai', x).ok &&
+    aiPlanPayment('ai', aiCostOf(x), 0, aiExtraCost('ai', x, 'hand')).ok);
+  if (!c) { then(); return; }
+  aiGame.aiTargetHint = hintUids || null;
+  const ok = aiCastSpell('ai', c, 'hand');
+  aiGame.aiTargetHint = null;
+  if (!ok) { then(); return; }
+  aiRememberAIPlay(c, 'Instant');
+  aiStackSettle(then);
+}
+function aiIsRemovalText(c) { return /\b(destroy|exile) target [a-z ]*creature|deals? \w+ damage to (any target|target creature)/.test(aiOracle(c).toLowerCase()); }
+
 function aiStartPlayerTurn() {
   const P = aiGame.player;
   aiGame.turn++;
@@ -12117,16 +12295,18 @@ function aiEmptyPoolStep(side) {
 
 // Click on a card in your hand
 function aiPlayerPlayCard(u) {
-  if (!aiGame) return;
+  if (!aiGame || aiGame.over || aiGame.phase !== 'playing') return;
   const P = aiGame.player;
   const card = P.hand.find(c => c.uid === u);
   if (!card) return;
   if (aiGame.mode === 'discard') { aiDiscard(u); return; }
-  if (!aiCanAct() || aiGame.mode) { showCard(card.name, 'hand'); return; }
+  const window = aiGame.mode === 'priority' || aiGame.mode === 'block';
+  if ((aiGame.mode && !window) || (!window && aiGame.activePlayer !== 'player')) { showCard(card.name, 'hand'); return; }
   if (!aiData(card)) { showToast(`Loading ${card.name}…`); getCards([card.name]).then(() => aiRender()); return; }
-
+  const fast = aiIsInstant(card) || aiHasKw(card, 'flash');
+  if (window && (aiIsLand(card) || !fast)) { showToast('Right now you can only cast instants and flash cards'); return; }
   if (aiIsLand(card)) {
-    if (!aiInMain()) { showToast('Lands can only be played in a main phase'); return; }
+    if (!aiInMain() || (aiGame.stack || []).length) { showToast('Lands can only be played in your main phase with an empty stack'); return; }
     if (P.landPlayed) { showToast('You already played a land this turn'); return; }
     P.landPlayed = true;
     aiRemove(P.hand, card);
@@ -12142,8 +12322,12 @@ function aiPlayerPlayCard(u) {
 function aiCastSpell(side, card, from) {
   const S = aiGame[side];
   const isPlayer = side === 'player';
-  const instant = aiIsInstant(card) || aiHasKw(card, 'flash');
-  if (!instant && !aiInMain()) { if (isPlayer) showToast(`${card.name} can only be cast in a main phase`); return false; }
+  const fast = aiIsInstant(card) || aiHasKw(card, 'flash');
+  const busy = (aiGame.stack || []).length > 0;
+  if (!fast && (aiGame.activePlayer !== side || !aiInMain() || busy || (isPlayer && aiGame.mode))) {
+    if (isPlayer) showToast(`${card.name} can only be cast in your main phase with an empty stack`);
+    return false;
+  }
   const cost = aiCostOf(card);
   if (!cost) { if (isPlayer) showToast(`Card data for ${card.name} isn't loaded yet`); return false; }
   const cmdTax = from === 'commandZone' ? 2 * (card.casts || 0) : 0;
@@ -12161,31 +12345,48 @@ function aiCastSpell(side, card, from) {
       x = Math.max(0, Math.min(max, parseInt(ans, 10) || 0));
     } else x = max;
   }
-  const plan = aiPlanPayment(side, cost, x, tax);
-  if (!plan.ok) {
+  if (!aiPlanPayment(side, cost, x, tax).ok) {
     if (isPlayer) showToast(`Not enough mana: ${card.name} costs ${aiCostText(cost, x, tax)}, you have ${aiAvailableMana(side)} available`);
     return false;
   }
-  const paid = aiApplyPayment(side, plan);
-  aiRemove(S[from], card);
-  if (from === 'commandZone') card.casts = (card.casts || 0) + 1;
-  S.stormCount++;
-  const costTxt = aiCostText(cost, x, tax) + (adj.notes.length ? ` (${adj.notes.join(', ')})` : '');
-  if (!isPlayer) aiRememberAIPlay(card, `Cast for ${costTxt}`);
-  if (aiIsInstant(card) || aiIsSorcery(card)) {
-    aiLogEntry(`${aiWho(side)} cast ${card.name} for ${costTxt}${paid ? ' — tapped ' + paid : ''}`);
-    aiFireTriggers('cast', side, { card, x });
-    if (!isPlayer) aiResolveSpell(card, x);
-    else aiOfferSpellEffect(card);
-    S.graveyard.push(card);
-  } else {
+  const spellLike = aiIsInstant(card) || aiIsSorcery(card);
+  const text = aiAbilityLines(card).filter(l => !/^(flash|kicker|buyback|flashback|cycling|ward)\b/.test(l)).join(' ');
+  const finishCast = acts => {
+    const plan = aiPlanPayment(side, cost, x, tax);
+    if (!plan.ok) { if (isPlayer) showToast('Not enough mana anymore'); aiRender(); return; }
+    const paid = aiApplyPayment(side, plan);
+    aiRemove(S[from], card);
+    if (from === 'commandZone') card.casts = (card.casts || 0) + 1;
+    S.stormCount++;
+    const costTxt = aiCostText(cost, x, tax) + (adj.notes.length ? ` (${adj.notes.join(', ')})` : '');
+    if (!isPlayer) aiRememberAIPlay(card, `Cast for ${costTxt}`);
     aiLogEntry(`${aiWho(side)} cast ${card.name}${cmdTax ? ' from the command zone' : ''} for ${costTxt}${cmdTax ? ` (includes {${cmdTax}} commander tax)` : ''}${paid ? ' — tapped ' + paid : ''}`);
     aiFireTriggers('cast', side, { card, x });
-    card.xPaid = x;
-    aiEnterBattlefield(side, card);
-  }
-  aiCheckState();
-  if (isPlayer) aiRender();
+    aiPushStack({ side, card, x, from, permanent: !spellLike, acts });
+    if (isPlayer) {
+      aiAIRespond();
+      const prev = aiGame.mode;
+      if (prev === 'priority') aiStackSettle(aiGame.priorityThen);
+      else aiStackSettle(() => { aiGame.mode = prev; aiRender(); });
+    }
+  };
+  if (spellLike) {
+    const acts = aiParseEffect(side, card, text, { x });
+    if (isPlayer && acts.some(a => a.target)) {
+      const prevMode = aiGame.mode;
+      aiCollectTargets(acts, () => {
+        aiGame.mode = prevMode;
+        if (acts.some(a => a.target && !a.chosen && !a.target.upTo && a.skipped && aiAllTargets(a.target.test).length)) {
+          aiLogEntry(`You cancelled ${card.name}`);
+          aiRender();
+          return;
+        }
+        finishCast(acts);
+      }, card.name);
+      return true;
+    }
+    finishCast(acts);
+  } else finishCast(null);
   return true;
 }
 
@@ -12303,14 +12504,19 @@ function aiConfirmAttack() {
   aiLogEntry(`You attack with ${attackers.map(a => a.name).join(', ')}`);
   attackers.forEach(a => aiFireTriggers('attacks', 'player', { card: a }));
   aiFireTriggers('you-attack', 'player', {});
-  const blocks = aiChooseBlocksAI(attackers);
-  aiResolveCombat('player', attackers, blocks);
-  attackers.forEach(a => a.attacking = false);
   aiGame.mode = null;
   aiGame.attackSel = [];
-  aiGame.step = 'main2';
-  aiCheckState();
-  aiRender();
+  const biggest = [...attackers].sort((a, b) => aiPermValue(b) - aiPermValue(a)).map(a => a.uid);
+  aiAICastHeldInstant(aiIsRemovalText, biggest, () => {
+    const still = attackers.filter(a => P.battlefield.includes(a));
+    const blocks = aiChooseBlocksAI(still);
+    aiResolveCombat('player', still, blocks);
+    attackers.forEach(a => a.attacking = false);
+    aiGame.mode = null;
+    aiGame.step = 'main2';
+    aiCheckState();
+    aiRender();
+  });
 }
 
 // AI blocking: block when the blocker survives, trade when the attacker is worth more,
@@ -12431,7 +12637,7 @@ function aiEndPlayerTurn() {
     aiRender();
     return;
   }
-  aiPassToAI();
+  aiFinishPlayerTurn();
 }
 function aiDiscard(u) {
   const P = aiGame.player;
@@ -12439,8 +12645,12 @@ function aiDiscard(u) {
   if (!card) return;
   aiRemove(P.hand, card); P.graveyard.push(card);
   aiLogEntry(`You discarded ${card.name} (hand size)`);
-  if (P.hand.length <= 7) { aiGame.mode = null; aiPassToAI(); return; }
+  if (P.hand.length <= 7) { aiGame.mode = null; aiFinishPlayerTurn(); return; }
   aiRender();
+}
+// End of your turn: the AI may use held instants (removal, card draw) before its own turn
+function aiFinishPlayerTurn() {
+  aiAICastHeldInstant(c => aiIsRemovalText(c) || /\bdraw/.test(aiOracle(c).toLowerCase()), null, aiPassToAI);
 }
 function aiPassToAI() {
   aiGame.mode = null;
@@ -12467,10 +12677,11 @@ function aiTakeTurn() {
   if (!skip) { if (!aiDraw('ai')) { aiRender(); return; } }
 
   aiPlayBestLand();
-  aiCastLoop();
+  aiCastLoop(aiAICombat);
+}
+function aiAICombat() {
   if (aiCheckState()) { aiRender(); return; }
-
-  // Combat
+  const A = aiGame.ai;
   aiGame.step = 'combat';
   A.pool = aiEmptyPool();
   const P = aiGame.player;
@@ -12530,23 +12741,28 @@ function aiConfirmBlocks(noBlocks) {
 }
 function aiFinishTurn() {
   if (aiCheckState()) { aiRender(); return; }
-  const A = aiGame.ai;
   aiGame.step = 'main2';
   aiPlayBestLand();
-  aiCastLoop();
+  aiCastLoop(aiAIEndStep);
+}
+function aiAIEndStep() {
+  if (aiCheckState()) { aiRender(); return; }
+  const A = aiGame.ai;
   A.pool = aiEmptyPool();
   aiGame.step = 'end';
   aiFireTriggers('end', 'ai', { active: 'ai' });
   aiFireTriggers('end', 'player', { active: 'ai' });
   if (aiCheckState()) { aiRender(); return; }
-  while (A.hand.length > 7) {
-    const pick = [...A.hand].sort((a, b) => aiCostValue(aiCostOf(b) || aiParseCost(''), 0) - aiCostValue(aiCostOf(a) || aiParseCost(''), 0))[0];
-    aiRemove(A.hand, pick); A.graveyard.push(pick);
-    aiLogEntry(`AI discards ${pick.name} (hand size)`);
-  }
-  aiEndOfTurnCleanup();
-  if (aiCheckState()) { aiRender(); return; }
-  aiStartPlayerTurn();
+  aiOfferPriority("AI's end step", () => {
+    while (A.hand.length > 7) {
+      const pick = [...A.hand].sort((a, b) => aiCostValue(aiCostOf(b) || aiParseCost(''), 0) - aiCostValue(aiCostOf(a) || aiParseCost(''), 0))[0];
+      aiRemove(A.hand, pick); A.graveyard.push(pick);
+      aiLogEntry(`AI discards ${pick.name} (hand size)`);
+    }
+    aiEndOfTurnCleanup();
+    if (aiCheckState()) { aiRender(); return; }
+    aiStartPlayerTurn();
+  });
 }
 
 // Play the land that adds a colour the AI's hand needs most.
@@ -12566,26 +12782,31 @@ function aiPlayBestLand() {
   aiLogEntry(`AI plays ${land.name}${land.tapped ? ' (enters tapped)' : ''}`);
 }
 // Cast the most expensive affordable spell until nothing fits. Commanders count, with tax.
-function aiCastLoop() {
+function aiCastLoop(then) {
+  if (aiGame.over) { aiRender(); return; }
   const A = aiGame.ai;
-  for (let guard = 0; guard < 20; guard++) {
-    const options = [
-      ...A.hand.filter(c => !aiIsLand(c)).map(c => ({ c, from: 'hand' })),
-      ...A.commandZone.map(c => ({ c, from: 'commandZone' }))
-    ].map(o => {
-      const cost = aiCostOf(o.c);
-      if (!cost) return null;
-      if (!aiTargetsAvailable('ai', o.c).ok) return null;
-      const tax = aiExtraCost('ai', o.c, o.from);
-      const x = cost.x ? aiMaxX('ai', cost, tax) : 0;
-      if (cost.x && x < 1) return null;
-      if (!aiPlanPayment('ai', cost, x, tax).ok) return null;
-      return { ...o, value: aiCostValue(cost, x) + tax + (aiIsCreature(o.c) ? 0.5 : 0) };
-    }).filter(Boolean).sort((a, b) => b.value - a.value);
-    if (!options.length) return;
-    if (!aiCastSpell('ai', options[0].c, options[0].from)) return;
-    if (aiGame.over) return;
-  }
+  // Targeted instants are held for your turn (removal on attackers, end-of-turn plays, counters)
+  const held = A.hand.filter(c => aiIsInstant(c) && /\btarget\b/.test(aiOracle(c).toLowerCase()));
+  const reserve = held.length ? Math.min(...held.map(c => aiCostValue(aiCostOf(c) || aiParseCost(''), 0))) : 0;
+  const avail = aiAvailableMana('ai');
+  const options = [
+    ...A.hand.filter(c => !aiIsLand(c) && !held.includes(c)).map(c => ({ c, from: 'hand' })),
+    ...A.commandZone.map(c => ({ c, from: 'commandZone' }))
+  ].map(o => {
+    const cost = aiCostOf(o.c);
+    if (!cost) return null;
+    if (!aiTargetsAvailable('ai', o.c).ok) return null;
+    const tax = aiExtraCost('ai', o.c, o.from);
+    const x = cost.x ? aiMaxX('ai', cost, tax) : 0;
+    if (cost.x && x < 1) return null;
+    if (!aiPlanPayment('ai', cost, x, tax).ok) return null;
+    const value = aiCostValue(cost, x) + tax;
+    if (reserve && avail >= 4 && value > avail - reserve) return null;
+    return { ...o, value: value + (aiIsCreature(o.c) ? 0.5 : 0) };
+  }).filter(Boolean).sort((a, b) => b.value - a.value);
+  if (!options.length) { then(); return; }
+  if (!aiCastSpell('ai', options[0].c, options[0].from)) { then(); return; }
+  aiStackSettle(() => aiCastLoop(then));
 }
 
 // Heuristic effects for the AI's instants and sorceries
@@ -12675,17 +12896,22 @@ function arCap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 
 // Can this hand card be played right now? (used for Arena's "playable" glow)
 function arCanPlay(c) {
-  if (!aiCanAct() || aiGame.mode) return false;
+  if (!aiGame || aiGame.over || aiGame.phase !== 'playing') return false;
+  const window = aiGame.mode === 'priority' || aiGame.mode === 'block';
+  if ((aiGame.mode && !window) || (!window && aiGame.activePlayer !== 'player')) return false;
   if (!aiData(c)) return false;
-  if (aiIsLand(c)) return aiInMain() && !aiGame.player.landPlayed;
-  if (!(aiIsInstant(c) || aiHasKw(c, 'flash')) && !aiInMain()) return false;
+  const fast = aiIsInstant(c) || aiHasKw(c, 'flash');
+  if (aiIsLand(c)) return !window && aiInMain() && !aiGame.player.landPlayed && !(aiGame.stack || []).length;
+  if (!fast && (window || !aiInMain() || (aiGame.stack || []).length)) return false;
   if (!aiTargetsAvailable('player', c).ok) return false;
   const cost = aiCostOf(c);
   return !!cost && aiPlanPayment('player', cost, 0, aiExtraCost('player', c, 'hand')).ok;
 }
 function arWhyNot(c) {
-  if (aiGame.activePlayer !== 'player') return "It's the AI's turn";
-  if (aiGame.mode) return 'Finish the current step first';
+  const window = aiGame.mode === 'priority' || aiGame.mode === 'block';
+  if (window && !(aiIsInstant(c) || aiHasKw(c, 'flash'))) return 'Right now you can only cast instants and flash cards';
+  if (!window && aiGame.activePlayer !== 'player') return "It's the AI's turn";
+  if (aiGame.mode && !window) return 'Finish the current step first';
   if (!aiData(c)) return 'Card data is still loading';
   if (aiIsLand(c)) return aiGame.player.landPlayed ? 'You already played a land this turn' : !aiInMain() ? 'Lands are played in a main phase' : '';
   if (!(aiIsInstant(c) || aiHasKw(c, 'flash')) && !aiInMain()) return 'Only in a main phase';
@@ -12873,6 +13099,12 @@ function arActions() {
   }
   if (g.mode === 'target' && g.targeting) { const tg = g.targeting; return { primary: { label: tg.action.target.upTo ? 'No target' : 'Cancel', fn: 'arCancelTarget()' }, hint: `${tg.source ? tg.source + ': ' : ''}choose ${tg.action.target.spec.text}. Legal targets glow.` }; }
   if (g.mode === 'choose' && g.choosing) { const ch = g.choosing; return { primary: { label: `Sacrifice ${ch.sel.length}/${ch.need}`, fn: 'arConfirmChoose()', disabled: ch.sel.length !== ch.need }, hint: `Choose ${ch.need} ${ch.action.choose.what.replace(/^\d+ |^all /, '')} to sacrifice. Click to select.` }; }
+  if (g.mode === 'priority') {
+    const st = g.stack || [];
+    const top = st[st.length - 1];
+    return { primary: { label: st.length ? 'Resolve' : 'Pass', fn: 'arResolve()' },
+      hint: top ? `${top.side === 'ai' ? 'The AI' : 'You'} cast ${top.card.name}${aiStackItemDesc(top) ? ': ' + aiStackItemDesc(top) : ''}. Cast an instant to respond, or Resolve.` : `${g.priorityLabel || 'Priority'}: cast an instant now, or Pass.` };
+  }
   if (g.mode === 'discard') return { primary: { label: `Discard ${P.hand.length - 7}`, fn: '', disabled: true }, hint: 'Hand size is 7: click cards in your hand to discard.' };
   if (g.activePlayer !== 'player') return { primary: { label: "Opponent's turn", fn: '', disabled: true } };
   const canAttack = P.battlefield.some(aiCanAttack);
@@ -12880,9 +13112,26 @@ function arActions() {
   if (g.step === 'main1' && canAttack) return { primary: { label: 'Attack', fn: 'aiGoToCombat()' }, secondary: [tok, { label: 'End turn', fn: 'aiEndPlayerTurn()' }] };
   return { primary: { label: 'End turn', fn: 'aiEndPlayerTurn()' }, secondary: [tok] };
 }
+function arStackPanel() {
+  const st = aiGame.stack || [];
+  if (!st.length) return '';
+  const tg = aiGame.mode === 'target' && aiGame.targeting;
+  return `<div class="ar-stack"><div class="ar-stack-head">Stack · resolves top first</div>${[...st].reverse().map((it, i) => {
+    const can = tg && tg.action.target.test({ type: 'stack', item: it, side: it.side });
+    return `<div class="ar-stack-item ${it.side}${i === 0 ? ' top' : ''}${can ? ' targetable' : ''}" data-card-name="${escapeHtml(it.card.name)}" onclick="arClickStack('${it.id}')">
+      <img src="${cardImageUrl(it.card.name, 'small')}" alt="" onerror="imgRetry(this)">
+      <div><b>${escapeHtml(it.card.name)}</b><small>${it.side === 'ai' ? 'AI' : 'You'}${aiStackItemDesc(it) ? ' · ' + escapeHtml(aiStackItemDesc(it)) : ''}</small></div></div>`;
+  }).join('')}</div>`;
+}
+function arClickStack(id) {
+  const it = (aiGame.stack || []).find(x => x.id === id);
+  if (!it) return;
+  if (aiGame.mode === 'target') arPickTarget({ type: 'stack', item: it, side: it.side });
+  else showCard(it.card.name, 'ai-preview');
+}
 function arCenter() {
   const g = aiGame;
-  const parts = [];
+  const parts = [arStackPanel()];
   if (g.over) parts.push(`<div class="ar-over ${g.over.winner === 'player' ? 'win' : 'lose'}"><h2>${g.over.winner === 'player' ? 'Victory' : 'Defeat'}</h2><p>${escapeHtml(g.over.reason)}</p><button class="ai-btn-primary" onclick="aiEndGame()">New game</button></div>`);
   if ((g.aiPlays || []).length && !g.playsSeen && g.activePlayer === 'player' && !g.over) {
     parts.push(`<div class="ar-reveal"><div class="ar-reveal-head">Opponent's turn <button onclick="aiGame.playsSeen=true;aiRender()">OK</button></div>

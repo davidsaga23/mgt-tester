@@ -12189,6 +12189,7 @@ function aiPickOpponentDeck() {
         <div class="ai-friend-info" id="aiFriendInfo">Ask your friend for the 8-character ID from their deck's Share button.</div>
       </div>
       <button class="btn-sm cov-open" onclick="aiShowCoverage(['${escapeStr(String(activeDeck().id))}'${aiSelectedDeckId ? `,'${escapeStr(String(aiSelectedDeckId))}'` : ''}])">Check which cards the AI match automates</button>
+      <button class="btn-sm cov-open" onclick="aiScanCollection()">Scan my whole collection (all decks + inventory)</button>
       <div class="ai-btn-row" style="justify-content:center;margin-top:12px">
         <button class="ai-btn-danger" onclick="aiStartGame()" ${!aiSelectedDeckId || !aiDeckById(aiSelectedDeckId) ? 'disabled' : ''}>Start match</button>
         <button class="ai-btn-secondary" onclick="ptInit()">Cancel</button>
@@ -13198,7 +13199,8 @@ function aiCoverCardInner(card) {
   return { name: card.name, status: st, lines: res };
 }
 async function aiCoverageReport(deckIds) {
-  const decks = deckIds.map(id => aiDeckById(id) || state.decks.find(d => String(d.id) === String(id))).filter(Boolean);
+  // Accepts deck ids, or ready-made groups {name, cards} (used by the whole-collection scan)
+  const decks = deckIds.map(id => (id && typeof id === 'object') ? id : (aiDeckById(id) || state.decks.find(d => String(d.id) === String(id)))).filter(Boolean);
   const names = [...new Set(decks.flatMap(d => d.cards.filter(c => !c.isBasic && !/^(swamp|island|forest|mountain|plains|wastes)$/i.test(c.name)).map(c => c.name)))];
   try { await getCards(names); } catch (e) {}
   return decks.map(d => {
@@ -13210,7 +13212,16 @@ async function aiCoverageReport(deckIds) {
 }
 const COV_LABEL = { auto: '✅ Automatic', partial: '🟡 Partly automatic', manual: '✋ By hand', unknown: '⏳ Card text not loaded' };
 let aiCovLast = null;
+// Every deck plus the inventory, one entry per card name
+function aiCollectionGroups() {
+  const groups = (state.decks || []).filter(d => d.cards && d.cards.length).map(d => ({ name: d.name, cards: d.cards }));
+  if (state.inventory && state.inventory.length) groups.push({ name: 'Inventory', cards: state.inventory });
+  return groups;
+}
+function aiScanCollection() { aiCovCollection = true; aiShowCoverage(aiCollectionGroups()); }
+let aiCovCollection = false;
 async function aiShowCoverage(deckIds) {
+  if (!deckIds.some(x => x && typeof x === 'object')) aiCovCollection = false;
   document.getElementById('aiCov')?.remove();
   const ov = document.createElement('div');
   ov.id = 'aiCov';
@@ -13233,6 +13244,7 @@ async function aiShowCoverage(deckIds) {
     </div>`;
   }).join('');
   ov.querySelector('.cov-sheet').innerHTML = `<div class="cs-name">Card support check</div>
+    ${aiCovCollection ? `<p class="cs-hint" style="margin:4px 0 6px"><b>Whole collection:</b> ${report.length} group${report.length === 1 ? '' : 's'}, ${new Set(report.flatMap(r => r.cards.map(c => c.name))).size} different cards. Cards in several decks are counted in each.</p>` : ''}
     <p class="cs-hint" style="margin:4px 0 12px">What the AI match does by itself for each card. “By hand” cards still work: use the trigger reminders, the ☰ menu and the graveyard buttons. Copy the report and send it to keep improving the engine.</p>
     ${body}
     <div class="ai-btn-row" style="justify-content:center;margin-top:12px"><button class="ai-btn-danger" onclick="aiSendAllCoverage()">Send all gaps to Claude</button><button class="ai-btn-secondary" onclick="aiCopyCoverage()">Copy report</button><button class="ai-btn-secondary" onclick="document.getElementById('aiCov')?.remove()">Close</button></div>`;
@@ -13247,6 +13259,18 @@ function aiCoverageDid(name) {
 function aiReportCoverageCard(name) { aiReportCard(name, 'Support check: ' + aiCoverageDid(name), 'support check'); }
 async function aiSendAllCoverage() {
   if (!auth || !auth.token) { showToast('Sign in first (More → Sign in) to send cards to Claude'); return; }
+  // More than a handful of gaps: one bulk request; the server groups them into batch issues
+  const gaps = [...new Set((aiCovLast || []).flatMap(r => r.cards.filter(c => c.status === 'manual' || c.status === 'partial').map(c => c.name)))].filter(n => !aiReportedCards.has(n));
+  if (gaps.length > 5) {
+    if (!confirm(`Send ${gaps.length} cards to Claude in one batch? Cards already sent in the last two weeks are skipped. Claude works through them over the next nights, starting with the fixes that cover the most cards.`)) return;
+    const cards = gaps.slice(0, 400).map(n => { const d = (typeof cachedCard === 'function' && cachedCard(n)) || {}; return { card: n, type_line: d.type_line || '', oracle: d.oracle_text || (d.card_faces || []).map(f => f.oracle_text).join('\n//\n') || '', did: aiCoverageDid(n).slice(0, 400) }; });
+    try {
+      const r = await apiCall('engine_reports.php', { json: { cards, context: aiCovCollection ? 'collection scan' : 'support check' } });
+      gaps.forEach(n => aiReportedCards.add(n));
+      showToast(`Sent ${r.sent} card${r.sent === 1 ? '' : 's'} to Claude${r.skipped ? `, ${r.skipped} already queued` : ''}${r.issues && r.issues.length ? ` (${r.issues.length} batch${r.issues.length === 1 ? '' : 'es'})` : ''}`);
+    } catch (e) { showToast(e.message); }
+    return;
+  }
   const names = [...new Set((aiCovLast || []).flatMap(r => r.cards.filter(c => c.status === 'manual' || c.status === 'partial').map(c => c.name)))].filter(n => !aiReportedCards.has(n));
   if (!names.length) { showToast('Nothing new to send'); return; }
   const max = Math.min(names.length, 20);
@@ -13965,6 +13989,7 @@ function arMenu(e) {
     aiCanAct() ? item('Draw a card (effect)', 'aiPlayerDrawCard()') : '',
     aiCanAct() ? item('Scan a physical card', 'aiScanCard()') : '',
     item('Game log', 'arLogOpen=true;aiRender()'),
+    item('Scan my whole collection', 'aiScanCollection()'),
     item('Card support check', `aiShowCoverage(['${escapeStr(String(aiGame.playerDeckId || activeDeck().id))}','${escapeStr(String(aiSelectedDeckId))}'])`),
     item('Back to the app (match keeps going)', 'arShow(false)'),
     '<div class="menu-sep"></div>',

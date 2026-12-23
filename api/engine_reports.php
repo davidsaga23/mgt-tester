@@ -4,6 +4,9 @@
  *
  *   POST api/engine_reports.php  {card, type_line?, oracle, did?, note?, context?}
  *        -> {ok, issue_url?, issue_number?, merged}   (signed-in users, 25 reports per user per day)
+ *   POST api/engine_reports.php  {cards: [{card, type_line, oracle, did}], context}
+ *        -> {ok, sent, skipped, issues: [{number, url}]}   (whole-collection scan; 2 per user per day, up to 400 cards;
+ *           cards already sent in the last 14 days are skipped; new ones are grouped into batch issues of 40)
  *   GET  api/engine_reports.php?list=1                -> {ok, cards: [...]}   (admin only)
  *
  * Each card gets one GitHub issue labelled "engine-gap" (repeat reports add a comment).
@@ -125,11 +128,88 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 $user = require_user();
+$in = read_json_body();
+
+// ---- Whole-collection scan: many cards in one request, filed as batch issues ----
+if (isset($in['cards']) && is_array($in['cards'])) {
+    if (!rate_limit_allow('engine_bulk:' . $user['id'], 2, 86400)) {
+        fail('You can send a full collection scan twice a day. Thanks, try again tomorrow.', 429);
+    }
+    $context = mb_substr(trim((string) ($in['context'] ?? 'collection scan')), 0, 60);
+    $fresh = [];
+    $skipped = 0;
+    $seen = [];
+    $recent = $pdo->prepare('SELECT 1 FROM engine_report_cards WHERE card_key = ? AND last_at > DATE_SUB(NOW(), INTERVAL 14 DAY)');
+    foreach (array_slice($in['cards'], 0, 400) as $c) {
+        if (!is_array($c)) {
+            continue;
+        }
+        $name = trim((string) ($c['card'] ?? ''));
+        $key = mb_strtolower($name);
+        if ($name === '' || mb_strlen($name) > 150 || isset($seen[$key])) {
+            continue;
+        }
+        $seen[$key] = true;
+        $recent->execute([$key]);
+        if ($recent->fetchColumn()) {
+            $skipped++;
+            continue;
+        }
+        $fresh[] = ['card' => $name, 'type_line' => mb_substr(trim((string) ($c['type_line'] ?? '')), 0, 120),
+            'oracle' => mb_substr(trim((string) ($c['oracle'] ?? '')), 0, 1200), 'did' => mb_substr(trim((string) ($c['did'] ?? '')), 0, 400)];
+    }
+    $ins = $pdo->prepare('INSERT INTO engine_reports (user_id, card_name, oracle, did, note, context, created_at) VALUES (?, ?, ?, ?, NULL, ?, NOW())');
+    $upsert = $pdo->prepare('INSERT INTO engine_report_cards (card_key, card_name, reports, first_at, last_at) VALUES (?, ?, 1, NOW(), NOW())
+        ON DUPLICATE KEY UPDATE reports = reports + 1, last_at = NOW()');
+    foreach ($fresh as $c) {
+        $ins->execute([$user['id'], $c['card'], $c['oracle'], $c['did'], $context]);
+        $upsert->execute([mb_strtolower($c['card']), $c['card']]);
+    }
+    $issues = [];
+    $chunks = array_chunk($fresh, 40);
+    $total = count($fresh);
+    $setIssue = $pdo->prepare('UPDATE engine_report_cards SET issue_number = ? WHERE card_key = ?');
+    foreach ($chunks as $i => $chunk) {
+        $from = $i * 40 + 1;
+        $to = $from + count($chunk) - 1;
+        $body = ["Cards from a whole-collection scan that the AI match does not fully automate yet.",
+            "Tick each box when its card works (the nightly run does this). Close the issue when every box is ticked.", '',
+            '### Checklist'];
+        foreach ($chunk as $c) {
+            $body[] = '- [ ] ' . gh_safe($c['card'], 150);
+        }
+        $body[] = '';
+        $body[] = '### Cards';
+        foreach ($chunk as $c) {
+            $body[] = '#### ' . gh_safe($c['card'], 150) . ($c['type_line'] !== '' ? '  ·  ' . gh_safe($c['type_line'], 120) : '');
+            $body[] = '```';
+            $body[] = gh_safe($c['oracle'], 1200);
+            $body[] = '```';
+            if ($c['did'] !== '') {
+                $body[] = '**Support check:** ' . gh_safe($c['did'], 400);
+            }
+            $body[] = '';
+        }
+        [$s, $issue] = gh('POST', '/issues', [
+            'title' => sprintf('Collection scan: cards %d to %d of %d', $from, $to, $total),
+            'body' => implode("\n", $body),
+            'labels' => ['engine-gap', 'collection-scan'],
+        ]);
+        if ($s === 201 && isset($issue['number'])) {
+            $issues[] = ['number' => (int) $issue['number'], 'url' => $issue['html_url'] ?? null];
+            foreach ($chunk as $c) {
+                $setIssue->execute([(int) $issue['number'], mb_strtolower($c['card'])]);
+            }
+        }
+        usleep(400000); // stay well under GitHub's rate limit for creating issues
+    }
+    json_out(['ok' => true, 'sent' => $total, 'skipped' => $skipped, 'issues' => $issues, 'github' => !empty(config()['github']['token'])]);
+}
+
 if (!rate_limit_allow('engine_report:' . $user['id'], REPORTS_PER_DAY, 86400)) {
     fail('You have sent the maximum of ' . REPORTS_PER_DAY . ' reports today. Thanks, try again tomorrow.', 429);
 }
 
-$in = read_json_body();
 $r = [
     'card'      => trim((string) ($in['card'] ?? '')),
     'type_line' => trim((string) ($in['type_line'] ?? '')),

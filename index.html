@@ -1942,6 +1942,20 @@ body.arena-open{overflow:hidden}
 .ai-guest-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 #aiPreconQ{text-transform:none;letter-spacing:normal;font-family:inherit}
 #aiPreconQ::placeholder{text-transform:none;letter-spacing:normal;font-family:inherit}
+
+.type-row{align-items:flex-start}
+.type-row-label,.type-row-count{line-height:16px}
+.type-row-main{flex:1;min-width:0}
+.type-row-bar-wrap{position:relative}
+.type-row-band{position:absolute;top:0;bottom:0;background:rgba(255,255,255,.10);border-left:1px dashed rgba(255,255,255,.35);border-right:1px dashed rgba(255,255,255,.55);z-index:2;pointer-events:none}
+.type-row-target{position:absolute;top:-2px;bottom:-2px;width:2px;margin-left:-1px;background:#fff;z-index:2;border-radius:1px;box-shadow:0 0 4px rgba(0,0,0,.6)}
+.type-row-bar{position:relative;z-index:1;opacity:.92}
+.type-row-note{font-size:.66rem;font-weight:600;margin:3px 0 4px;opacity:.95}
+.type-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:.68rem;color:var(--text-muted)}
+.type-legend span{display:inline-flex;align-items:center;gap:5px}
+.type-legend i{display:inline-block;width:12px;height:8px;border-radius:4px}
+.type-legend i.band{background:rgba(255,255,255,.14);border:1px dashed rgba(255,255,255,.45);border-radius:2px}
+.type-source{font-size:.66rem;color:var(--text-muted);margin:8px 0 0;line-height:1.4}
 </style>
 </head>
 <body>
@@ -4586,6 +4600,33 @@ const CHART_COLORS = {
   W: '#f0e6d2', U: '#0e68ab', B: '#3d3229', R: '#d3202a', G: '#00733e',
   C: '#9a9a9a', multi: 'linear-gradient(135deg, #e8c06a, #7c5cff)'
 };
+// How many of each card type real Commander decks run, from EDHREC's analysis of its deck database
+// (MtGDS, "The Deck of Many Things", July 2022). typical = 25th-75th percentile, seen = 5th-95th.
+const TYPE_RANGES = {
+  creature:     { typical: [18, 31], seen: [8, 40] },
+  instant:      { typical: [5, 13],  seen: [2, 24] },
+  sorcery:      { typical: [6, 12],  seen: [2, 18] },
+  artifact:     { typical: [7, 15],  seen: [3, 33] },
+  enchantment:  { typical: [5, 10],  seen: [2, 20] },
+  planeswalker: { typical: [0, 2],   seen: [0, 5] }
+};
+// Green / amber / red for one card type. Lands use the app's own land target (same thresholds as the mana base warnings).
+function typeHealth(key, count, mb) {
+  if (key === 'land' && mb) {
+    const d = count - mb.ideal;
+    const lo = mb.ideal - 1, hi = mb.ideal + 4;
+    if (d < -3 || d > 6) return { level: 'bad', lo, hi, target: mb.ideal, note: d < 0 ? `${-d} under target (${mb.ideal})` : `${d} over target (${mb.ideal})` };
+    if (d < -1 || d > 4) return { level: 'warn', lo, hi, target: mb.ideal, note: d < 0 ? `${-d} under target (${mb.ideal})` : `${d} over target (${mb.ideal})` };
+    return { level: 'good', lo, hi, target: mb.ideal, note: d === 0 ? `on target (${mb.ideal})` : `target ${mb.ideal}` };
+  }
+  const r = TYPE_RANGES[key];
+  if (!r) return null;
+  const [tl, th] = r.typical, [sl, sh] = r.seen;
+  if (count < sl || count > sh) return { level: 'bad', lo: tl, hi: th, note: count > sh ? `more than 95% of decks` : `fewer than 95% of decks` };
+  if (count < tl || count > th) return { level: 'warn', lo: tl, hi: th, note: count > th ? `above typical ${tl}–${th}` : `below typical ${tl}–${th}` };
+  return { level: 'good', lo: tl, hi: th, note: `typical ${tl}–${th}` };
+}
+const HEALTH_COLORS = { good: '#30d158', warn: '#ffb340', bad: '#ff453a' };
 const TYPE_COLORS = {
   creature: '#30d158', planeswalker: '#e8c06a', instant: '#0a84ff',
   sorcery: '#ff453a', enchantment: '#a78bfa', artifact: '#9a9ab0',
@@ -4712,7 +4753,11 @@ function renderDeckCharts() {
     const count = cardCount(deck.filter(c => c.type === t.key));
     if (count > 0) typeData.push({ key: t.key, label: t.label, count });
   }
-  const maxType = Math.max(...typeData.map(t => t.count), 1);
+  let mb = null;
+  try { mb = analyzeManaBase(); } catch (e) {}
+  typeData.forEach(t => { t.health = typeHealth(t.key, t.count, mb); });
+  // A fixed scale, so the typical-range band sits in the same place for every deck
+  const maxType = Math.max(45, ...typeData.map(t => t.count), ...typeData.map(t => t.health ? t.health.hi : 0));
 
   // Color identity
   const colorCounts = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0, multi: 0 };
@@ -4751,14 +4796,26 @@ function renderDeckCharts() {
       <div class="chart-card">
         <h4>Card Types</h4>
         <div class="type-breakdown">
-          ${typeData.map(t => `<div class="type-row">
+          ${typeData.map(t => { const h = t.health; const col = h ? HEALTH_COLORS[h.level] : '#6c6c84'; return `<div class="type-row${h ? ' health-' + h.level : ''}">
             <span class="type-row-label">${t.label}</span>
-            <div class="type-row-bar-wrap">
-              <div class="type-row-bar" style="width:${(t.count / maxType * 100)}%;background:${TYPE_COLORS[t.key] || 'var(--purple)'}"></div>
+            <div class="type-row-main">
+              <div class="type-row-bar-wrap">
+                ${h ? `<div class="type-row-band" style="left:${h.lo / maxType * 100}%;width:${Math.max(0.6, (h.hi - h.lo) / maxType * 100)}%"></div>` : ''}
+                ${h && h.target != null ? `<div class="type-row-target" style="left:${h.target / maxType * 100}%"></div>` : ''}
+                <div class="type-row-bar" style="width:${(t.count / maxType * 100)}%;background:${col}"></div>
+              </div>
+              ${h ? `<div class="type-row-note" style="color:${col}">${h.note}</div>` : ''}
             </div>
-            <span class="type-row-count">${t.count}</span>
-          </div>`).join('')}
+            <span class="type-row-count" style="color:${col}">${t.count}</span>
+          </div>`; }).join('')}
         </div>
+        <div class="type-legend">
+          <span><i style="background:${HEALTH_COLORS.good}"></i>In range</span>
+          <span><i style="background:${HEALTH_COLORS.warn}"></i>Outside typical</span>
+          <span><i style="background:${HEALTH_COLORS.bad}"></i>Unusual</span>
+          <span><i class="band"></i>Typical range</span>
+        </div>
+        <p class="type-source">Lands use this deck's target (average mana value and ramp). Other types compare with what most Commander decks run (EDHREC data). A themed deck can sit outside these ranges on purpose, e.g. lots of creatures in a tribal deck.</p>
       </div>
       <div class="chart-card">
         <h4>Color Identity</h4>

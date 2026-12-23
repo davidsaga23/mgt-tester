@@ -860,7 +860,7 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .ai-card-mini .ai-zoom-hint{position:absolute;bottom:2px;left:2px;background:rgba(0,0,0,.7);color:#fff;font-size:.55rem;padding:1px 4px;border-radius:4px;opacity:0;transition:opacity .2s;pointer-events:none}
 .ai-card-mini:hover .ai-zoom-hint{opacity:1}
 @media(hover:hover){
-.ai-card-hover-preview{position:fixed;z-index:9999;pointer-events:none;border-radius:12px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.6);transition:opacity .15s;opacity:0;width:250px}
+.ai-card-hover-preview{position:fixed;z-index:9999;pointer-events:none;border-radius:14px;overflow:hidden;box-shadow:0 12px 48px rgba(0,0,0,.7);transition:opacity .15s;opacity:0;width:312px;left:50%;top:50%;transform:translate(-50%,-50%)}
 .ai-card-hover-preview.visible{opacity:1}
 .ai-card-hover-preview img{width:100%;display:block;border-radius:12px}
 }
@@ -1961,6 +1961,18 @@ body.arena-open{overflow:hidden}
 .ar-zone-acts button{margin-top:0!important}
 .ar-zone-acts button.pick{background:var(--purple,#7c5cff);border-color:transparent;color:#fff;font-weight:700}
 .ar-zone-card.targetable img{box-shadow:0 0 0 2px #ff5fa2,0 0 18px rgba(255,95,162,.6)}
+
+.cov-sheet{max-width:760px;max-height:86vh;overflow-y:auto;text-align:left}
+.cov-deck{margin:10px 0 16px}.cov-deck h4{margin:0 0 6px;font-size:.95rem}
+.cov-sum{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.cov-pill{font-size:.7rem;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--surface-2)}
+.cov-pill.auto{background:rgba(48,209,88,.16);color:#5fe08a}.cov-pill.partial{background:rgba(255,179,64,.16);color:#ffc266}.cov-pill.manual{background:rgba(255,69,58,.16);color:#ff7a70}
+.cov-card{border:1px solid var(--line-2,rgba(255,255,255,.08));border-radius:10px;padding:6px 10px;margin:5px 0;background:var(--surface-2)}
+.cov-card summary{cursor:pointer;font-size:.82rem;font-weight:600}
+.cov-line{margin:6px 0 2px;font-size:.74rem}.cov-text{color:var(--text-muted);font-style:italic}.cov-what{margin-top:2px}
+.cov-open{display:block;margin:12px auto 0}
+
+body.arena-open .modal-overlay{z-index:9600}
 </style>
 </head>
 <body>
@@ -2760,6 +2772,8 @@ function manaHtml(text) {
   });
 }
 
+// {B}, {2}, {T} → mana symbol icons inside HTML that is already escaped
+function manaSyms(html) { return String(html || '').replace(/\{([0-9WUBRGCXTSEQ\/PH½∞]{1,8})\}/gi, m => manaHtml(m)); }
 function cardCount(cards) { return cards.reduce((s, c) => s + (c.qty || 1), 0); }
 
 function makeDeck(name, cards) {
@@ -7443,7 +7457,7 @@ function renderStrategy() {
 // ==================== TOAST ====================
 function showToast(msg) {
   const toast = document.getElementById('toast');
-  toast.textContent = msg;
+  if (/\{[^}]{1,8}\}/.test(String(msg))) toast.innerHTML = manaHtml(String(msg)); else toast.textContent = msg;
   toast.classList.add('show');
   setTimeout(() => toast.classList.remove('show'), 2000);
 }
@@ -11253,6 +11267,14 @@ function aiAbilityLines(card) {
 // Returns the effect text of a line if it triggers on this event, else null
 function aiTriggerEffect(event, line, card, ctx) {
   const self = aiSelfRe(card);
+  const ev = `(?:enters(?: the battlefield)?|attacks|blocks|dies|is put into a graveyard from the battlefield)`;
+  const multi = line.match(new RegExp(`^when(?:ever)? ${self} (${ev}(?:,? or ${ev})+), (.+)$`));
+  if (multi) {
+    const has = { etb: /enters/, attacks: /attacks/, dies: /dies|graveyard/, blocks: /blocks/ }[event];
+    if (!has || !has.test(multi[1])) return null;
+    if ((event === 'etb' || event === 'attacks' || event === 'dies') && ctx.card !== card) return null;
+    return multi[multi.length - 1];
+  }
   if (event === 'dies' || event === 'other-dies') {
     const om = line.match(new RegExp(`^whenever ${self} or another ([a-z ]+?) (?:you control )?(?:dies|is put into a graveyard from (?:play|the battlefield)), (.+)$`));
     if (om) {
@@ -11424,10 +11446,36 @@ function aiDamageT(t, n) {
 }
 
 // Turn effect text into concrete actions: [{desc, run}] or targeted [{desc, target, runOn}]
+// Split "X does A, does B, and does C" into "X does A. X does B. X does C." so each part is read.
+// In a 1v1 game "target opponent" can only be the one opponent, so it reads as "each opponent".
+const AI_VERBS = 'draws?|discards?|loses?|gains?|sacrifices?|mills?|creates?|returns?|puts?|exiles?|scry|scries|surveils?|shuffles?|reveals?|deals?|takes?';
+// The card a player would most happily lose: spare lands once they have enough, otherwise the cheapest spell
+function aiLeastUseful(who) {
+  const S = aiGame[who];
+  const landsOut = S.battlefield.filter(aiIsLand).length;
+  const landsInHand = S.hand.filter(aiIsLand).length;
+  const score = c => {
+    if (aiIsLand(c)) return landsOut + landsInHand >= 7 ? 0 : landsOut >= 5 ? 1.5 : 8;
+    if (c.isCommander) return 99;
+    const mv = aiCostValue(aiCostOf(c) || aiParseCost(''), 0);
+    return 2 + mv * 0.6 + (aiIsRemovalText(c) ? 3 : 0);
+  };
+  return [...S.hand].sort((a, b) => score(a) - score(b))[0];
+}
+function aiExpandSubjects(t) {
+  t = t.replace(/\btarget opponent\b/g, 'each opponent').replace(/ of their choice\b/g, '').replace(/ of (?:his or her|their) choosing\b/g, '');
+  return t.split(/(?<=\.)\s+/).map(sent => {
+    const m = sent.match(/^(each opponent|each player|target player|that player|you|defending player)\s+(.+)$/);
+    if (!m) return sent;
+    const parts = m[2].split(new RegExp(`(?:,\\s*(?:and\\s+|then\\s+)?|\\s+and\\s+|\\s+then\\s+)(?=(?:${AI_VERBS})\\b)`));
+    if (parts.length < 2) return sent;
+    return parts.map((p, i) => `${m[1]} ${p.replace(/[.,]\s*$/, '')}.`).join(' ');
+  }).join(' ');
+}
 function aiParseEffect(side, src, text, ctx) {
   ctx = ctx || {};
   const opp = aiOther(side);
-  const t = text.toLowerCase().replace(/\([^)]*\)/g, '');
+  const t = aiExpandSubjects(text.toLowerCase().replace(/\([^)]*\)/g, ''));
   const thenAt = t.search(/\.\s*then,? /);
   if (thenAt > 0 && !ctx.noSplit) {
     const first = aiParseEffect(side, src, t.slice(0, thenAt + 1), { ...ctx, noSplit: true });
@@ -11473,9 +11521,11 @@ function aiParseEffect(side, src, text, ctx) {
   if ((m = t.match(/\beach player draws (\w+) cards?/))) { const n = aiNum(m[1], ctx); add(`Each player draws ${n}`, () => { aiDraw(side, n); aiDraw(opp, n); }); }
   else if ((m = t.match(/\b(target player) draws (a|an|\w+) cards?/))) { const n = aiNum(m[2], ctx) || 1; push(aiTargeted(side, spec(m[1]), false, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} draws ${n}`, x => aiDraw(x.side, n), l => l.find(x => x.side === side))); }
   else if ((m = t.match(/\b(?:you )?draws? (a|an|\w+) cards?/)) && !/opponent draws/.test(t)) { const n = aiNum(m[1], ctx) || 1; add(`${W} draw${side === 'ai' ? 's' : ''} ${n} card${n === 1 ? '' : 's'}`, () => aiDraw(side, n)); }
-  const discard = (who, n) => { const S = aiGame[who]; for (let i = 0; i < n && S.hand.length; i++) { const c = S.hand.splice(Math.floor(Math.random() * S.hand.length), 1)[0]; S.graveyard.push(c); aiLogEntry(`  → ${aiNameOf(who)} discard${who === 'ai' ? 's' : ''} ${c.name}`); } };
-  if ((m = t.match(/\beach opponent discards (a|an|\w+) cards?/))) { const n = aiNum(m[1], ctx) || 1; add(`${O} discard${opp === 'ai' ? 's' : ''} ${n} at random`, () => discard(opp, n)); }
-  else if ((m = t.match(/\b(target (?:player|opponent)) discards (a|an|\w+) cards?/))) { const n = aiNum(m[2], ctx) || 1; push(aiTargeted(side, spec(m[1]), true, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} discards ${n} at random`, x => discard(x.side, n))); }
+  const atRandom = /discards? [^.]*at random/.test(t);
+  const discard = (who, n) => { const S = aiGame[who]; for (let i = 0; i < n && S.hand.length; i++) { const c = atRandom ? S.hand[Math.floor(Math.random() * S.hand.length)] : aiLeastUseful(who); aiRemove(S.hand, c); S.graveyard.push(c); aiLogEntry(`  → ${aiNameOf(who)} discard${who === 'ai' ? 's' : ''} ${c.name}${atRandom ? ' (at random)' : who === 'player' ? ' (least useful card chosen for you)' : ''}`); } };
+  const howDiscard = who => atRandom ? 'at random' : who === 'player' ? '(least useful chosen for you)' : '(their choice)';
+  if ((m = t.match(/\beach opponent discards (a|an|\w+) cards?/))) { const n = aiNum(m[1], ctx) || 1; add(`${O} discard${opp === 'ai' ? 's' : ''} ${n} ${howDiscard(opp)}`, () => discard(opp, n)); }
+  else if ((m = t.match(/\b(target (?:player|opponent)) discards (a|an|\w+) cards?/))) { const n = aiNum(m[2], ctx) || 1; push(aiTargeted(side, spec(m[1]), true, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} discards ${n} ${x ? howDiscard(x.side) : ''}`, x => discard(x.side, n))); }
   if ((m = t.match(/\b(target (?:player|opponent)) mills (\w+) cards?/))) {
     const n = aiNum(m[2], ctx);
     push(aiTargeted(side, spec(m[1]), true, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} mills ${n}`, x => { const S = aiGame[x.side]; S.graveyard.push(...S.library.splice(0, n)); }));
@@ -12128,6 +12178,7 @@ function aiPickOpponentDeck() {
         </div>
         <div class="ai-friend-info" id="aiFriendInfo">Ask your friend for the 8-character ID from their deck's Share button.</div>
       </div>
+      <button class="btn-sm cov-open" onclick="aiShowCoverage(['${escapeStr(String(activeDeck().id))}'${aiSelectedDeckId ? `,'${escapeStr(String(aiSelectedDeckId))}'` : ''}])">Check which cards the AI match automates</button>
       <div class="ai-btn-row" style="justify-content:center;margin-top:12px">
         <button class="ai-btn-danger" onclick="aiStartGame()" ${!aiSelectedDeckId || !aiDeckById(aiSelectedDeckId) ? 'disabled' : ''}>Start match</button>
         <button class="ai-btn-secondary" onclick="ptInit()">Cancel</button>
@@ -12661,8 +12712,13 @@ function aiOpponentChangeLife(d) { aiGame.ai.life += d; aiCheckState(); aiRender
 function aiCanAttack(card) {
   return aiIsCreature(card) && !card.tapped && (!card.summonSick || aiHasKw(card, 'haste')) && !aiHasKw(card, 'defender') && aiPT(card).power >= 0;
 }
+function aiCantBlock(card) {
+  const self = aiSelfRe(card);
+  return aiAbilityLines(card).some(l => new RegExp(`^${self} can't block\\.?$`).test(l));
+}
 function aiCanBlock(blocker, attacker) {
   if (!aiIsCreature(blocker) || blocker.tapped) return false;
+  if (aiCantBlock(blocker)) return false;
   if (aiUnblockable(attacker)) return false;
   if (aiHasKw(attacker, 'flying') && !aiHasKw(blocker, 'flying') && !aiHasKw(blocker, 'reach')) return false;
   return true;
@@ -13056,6 +13112,127 @@ function aiCardTile(c, opts) {
     ${o.hint ? `<span class="ai-zoom-hint">${o.hint}</span>` : ''}
     ${o.edit ? `<button class="ai-edit" onclick="event.stopPropagation();aiOpenCardSheet('${o.edit}','${c.uid}')" title="Counters and effects" aria-label="Counters and effects for ${escapeHtml(c.name)}">±</button>` : ''}
   </div>`;
+}
+
+// ---------- Card support check: what the AI match automates for each card ----------
+const AI_SUPPORTED_KW = ['flying', 'reach', 'deathtouch', 'lifelink', 'trample', 'haste', 'vigilance', 'first strike', 'double strike',
+  'menace', 'defender', 'indestructible', 'hexproof', 'shroud', 'flash', 'unblockable', "can't be blocked"];
+const AI_OTHER_KW = ['ward', 'equip', 'flashback', 'cycling', 'kicker', 'multikicker', 'prowess', 'convoke', 'delve', 'undying', 'persist', 'afflict', 'myriad', 'partner',
+  'protection', 'swampwalk', 'islandwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'landwalk', 'fear', 'intimidate', 'skulk', 'shadow', 'wither', 'infect', 'toxic', 'annihilator',
+  'cascade', 'storm', 'devoid', 'decayed', 'exploit', 'riot', 'ninjutsu', 'embalm', 'eternalize', 'unearth', 'escape', 'encore', 'blitz', 'dash', 'evoke', 'madness', 'morph', 'disguise',
+  'bestow', 'mutate', 'changeling', 'afterlife', 'amass', 'fabricate', 'mentor', 'training', 'exalted', 'extort', 'battle cry', 'bushido', 'flanking', 'rampage', 'provoke', 'champion',
+  'replicate', 'splice', 'buyback', 'retrace', 'jump-start', 'surge', 'spectacle', 'emerge', 'improvise', 'affinity', 'scavenge', 'dredge', 'transmute', 'channel', 'aftermath',
+  'backup', 'bargain', 'casualty', 'craft', 'discover', 'enlist', 'for mirrodin!', 'living weapon', 'reconfigure', 'squad', 'ravenous', 'read ahead', 'offspring', 'impending', 'gift'];
+const AI_TRIGGER_EVENTS = ['etb', 'attacks', 'dies', 'other-etb', 'other-dies', 'upkeep', 'end', 'you-attack', 'combat-damage', 'cast'];
+// Effect text → which sentences the engine turns into actions
+function aiCoverEffect(side, card, eff) {
+  const sentences = aiExpandSubjects(eff).split(/(?<=\.)\s+/).map(x => x.trim()).filter(Boolean);
+  const got = [], missed = [];
+  sentences.forEach(sn => {
+    let acts = [];
+    try { acts = aiParseEffect(side, card, sn, { noSplit: false }); } catch (e) {}
+    const real = acts.filter(a => !/not simulated/.test(a.desc));
+    if (real.length) got.push(...real.map(a => a.desc)); else missed.push(sn);
+  });
+  return { got, missed };
+}
+function aiCoverLine(card, line) {
+  const kwWords = line.split(/,\s*/).map(w => w.trim().replace(/\.$/, ''));
+  if (kwWords.every(w => AI_SUPPORTED_KW.includes(w))) return { status: 'auto', what: 'Keywords' };
+  if (kwWords.every(w => AI_OTHER_KW.includes(w.split(/[ —-]/)[0]) || AI_OTHER_KW.includes(w.replace(/ [{\d].*$/, ''))))
+    return { status: 'manual', what: `Keyword not simulated: ${kwWords.filter(w => !AI_SUPPORTED_KW.includes(w)).join(', ')}` };
+  if (/^\{t\}: add\b|^add \{/.test(line) || /^\{t\}, [^:]*: add\b/.test(line)) return { status: 'auto', what: 'Mana ability' };
+  if (/enters(?: the battlefield)? tapped/.test(line) && !/^when/.test(line)) {
+    const u = line.match(/tapped unless (.+?)\.?$/);
+    if (!u || /^you (control|have)/.test(u[1])) return { status: 'auto', what: 'Enters tapped rule' };
+    return { status: 'manual', what: 'Enters-tapped condition not understood' };
+  }
+  if (/^(when|whenever|at)\b/.test(line)) {
+    const ctx = { card, side: 'player', active: 'player', who: 'player' };
+    let eff = null;
+    for (const ev of AI_TRIGGER_EVENTS) { try { eff = aiTriggerEffect(ev, line, card, ev === 'other-etb' || ev === 'other-dies' ? { ...ctx, card: { name: '~other~', uid: 'x', tokenData: null } } : ev === 'cast' ? { ...ctx, card } : ctx); } catch (e) { eff = null; } if (eff) break; }
+    if (!eff && /enters (un)?tapped,/.test(line)) eff = line.replace(/^[^,]+,\s*/, '');
+    if (!eff) return { status: 'manual', what: 'Trigger condition not recognised (resolve by hand)' };
+    const { got, missed } = aiCoverEffect('player', card, eff);
+    if (!got.length) return { status: 'manual', what: 'Triggers, but the effect must be done by hand' };
+    return { status: missed.length ? 'partial' : 'auto', what: got.join('; '), missed };
+  }
+  if (/^[+−-]?\d+:|^[+−-]x:/.test(line)) return { status: 'manual', what: 'Planeswalker loyalty ability (not yet supported)' };
+  if (/^[^"]*?(\{[^}]+\}|\btap\b|sacrifice|pay|discard|exile|remove)[^"]*?: /.test(line.split('. ')[0]) && line.indexOf(':') < 70) return { status: 'manual', what: 'Activated ability (not yet supported)' };
+  if (/spells you cast cost \{\d+\} (less|more)|spells (?:your opponents cast|each opponent casts|cost) [^.]*\{\d+\} more/.test(line)) return { status: 'auto', what: 'Cost change' };
+  if (/^(.+?) (?:gets? [+-]\d+\/[+-]\d+|ha(?:ve|s) [a-z ,]+)\.?$/.test(line) && /(you|your opponents) control/.test(line) && !/until end of turn|^(enchanted|equipped|as long as|during)/.test(line)) return { status: 'auto', what: 'Ongoing buff' };
+  if (new RegExp(`^${aiSelfRe(card)} can't block\\.?$`).test(line)) return { status: 'auto', what: "Can't block" };
+  if (/^(enchanted|equipped)\b|^equip\b|^enchant\b/.test(line)) return { status: 'manual', what: 'Aura/Equipment (not yet supported)' };
+  if (aiIsInstant(card) || aiIsSorcery(card)) {
+    const { got, missed } = aiCoverEffect('player', card, line);
+    if (!got.length) return { status: 'manual', what: 'Spell effect must be done by hand' };
+    return { status: missed.length ? 'partial' : 'auto', what: got.join('; '), missed };
+  }
+  return { status: 'manual', what: 'Rule text not simulated' };
+}
+function aiCoverSandbox(fn) {
+  const real = aiGame;
+  if (!real) {
+    const side = () => ({ battlefield: [], graveyard: [], hand: [], library: [], exile: [], commandZone: [], life: 40, pool: {}, cmdDamage: {}, identity: [] });
+    aiGame = { player: side(), ai: side(), stack: [], log: [], fx: [], reminders: [], turn: 1, activePlayer: 'player', step: 'main1', phase: 'playing', sandbox: true };
+  }
+  try { return fn(); } finally { if (!real) aiGame = null; }
+}
+function aiCoverCard(card) { return aiCoverSandbox(() => aiCoverCardInner(card)); }
+function aiCoverCardInner(card) {
+  if (!aiData(card)) return { name: card.name, status: 'unknown', lines: [] };
+  const lines = aiAbilityLines(card).filter(l => !/^(flavor|—)/.test(l));
+  if (!lines.length) return { name: card.name, status: 'auto', lines: [], vanilla: true };
+  const res = lines.map(l => ({ line: l, ...aiCoverLine(card, l) }));
+  const st = res.every(r => r.status === 'auto') ? 'auto' : res.some(r => r.status === 'auto' || r.status === 'partial') ? 'partial' : 'manual';
+  return { name: card.name, status: st, lines: res };
+}
+async function aiCoverageReport(deckIds) {
+  const decks = deckIds.map(id => aiDeckById(id) || state.decks.find(d => String(d.id) === String(id))).filter(Boolean);
+  const names = [...new Set(decks.flatMap(d => d.cards.filter(c => !c.isBasic && !/^(swamp|island|forest|mountain|plains|wastes)$/i.test(c.name)).map(c => c.name)))];
+  try { await getCards(names); } catch (e) {}
+  return decks.map(d => {
+    const seen = new Set();
+    const cards = d.cards.filter(c => !/^(swamp|island|forest|mountain|plains|wastes)$/i.test(c.name) && !seen.has(c.name) && seen.add(c.name))
+      .map(c => aiCoverCard({ name: c.name, uid: 'cov' }));
+    return { deck: d.name, cards };
+  });
+}
+const COV_LABEL = { auto: '✅ Automatic', partial: '🟡 Partly automatic', manual: '✋ By hand', unknown: '⏳ Card text not loaded' };
+let aiCovLast = null;
+async function aiShowCoverage(deckIds) {
+  document.getElementById('aiCov')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'aiCov';
+  ov.className = 'ai-mana-chooser';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet cov-sheet"><div class="loading">Checking every card…</div></div>`;
+  document.body.appendChild(ov);
+  const report = await aiCoverageReport(deckIds);
+  aiCovLast = report;
+  const order = { manual: 0, partial: 1, unknown: 2, auto: 3 };
+  const body = report.map(r => {
+    const n = k => r.cards.filter(c => c.status === k).length;
+    const cards = [...r.cards].sort((a, b) => order[a.status] - order[b.status] || a.name.localeCompare(b.name));
+    return `<div class="cov-deck"><h4>${escapeHtml(r.deck)}</h4>
+      <div class="cov-sum"><span class="cov-pill auto">${n('auto')} automatic</span><span class="cov-pill partial">${n('partial')} partly</span><span class="cov-pill manual">${n('manual')} by hand</span>${n('unknown') ? `<span class="cov-pill">${n('unknown')} not loaded</span>` : ''}</div>
+      ${cards.filter(c => c.status !== 'auto').map(c => `<details class="cov-card ${c.status}"><summary><span>${COV_LABEL[c.status].split(' ')[0]}</span> ${escapeHtml(c.name)}</summary>
+        ${c.lines.filter(l => l.status !== 'auto' || (l.missed && l.missed.length)).map(l => `<div class="cov-line"><div class="cov-text">“${manaHtml(l.line)}”</div><div class="cov-what">${manaHtml(l.what)}${l.missed && l.missed.length ? ` · <b>Not done:</b> ${escapeHtml(l.missed.join(' '))}` : ''}</div></div>`).join('')}
+      </details>`).join('')}
+      <details class="cov-card auto"><summary><span>✅</span> ${n('auto')} cards fully automatic</summary><div class="cov-line cov-what">${cards.filter(c => c.status === 'auto').map(c => escapeHtml(c.name)).join(', ')}</div></details>
+    </div>`;
+  }).join('');
+  ov.querySelector('.cov-sheet').innerHTML = `<div class="cs-name">Card support check</div>
+    <p class="cs-hint" style="margin:4px 0 12px">What the AI match does by itself for each card. “By hand” cards still work: use the trigger reminders, the ☰ menu and the graveyard buttons. Copy the report and send it to keep improving the engine.</p>
+    ${body}
+    <div class="ai-btn-row" style="justify-content:center;margin-top:12px"><button class="ai-btn-danger" onclick="aiCopyCoverage()">Copy report</button><button class="ai-btn-secondary" onclick="document.getElementById('aiCov')?.remove()">Close</button></div>`;
+}
+function aiCoverageText() {
+  return (aiCovLast || []).map(r => [`# ${r.deck}`, ...r.cards.filter(c => c.status !== 'auto').map(c => `- ${c.name} [${c.status}]\n` + c.lines.filter(l => l.status !== 'auto' || (l.missed && l.missed.length)).map(l => `    "${l.line}" -> ${l.what}${l.missed && l.missed.length ? ' | not done: ' + l.missed.join(' ') : ''}`).join('\n'))].join('\n')).join('\n\n');
+}
+function aiCopyCoverage() {
+  const txt = aiCoverageText();
+  (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => showToast('Report copied')).catch(() => { prompt('Copy the report:', txt); });
 }
 
 // ---------- Visual effects: who hit what, what died, life changes ----------
@@ -13485,11 +13662,11 @@ function arCenter() {
         <div class="ar-card-in">${p.token ? `<div class="tk-face c-B"><span class="tk-word">Token</span><b>${escapeHtml(p.name)}</b></div>` : `<img src="${cardImageUrl(p.name, 'normal')}" alt="${escapeHtml(p.name)}" onerror="imgRetry(this)">`}</div>
         <small>${escapeHtml(arCap(p.note))}</small></div>`).join('')}</div></div>`);
   }
-  (g.reminders || []).forEach((r, i) => parts.push(`<div class="ar-trigger"><div class="ar-trigger-body"><b>${escapeHtml(r.label)} · ${escapeHtml(r.name)}</b><span>${escapeHtml(arCap(r.text))}</span>
-    ${r.actions && r.actions.length ? `<small>Apply will: ${escapeHtml(r.actions.map(a => a.desc).join('; '))}</small>` : '<small>Resolve this by hand (life, ±, tokens).</small>'}</div>
+  (g.reminders || []).forEach((r, i) => parts.push(`<div class="ar-trigger"><div class="ar-trigger-body"><b>${escapeHtml(r.label)} · ${escapeHtml(r.name)}</b><span>${manaHtml(arCap(r.text))}</span>
+    ${r.actions && r.actions.length ? `<small>Apply will: ${manaHtml(r.actions.map(a => a.desc).join('; '))}</small>` : '<small>Resolve this by hand (life, ±, tokens).</small>'}</div>
     <div class="ar-trigger-btns">${r.actions && r.actions.length ? `<button class="go" onclick="aiApplyReminder(${i})">Apply</button>` : ''}${/token|amass/i.test(r.text) ? `<button onclick="aiOpenTokenSheet()">Tokens…</button>` : ''}<button onclick="aiDismissReminder(${i})">${r.actions && r.actions.length ? 'Skip' : 'Done'}</button></div></div>`));
   const a = arActions();
-  if (a.hint) parts.push(`<div class="ar-hint">${a.hint}</div>`);
+  if (a.hint) parts.push(`<div class="ar-hint">${manaSyms(a.hint)}</div>`);
   return parts.join('');
 }
 
@@ -13540,7 +13717,7 @@ function aiRender() {
     ${arLogOpen ? `<aside class="ar-log"><div class="ar-log-head">Game log <button onclick="arLogOpen=false;aiRender()">✕</button></div>
       <div class="ar-log-body" id="aiLogBox">${aiGame.log.slice(-120).map(l => {
         const cls = /^(AI|  →)/.test(l.msg) ? 'log-ai' : /^You/.test(l.msg) ? 'log-you' : /^Turn/.test(l.msg) ? 'log-turn' : '';
-        return `<div class="log-entry ${cls}">${escapeHtml(l.msg)}</div>`;
+        return `<div class="log-entry ${cls}">${manaHtml(l.msg)}</div>`;
       }).join('')}</div></aside>` : ''}`;
   const lb = document.getElementById('aiLogBox');
   if (lb) lb.scrollTop = lb.scrollHeight;
@@ -13566,8 +13743,8 @@ function arFocusView() {
   return `<div class="ar-focus" onclick="arSelHand=null;aiRender()">
     <div class="ar-focus-in" onclick="event.stopPropagation()">
       <img src="${cardImageUrl(c.name, 'normal')}" alt="${escapeHtml(c.name)}" onerror="imgRetry(this)">
-      <div class="ar-focus-name">${escapeHtml(c.name)}${cost && !aiIsLand(c) ? ` <span>${aiCostText(cost, 0, aiExtraCost('player', c, 'hand'))}</span>` : ''}</div>
-      ${why ? `<div class="ar-focus-why">${escapeHtml(why)}</div>` : ''}
+      <div class="ar-focus-name">${escapeHtml(c.name)}${cost && !aiIsLand(c) ? ` <span>${manaSyms(aiCostText(cost, 0, aiExtraCost('player', c, 'hand')))}</span>` : ''}</div>
+      ${why ? `<div class="ar-focus-why">${manaHtml(why)}</div>` : ''}
       <div class="ar-focus-btns">
         <button class="ar-small" onclick="arSelHand=null;aiRender()">Cancel</button>
         <button class="ar-small" onclick="showCard('${escapeStr(c.name)}','hand')">Details</button>
@@ -13716,6 +13893,7 @@ function arMenu(e) {
     aiCanAct() ? item('Draw a card (effect)', 'aiPlayerDrawCard()') : '',
     aiCanAct() ? item('Scan a physical card', 'aiScanCard()') : '',
     item('Game log', 'arLogOpen=true;aiRender()'),
+    item('Card support check', `aiShowCoverage(['${escapeStr(String(aiGame.playerDeckId || activeDeck().id))}','${escapeStr(String(aiSelectedDeckId))}'])`),
     item('Back to the app (match keeps going)', 'arShow(false)'),
     '<div class="menu-sep"></div>',
     item('Concede and end match', 'aiEndGame()', true)
@@ -13791,14 +13969,10 @@ document.addEventListener('keydown', e => {
   document.addEventListener('mouseover', function (e) {
     if (isTouch || !hoverEl) return;
     const card = cardOf(e);
-    if (!card || !card.closest('#ptContent, #arena') || card.classList.contains('face-down')) return;
+    if (!card || !card.closest('#ptContent, #arena, #arZone, #arGyPick, .ai-mana-chooser') || card.classList.contains('face-down')) return;
     hoverEl.querySelector('img').src = cardImageUrl(card.dataset.cardName, 'normal');
-    const r = card.getBoundingClientRect();
-    let left = r.right + 12, top = r.top;
-    if (left + 260 > window.innerWidth) left = r.left - 262;
-    if (top + 350 > window.innerHeight) top = window.innerHeight - 360;
-    hoverEl.style.left = Math.max(8, left) + 'px';
-    hoverEl.style.top = Math.max(8, top) + 'px';
+    // Centered on screen, 25% bigger than before; shrinks to fit short windows
+    hoverEl.style.width = Math.min(312, Math.floor((window.innerHeight - 40) / 1.396)) + 'px';
     hoverEl.classList.add('visible');
   });
   document.addEventListener('mouseout', function (e) {
@@ -13811,7 +13985,7 @@ document.addEventListener('keydown', e => {
   let lpTimer = null, lpFired = false;
   document.addEventListener('touchstart', function (e) {
     const card = cardOf(e);
-    if (!card || !card.closest('#ptContent, #arena') || card.classList.contains('face-down')) return;
+    if (!card || !card.closest('#ptContent, #arena, #arZone, #arGyPick, .ai-mana-chooser') || card.classList.contains('face-down')) return;
     lpFired = false;
     lpTimer = setTimeout(() => { lpFired = true; showCard(card.dataset.cardName, 'ai-preview'); }, 500);
   }, { passive: true });

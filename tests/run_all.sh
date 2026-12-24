@@ -14,7 +14,8 @@ trap 'kill $SRV 2>/dev/null' EXIT
 sleep 1
 SUITES=("$@")
 if [ ${#SUITES[@]} -eq 0 ]; then
-  SUITES=(game_test.py combat_test.py counters_test.py trig_test.py static_test.py x_test.py mill_test.py target_test.py friend_test.py sac_test.py stack_test.py gy_test.py cov_test.py precon_test.py types_test.py zoom_test.py fx_test.py report_test.py collection_test.py music_test.py ui_card_test.py mobile_ui_test.py tap_test.py carousel_test.py import_link_test.py ability_test.py rules2_test.py cast2_test.py rules3_test.py ai_judgement_test.py smart_opponent_test.py rules4_test.py soak.py)
+  # Every *_test.py in this folder runs automatically (game_test first, the long soak last), so new tests are never left out
+  SUITES=(game_test.py $(ls *_test.py | grep -v "^game_test.py$" | sort) soak.py)
 fi
 FAILED=()
 for s in "${SUITES[@]}"; do

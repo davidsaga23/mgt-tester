@@ -8,6 +8,7 @@ Owner: David (GitHub `davidsaga23`). He is not a programmer: explain results in 
 - `api/*.php`: PHP + MySQL backend on cPanel. `api/config.php` is generated at deploy from GitHub secrets. Never commit it.
 - `sw.js`: service worker. Bump `CACHE_NAME` (`mtg-kb-vN`) on every front-end deploy so installed apps refresh.
 - `tests/`: Playwright suites for the AI match. Run `tests/run_all.sh` (all) or `tests/run_all.sh x_test.py` (one).
+  Every `tests/*_test.py` file is picked up automatically (no list to maintain).
   They seed fake card data (`SEED_JS` in `tests/game_test.py`), because Scryfall may be unreachable from the sandbox.
   Needs `pip install playwright --break-system-packages && playwright install chromium` on a fresh machine.
 

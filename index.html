@@ -2030,6 +2030,32 @@ body.arena-open .modal-overlay{z-index:9600}
 
 .mana-fb{display:inline-flex;align-items:center;justify-content:center;width:1.15em;height:1.15em;border-radius:50%;font-size:.78em;font-weight:800;line-height:1;vertical-align:-.15em;margin:0 1px;color:#111;background:#cac5c0;box-shadow:0 1px 0 rgba(0,0,0,.6)}
 .mana-fb-W{background:#f8f6d8}.mana-fb-U{background:#c1d7e9}.mana-fb-B{background:#bab1ab}.mana-fb-R{background:#e49977}.mana-fb-G{background:#a3c095}.mana-fb-C{background:#ccc2c0}.mana-fb-N{background:#cac5c0}
+
+/* Automation badges */
+.ar-auto{position:absolute;top:-7px;left:-7px;z-index:5;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.66rem;font-weight:900;line-height:1;cursor:pointer;border:1px solid rgba(0,0,0,.45);box-shadow:0 2px 6px rgba(0,0,0,.5);padding:0}
+.ar-auto-auto{background:#30d158;color:#032611}.ar-auto-partial{background:#ffb340;color:#2b1700}.ar-auto-manual{background:#ff6b5e;color:#2a0300}
+.ar-hcard .ar-auto{top:4px;left:4px}
+.ar-chip-auto{color:#5fe08a}.ar-chip-partial{color:#ffc266}.ar-chip-manual{color:#ff8a80}
+@media(max-width:760px){.ar-auto{width:16px;height:16px;font-size:.55rem;top:-5px;left:-5px}.ar-hcard .ar-auto{top:3px;left:3px}}
+/* Trigger carousel */
+.ar-trig-wrap{width:100%;max-width:820px;background:rgba(16,14,10,.95);border:1px solid rgba(255,176,46,.45);border-radius:18px;padding:10px 10px 8px;box-shadow:0 16px 44px rgba(0,0,0,.6)}
+.ar-trig-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 8px}
+.ar-trig-head b{color:#ffb02e;font-size:.9rem;display:block}
+.ar-trig-head span{font-size:.7rem;color:rgba(255,255,255,.6)}
+.ar-trig-head button{border:none;border-radius:999px;padding:7px 12px;font-weight:800;font-size:.72rem;background:#ff8a1f;color:#1a0d00;cursor:pointer;white-space:nowrap}
+.ar-trig-row{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 6px;-webkit-overflow-scrolling:touch}
+.ar-trig-row .ar-trigger{flex:0 0 min(280px,82%);scroll-snap-align:start;flex-direction:column;align-items:stretch;gap:6px;max-width:none;width:auto;background:rgba(36,30,14,.95)}
+.ar-trig-row .ar-trigger.st-auto{border-color:rgba(48,209,88,.55)}.ar-trig-row .ar-trigger.st-partial{border-color:rgba(255,179,64,.7)}.ar-trig-row .ar-trigger.st-manual{border-color:rgba(255,107,94,.6)}
+.ar-trig-top{display:flex;gap:8px;align-items:center}
+.ar-trig-top img{width:42px;aspect-ratio:488/680;border-radius:4px;object-fit:cover;background:#24242e;cursor:pointer}
+.ar-trig-top b{display:block;font-size:.68rem;color:#ffb02e;text-transform:uppercase;letter-spacing:.04em}
+.ar-trig-top span{display:block;font-weight:800;font-size:.84rem}
+.ar-trig-top em{font-style:normal;font-size:.66rem;font-weight:800}
+.ar-trig-text{font-size:.76rem;line-height:1.35;color:rgba(255,255,255,.88)}
+.ar-trig-will{font-size:.7rem;line-height:1.35;color:rgba(255,255,255,.62)}
+.ar-trig-will i{color:#ffc266;font-style:normal}
+.ar-trig-row .ar-trigger-btns{flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:760px){.ar-trig-row .ar-trigger{flex-basis:84%}.ar-trig-head span{display:block}}
 </style>
 </head>
 <body>
@@ -6636,7 +6662,11 @@ async function showCard(name, context, keepNav) {
       </select>
     </div>`;
   }
-  if (aiGame && document.body.classList.contains('arena-open')) actions += `<button class="btn-secondary" onclick="closeModal();aiReportCard('${n}','','card view')">Didn't work? Send to Claude</button>`;
+  if (aiGame && document.body.classList.contains('arena-open')) {
+    const auto = aiCardAuto(name);
+    if (auto) actions += `<button class="btn-secondary" onclick="closeModal();arAutoInfo('${n}')">${{ auto: '✓ Automatic in matches', partial: '◐ Partly automatic: see what', manual: '✋ By hand: see what' }[auto.status] || 'How matches handle it'}</button>`;
+    actions += `<button class="btn-secondary" onclick="closeModal();aiReportCard('${n}','','card view')">Didn't work? Send to Claude</button>`;
+  }
   actions += `<button class="btn-secondary" onclick="closeModal()">Close</button>`;
   document.getElementById('modalActions').innerHTML = actions;
 
@@ -11822,7 +11852,10 @@ function aiFireTriggers(event, side, ctx) {
     for (const line of aiAbilityLines(src)) {
       const eff = aiTriggerEffect(event, line, src, ctx);
       if (!eff) continue;
-      const acts = aiParseEffect(side, src, eff, ctx);
+      // "Intervening if" (rule 603.4): checked when it would trigger, and again when it resolves
+      const iff = eff.match(/^if (you (?:control|have) .+?), (.+)$/);
+      if (iff && !aiEntryConditionMet(iff[1], null, side)) { aiLogEntry(`${side === 'ai' ? "AI's " : 'Your '}${src.name} doesn't trigger: ${iff[1]} is not true`); continue; }
+      const acts = aiParseEffect(side, src, iff ? iff[2] : eff, ctx);
       if (side === 'ai') {
         aiLogEntry(`AI's ${src.name} triggers (${label.toLowerCase()}): ${arCap(eff)}`);
         if (acts.length) aiRunActions(acts);
@@ -11830,7 +11863,7 @@ function aiFireTriggers(event, side, ctx) {
         aiRememberAIPlay(src, `${label}: ${eff}`);
       } else {
         aiGame.reminders = aiGame.reminders || [];
-        aiGame.reminders.push({ label, name: src.name, text: eff, actions: acts });
+        aiGame.reminders.push({ label, name: src.name, text: eff, actions: acts, src, ctx: { ...ctx } });
         aiLogEntry(`${label}: your ${src.name} triggers. ${arCap(eff)}`);
       }
     }
@@ -11846,15 +11879,40 @@ function aiOfferSpellEffect(card) {
   // Only spells the engine can't read fall back to a "resolve by hand" reminder.
   if (acts.length) { aiLogEntry(`${card.name} resolves`); aiRunActions(acts, null, card.name); return; }
   aiGame.reminders = aiGame.reminders || [];
-  aiGame.reminders.push({ label: 'Spell', name: card.name, text, actions: acts });
+  aiGame.reminders.push({ label: 'Spell', name: card.name, text, actions: acts, src: card, ctx: {} });
 }
-function aiApplyReminder(i) {
+// Re-read a waiting trigger against the board as it is now (counts, targets, "if" conditions)
+function aiReminderFresh(r) {
+  let eff = r.text || '';
+  const iff = eff.match(/^if (.+?), (.+)$/);
+  if (iff && /^you (control|have)\b/.test(iff[1])) {
+    if (!aiEntryConditionMet(iff[1], null, 'player')) return { acts: [], dead: true, status: 'auto', why: `Its condition ("if ${iff[1]}") is no longer true, so it does nothing.` };
+    eff = iff[2];
+  }
+  let acts = r.actions || [];
+  try { acts = aiParseEffect('player', r.src || { name: r.name, uid: 'rem' }, eff, r.ctx || {}); } catch (e) {}
+  let status = acts.length ? 'auto' : 'manual';
+  try { const cov = aiCoverEffect('player', r.src || { name: r.name, uid: 'rem' }, eff); if (acts.length && cov.missed.length) status = 'partial'; r.missed = cov.missed; } catch (e) {}
+  return { acts, status, dead: false };
+}
+function aiApplyReminder(i, onDone) {
   const r = aiGame.reminders[i];
-  if (!r) return;
+  if (!r) { if (onDone) onDone(); return; }
   aiGame.reminders.splice(i, 1);
-  aiLogEntry(`You resolve ${r.name}`);
-  aiRunActions(r.actions, null, r.name);
+  const f = aiReminderFresh(r);
+  if (f.dead) { aiLogEntry(`${r.name}: ${f.why}`); aiRender(); if (onDone) onDone(); return; }
+  aiLogEntry(`You resolve ${r.name}${f.status === 'partial' ? ' (part of it by hand)' : ''}`);
+  aiRunActions(f.acts.length ? f.acts : r.actions, onDone || null, r.name);
   aiRender();
+}
+// Resolve every automatic trigger left to right; by-hand ones stay for you
+function aiApplyAllReminders() {
+  const next = () => {
+    const i = (aiGame.reminders || []).findIndex(r => { const f = aiReminderFresh(r); return f.dead || f.acts.length; });
+    if (i < 0 || aiGame.over) { aiRender(); return; }
+    aiApplyReminder(i, next);
+  };
+  next();
 }
 // Opponent's plays this turn, shown big in the middle of the board (like Arena's reveal)
 function aiRememberAIPlay(card, note) {
@@ -13316,7 +13374,11 @@ function aiCoverageDid(name) {
   for (const r of aiCovLast || []) { const c = r.cards.find(x => x.name === name); if (c) return c.lines.filter(l => l.status !== 'auto' || (l.missed && l.missed.length)).map(l => `"${l.line}" -> ${l.what}${l.missed && l.missed.length ? ' | not done: ' + l.missed.join(' ') : ''}`).join('\n'); }
   return '';
 }
-function aiReportCoverageCard(name) { aiReportCard(name, 'Support check: ' + aiCoverageDid(name), 'support check'); }
+function aiReportCoverageCard(name) {
+  let did = aiCoverageDid(name);
+  if (!did) { const info = aiCardAuto(name); if (info) did = info.lines.filter(l => l.status !== 'auto' || (l.missed && l.missed.length)).map(l => `"${l.line}" -> ${l.what}`).join('\n'); }
+  aiReportCard(name, 'Support check: ' + did, 'support check');
+}
 async function aiSendAllCoverage() {
   if (!auth || !auth.token) { showToast('Sign in first (More → Sign in) to send cards to Claude'); return; }
   // More than a handful of gaps: one bulk request; the server groups them into batch issues
@@ -13770,11 +13832,48 @@ function arPerm(side, c) {
   const click = side === 'player' ? `arCardTap('${c.uid}',()=>arClickOwn('${c.uid}'))` : `arClickOpp('${c.uid}')`;
   return `<div class="${cls.filter(Boolean).join(' ')}" data-uid="${c.uid}" ${c.tokenData ? '' : `data-card-name="${escapeHtml(c.name)}"`} onclick="${click}" ${!AR_TOUCH ? `oncontextmenu="event.preventDefault();${c.tokenData ? '' : `showCard('${escapeStr(c.name)}','ai-preview')`}"` : ''}>
     <div class="ar-card-in">${arFace(c, 'normal')}</div>
-    ${arChips(c)}${pt}
+    ${arChips(c)}${pt}${arAutoBadge(c)}
     ${c.summonSick && creature && !aiHasKw(c, 'haste') ? '<span class="ar-sick" title="Summoning sick">zz</span>' : ''}
     ${kws.length ? `<span class="ar-kws">${kws.map(k => `<i title="${k}">${{ flying: '🪽', deathtouch: '☠', lifelink: '♥', trample: '⇶', menace: '⚠', vigilance: '👁', haste: '»', 'first strike': '⚔', 'double strike': '⚔⚔', indestructible: '⛨', reach: '⤒' }[k]}</i>`).join('')}</span>` : ''}
     ${aiGame.over ? '' : `<button class="ar-edit" onclick="event.stopPropagation();aiOpenCardSheet('${side}','${c.uid}')" title="Counters and effects" aria-label="Counters and effects">±</button>`}
   </div>`;
+}
+// ---------- Automation badges: does the match do this card's text by itself? ----------
+const aiAutoCache = new Map();
+function aiCardAuto(name) {
+  if (aiAutoCache.has(name)) return aiAutoCache.get(name);
+  if (!aiData({ name })) return null;
+  const r = aiCoverCard({ name, uid: 'cov' });
+  const info = { status: r.status, lines: r.lines || [], meaningful: r.status !== 'auto' || (r.lines || []).some(l => !/^(Keywords|Mana ability|Enters tapped rule|Can't block)$/.test(l.what)) };
+  aiAutoCache.set(name, info);
+  return info;
+}
+function arAutoOn() { try { return localStorage.getItem('mtg_auto_badges') !== 'off'; } catch (e) { return true; } }
+function arToggleAutoBadges() { try { localStorage.setItem('mtg_auto_badges', arAutoOn() ? 'off' : 'on'); } catch (e) {} aiRender(); showToast(arAutoOn() ? 'Automation badges on' : 'Automation badges off'); }
+const AR_AUTO = { auto: ['✓', 'Automatic: the match does this card\'s text'], partial: ['◐', 'Partly automatic: some text is done by hand'], manual: ['✋', 'By hand: the match does not do this card\'s text yet'] };
+function arAutoBadge(c) {
+  if (!arAutoOn() || !c || c.tokenData) return '';
+  const info = aiCardAuto(c.name);
+  if (!info || info.status === 'unknown' || (info.status === 'auto' && !info.meaningful)) return '';
+  const [sym, tip] = AR_AUTO[info.status];
+  return `<button class="ar-auto ar-auto-${info.status}" title="${tip}" aria-label="${tip}" onclick="event.stopPropagation();arAutoInfo('${escapeStr(c.name)}')">${sym}</button>`;
+}
+function arAutoInfo(name) {
+  const info = aiCardAuto(name);
+  document.getElementById('arAutoPop')?.remove();
+  if (!info) { showToast('Card text not loaded yet'); return; }
+  const ov = document.createElement('div');
+  ov.id = 'arAutoPop';
+  ov.className = 'ai-mana-chooser';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const ic = { auto: '✓', partial: '◐', manual: '✋' };
+  ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet" style="max-width:520px;text-align:left">
+    <div class="cs-name">${escapeHtml(name)}</div>
+    <p class="cs-hint" style="margin:4px 0 10px"><b class="ar-chip-${info.status}">${AR_AUTO[info.status][1].split(':')[0]}</b> in AI matches</p>
+    ${info.lines.map(l => `<div class="cov-line"><div class="cov-text">${ic[l.status] || '·'} “${manaHtml(l.line)}”</div><div class="cov-what">${manaHtml(l.what)}${l.missed && l.missed.length ? ` · <b>By hand:</b> ${manaHtml(l.missed.join(' '))}` : ''}</div></div>`).join('') || '<p class="cs-hint">No rules text: nothing to automate.</p>'}
+    ${info.status !== 'auto' ? `<p class="cs-hint" style="margin-top:10px">By hand means: use the life buttons, + Token, the ☰ menu, or the card's ± button.</p>` : ''}
+    <div class="ai-btn-row" style="justify-content:center;margin-top:12px">${info.status !== 'auto' ? `<button class="ai-btn-danger" onclick="document.getElementById('arAutoPop')?.remove();aiReportCoverageCard('${escapeStr(name)}')">Send to Claude</button>` : ''}<button class="ai-btn-secondary" onclick="document.getElementById('arAutoPop')?.remove()">Close</button></div></div>`;
+  document.body.appendChild(ov);
 }
 // Identical untapped lands stack into one pile with a count, like Arena
 function arLandGroups(list) {
@@ -13847,7 +13946,7 @@ function arHand() {
     const sel = arSelHand === c.uid;
     return `<div class="ar-hcard${playable ? ' playable' : ''}${sel ? ' selected' : ''}${discard ? ' discard' : ''}" style="--r:${rot}deg;--y:${lift}px;--i:${i}" data-uid="${c.uid}" data-card-name="${escapeHtml(c.name)}"
       onclick="arClickHand('${c.uid}')" ${!AR_TOUCH ? `oncontextmenu="event.preventDefault();showCard('${escapeStr(c.name)}','hand')"` : ''}>
-      <div class="ar-card-in">${arFace(c, 'normal')}</div>
+      <div class="ar-card-in">${arFace(c, 'normal')}</div>${arAutoBadge(c)}
     </div>`;
   }).join('');
 }
@@ -13940,9 +14039,23 @@ function arCenter() {
         <div class="ar-card-in">${p.token ? `<div class="tk-face c-B"><span class="tk-word">Token</span><b>${escapeHtml(p.name)}</b></div>` : `<img src="${cardImageUrl(p.name, 'normal')}" alt="${escapeHtml(p.name)}" onerror="imgRetry(this)">`}</div>
         <small>${manaHtml(arCap(p.note))}</small></div>`).join('')}</div></div>`);
   }
-  (g.reminders || []).forEach((r, i) => parts.push(`<div class="ar-trigger"><div class="ar-trigger-body"><b>${escapeHtml(r.label)} · ${escapeHtml(r.name)}</b><span>${manaHtml(arCap(r.text))}</span>
-    ${r.actions && r.actions.length ? `<small>Apply will: ${manaHtml(r.actions.map(a => a.desc).join('; '))}</small>` : '<small>Resolve this by hand (life, ±, tokens).</small>'}</div>
-    <div class="ar-trigger-btns">${r.actions && r.actions.length ? `<button class="go" onclick="aiApplyReminder(${i})">Apply</button>` : ''}${/token|amass/i.test(r.text) ? `<button onclick="aiOpenTokenSheet()">Tokens…</button>` : ''}<button onclick="aiDismissReminder(${i})">${r.actions && r.actions.length ? 'Skip' : 'Done'}</button><button class="rep" title="Send this card to Claude so the engine learns it" onclick="aiReportCard('${escapeStr(r.name)}', ${escapeHtml(JSON.stringify((r.actions && r.actions.length ? 'Apply would: ' + r.actions.map(a => a.desc).join('; ') : 'No automatic effect; resolve by hand')))}, 'trigger reminder')">Report</button></div></div>`));
+  if ((g.reminders || []).length) {
+    const rs = g.reminders.map(r => ({ r, f: aiReminderFresh(r) }));
+    const nAuto = rs.filter(x => x.f.dead || x.f.acts.length).length;
+    const chip = { auto: ['Automatic', 'auto'], partial: ['Partly automatic', 'partial'], manual: ['By hand', 'manual'] };
+    parts.push(`<div class="ar-trig-wrap"><div class="ar-trig-head"><div><b>${rs.length === 1 ? 'Your trigger' : `${rs.length} triggers waiting`}</b>${rs.length > 1 ? '<span>Pick which resolves first. The others update to the new board.</span>' : ''}</div>
+      ${nAuto > 1 ? `<button onclick="aiApplyAllReminders()">Resolve all automatic</button>` : ''}</div>
+      <div class="ar-trig-row">${rs.map(({ r, f }, i) => {
+        const [lab, cls] = f.dead ? ['Condition not met', 'manual'] : chip[f.status];
+        const will = f.dead ? f.why : f.acts.length ? `Will do: ${f.acts.map(a => a.desc).join('; ')}${f.status === 'partial' && r.missed && r.missed.length ? `<br><i>By hand: ${r.missed.join(' ')}</i>` : ''}` : 'Do this by hand: life ±, tokens, ☰ menu or the card\'s ± button. Then tap Done.';
+        return `<div class="ar-trigger st-${cls}">
+          <div class="ar-trig-top"><img src="${cardImageUrl(r.name, 'small')}" alt="" data-card-name="${escapeHtml(r.name)}" onerror="imgRetry(this)" onclick="showCard('${escapeStr(r.name)}','ai-preview')">
+            <div><b>${escapeHtml(r.label)}</b><span>${escapeHtml(r.name)}</span><em class="ar-chip-${cls}">${lab}</em></div></div>
+          <div class="ar-trig-text">${manaHtml(arCap(r.text))}</div>
+          <div class="ar-trig-will">${manaHtml(will).replace(/&lt;br&gt;&lt;i&gt;|&lt;\/i&gt;/g, m => m === '&lt;/i&gt;' ? '</i>' : '<br><i>')}</div>
+          <div class="ar-trigger-btns">${f.dead ? '' : f.acts.length ? `<button class="go" onclick="aiApplyReminder(${i})">Resolve</button>` : ''}${/token|amass/i.test(r.text) ? `<button onclick="aiOpenTokenSheet()">Tokens…</button>` : ''}<button onclick="aiDismissReminder(${i})">${f.acts.length && !f.dead ? 'Skip' : 'Done'}</button><button class="rep" title="Send this card to Claude so the engine learns it" onclick="aiReportCard('${escapeStr(r.name)}', ${escapeHtml(JSON.stringify(f.acts.length ? 'Resolve would: ' + f.acts.map(a => a.desc).join('; ') : 'No automatic effect; resolve by hand'))}, 'trigger reminder')">Report</button></div></div>`;
+      }).join('')}</div></div>`);
+  }
   const a = arActions();
   if (a.hint) parts.push(`<div class="ar-hint">${manaSyms(a.hint)}</div>`);
   return parts.join('');
@@ -14202,6 +14315,7 @@ function arMenu(e) {
     item('Game log', 'arLogOpen=true;aiRender()'),
     item(arMusic.isOn() ? 'Music: on (tap to mute)' : 'Music: off (tap to play)', 'arMusic.toggle()'),
     item(`Music volume: ${Math.round(arMusic.vol() * 100)}% (tap to change)`, `arMusic.setVol(${[0.25, 0.5, 0.75, 1][([0.25, 0.5, 0.75, 1].indexOf(arMusic.vol()) + 1) % 4] ?? 0.5});aiRender()`),
+    item(arAutoOn() ? 'Automation badges: on (tap to hide)' : 'Automation badges: off (tap to show)', 'arToggleAutoBadges()'),
     item('Scan my whole collection', 'aiScanCollection()'),
     item('Card support check', `aiShowCoverage(['${escapeStr(String(aiGame.playerDeckId || activeDeck().id))}','${escapeStr(String(aiSelectedDeckId))}'])`),
     item('Back to the app (match keeps going)', 'arShow(false)'),

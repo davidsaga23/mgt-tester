@@ -11767,7 +11767,8 @@ function aiParseEffect(side, src, text, ctx) {
     const n = aiNum(m[1], ctx); if (!n) continue;
     const words = m[5].split(' ').filter(w => !AI_COLOR_WORDS.includes(w) && w !== 'and');
     const name = words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') || 'Token';
-    const color = /black/.test(m[5]) ? 'B' : /white/.test(m[5]) ? 'W' : 'C';
+    const cw = m[5].split(' ').find(w => AI_COLOR_LETTER[w]);
+    const color = cw ? AI_COLOR_LETTER[cw] : 'C';
     const kw = (m[6] || '').split(/,\s*|\s+and\s+/).map(s => s.trim()).filter(k => ['flying', 'vigilance', 'haste', 'lifelink', 'deathtouch', 'trample', 'menace', 'reach', 'first strike', 'defender', 'indestructible'].includes(k));
     const tpl = { name, type: `Creature — ${name}`, p: +m[3], t: +m[4], color, kw };
     const tapped = !!m[2];

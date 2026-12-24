@@ -169,6 +169,10 @@ with sync_playwright() as p:
         pg.evaluate("arPickTarget({ type: 'player', side: 'ai' })"); pg.wait_for_timeout(200)
     ok(pg.evaluate("aiHasKw(_s, 'haste')"), "Dragon Tempest gives the entering flyer haste")
 
+    pg.evaluate("fresh(['Lathliss, Dragon Queen']); aiEnterBattlefield('player', mk('Scourge of Valkas')); aiGame.reminders = aiGame.reminders.filter(r => r.name.startsWith('Lathliss')); aiApplyAllReminders()"); pg.wait_for_timeout(200)
+    r = pg.evaluate("aiGame.player.battlefield.filter(c => c.tokenData).map(c => [c.name, c.tokenData.color, aiPT(c).power, aiHasKw(c, 'flying')])")
+    ok(r == [['Dragon', 'R', 5, True]], f"Lathliss makes a red 5/5 flying Dragon when another nontoken Dragon enters: {r}")
+
     # 12. Cast triggers with kinds, opponent casts, changeling
     pg.evaluate("fresh(['Firespitter Whelp']); aiFireTriggers('cast', 'player', { card: mk('Mutilate') }); aiFireTriggers('cast', 'player', { card: mk('Lathliss, Dragon Queen') }); aiFireTriggers('cast', 'player', { card: mk('Grey Bear') })")
     ok(pg.evaluate("aiGame.reminders.length") == 2, "Firespitter Whelp: noncreature yes, Dragon yes, Bear no")

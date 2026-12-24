@@ -2074,6 +2074,14 @@ body.arena-open .modal-overlay{z-index:9600}
 .ar-ai-think .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#b6a5ff;margin-right:3px;animation:arThink 1s infinite ease-in-out}
 .ar-ai-think .dot:nth-child(2){animation-delay:.15s}.ar-ai-think .dot:nth-child(3){animation-delay:.3s;margin-right:8px}
 @keyframes arThink{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+
+/* Phone: the middle area fits between the top bar and the action row, scrolls if needed, never hides behind the hand */
+@media(max-width:760px){
+  .arena .ar-mid{top:calc(var(--sat) + 50px);bottom:calc(var(--sab) + var(--hw)*1.66 + 54px);max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch;justify-content:flex-start;padding:4px 6px 8px}
+  .arena .ar-mid::before,.arena .ar-mid::after{content:'';flex:1 1 0;min-height:0}
+  .ar-ai-say{font-size:.72rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;padding:6px 12px}
+  .ar-ai-say.open{-webkit-line-clamp:unset;display:block}
+}
 </style>
 </head>
 <body>
@@ -15257,6 +15265,37 @@ function arPerm(side, c) {
     ${aiGame.over ? '' : `<button class="ar-edit" onclick="event.stopPropagation();aiOpenCardSheet('${side}','${c.uid}')" title="Counters and effects" aria-label="Counters and effects">±</button>`}
   </div>`;
 }
+// ---------- Stall guard: if the AI's turn stops making progress, hand the turn back and report it ----------
+window.addEventListener('error', e => { if (aiGame && !aiGame.sandbox) aiGame.lastError = { msg: String(e.message || e), stack: String((e.error && e.error.stack) || '').slice(0, 900), step: aiGame.step, turn: aiGame.turn }; });
+window.addEventListener('unhandledrejection', e => { if (aiGame && !aiGame.sandbox) aiGame.lastError = { msg: String((e.reason && e.reason.message) || e.reason), stack: String((e.reason && e.reason.stack) || '').slice(0, 900), step: aiGame.step, turn: aiGame.turn }; });
+const AI_WAIT_MODES = ['block', 'priority', 'target', 'choose', 'discard', 'attack', 'bottom'];
+function aiWatchdog() {
+  const g = aiGame;
+  if (!g || g.over || g.sandbox || g.activePlayer !== 'ai' || g.thinking || g.step === 'mulligan' || AI_WAIT_MODES.includes(g.mode) || document.getElementById('aiManaChooser')) { if (g) g._wd = null; return; }
+  const sig = [g.turn, g.step, (g.log || []).length, (g.stack || []).length, g.mode].join('|');
+  if (!g._wd || g._wd.sig !== sig) { g._wd = { sig, t: Date.now() }; return; }
+  if (Date.now() - g._wd.t >= 8000) aiUnstick('auto');
+}
+setInterval(aiWatchdog, 2000);
+function aiUnstick(how) {
+  const g = aiGame;
+  if (!g || g.over || g.activePlayer !== 'ai') { showToast("It isn't the AI's turn"); return; }
+  const where = g.step || 'turn';
+  aiLogEntry(`The AI got stuck in its ${where} step${g.lastError ? ` (${g.lastError.msg})` : ''}, so its turn ends here.`);
+  if (!g.stallReported && auth && auth.token) {
+    g.stallReported = true;
+    const did = `Stalled in the AI's ${where} step on turn ${g.turn} (${how === 'auto' ? 'detected automatically' : 'player pressed Skip'}).\n` +
+      (g.lastError ? `Error: ${g.lastError.msg}\n${g.lastError.stack}\n` : 'No script error was captured.\n') +
+      `AI battlefield: ${g.ai.battlefield.map(c => c.name).join(', ')}\nLast log lines:\n${(g.log || []).slice(-25).map(l => l.msg).join('\n')}`;
+    apiCall('engine_reports.php', { json: { card: 'Engine: AI turn stalled', type_line: '', oracle: '', did: did.slice(0, 1000), note: 'Automatic report: the AI stopped mid-turn and the game skipped to the player.', context: 'stall guard' } }).catch(() => {});
+  }
+  g._wd = null; g.mode = null; g.thinking = false;
+  try { aiEndOfTurnCleanup(); } catch (e) { console.warn(e); }
+  try { aiStartPlayerTurn(); } catch (e) { console.warn(e); aiGame.activePlayer = 'player'; aiGame.step = 'main1'; }
+  showToast(how === 'auto' ? 'The AI got stuck, so it\'s your turn now. A report was sent.' : 'Skipped to your turn. A report was sent.');
+  aiRender();
+}
+
 // ---------- Smart opponent: Claude picks the AI's move from the legal options the engine lists ----------
 function aiOppLevel() { try { return localStorage.getItem('mtg_ai_level') || 'classic'; } catch (e) { return 'classic'; } }
 function aiSetOppLevel(v) { try { localStorage.setItem('mtg_ai_level', v); } catch (e) {} if (aiGame) { aiGame.smartFails = 0; aiGame.smartOff = false; aiRender(); showToast(`Opponent: ${{ classic: 'Classic', smart: 'Smart (Claude Haiku)', smart_plus: 'Smart+ (Claude Sonnet)' }[v]}`); } else aiPickOpponentDeck(); }
@@ -15554,7 +15593,7 @@ function arCenter() {
   const g = aiGame;
   const parts = [arStackPanel()];
   if (g.thinking) parts.push(`<div class="ar-ai-think"><span class="dot"></span><span class="dot"></span><span class="dot"></span> The AI is thinking…</div>`);
-  else if (g.aiSay && Date.now() - g.aiSay.t < 20000 && !g.over) parts.push(`<div class="ar-ai-say" onclick="aiGame.aiSay=null;aiRender()"><b>AI</b> ${escapeHtml(g.aiSay.text)}</div>`);
+  else if (g.aiSay && Date.now() - g.aiSay.t < 20000 && !g.over) parts.push(`<div class="ar-ai-say" title="Tap to read all, tap again to hide" onclick="if(matchMedia('(max-width:760px)').matches && !this.classList.contains('open')){this.classList.add('open')}else{aiGame.aiSay=null;aiRender()}"><b>AI</b> ${escapeHtml(g.aiSay.text)}</div>`);
   if (g.over) parts.push(`<div class="ar-over ${g.over.winner === 'player' ? 'win' : 'lose'}"><h2>${g.over.winner === 'player' ? 'Victory' : 'Defeat'}</h2><p>${escapeHtml(g.over.reason)}</p><button class="ai-btn-primary" onclick="aiEndGame()">New game</button></div>`);
   if ((g.aiPlays || []).length && !g.playsSeen && g.activePlayer === 'player' && !g.over) {
     parts.push(`<div class="ar-reveal"><div class="ar-reveal-head">Opponent's turn <button onclick="aiGame.playsSeen=true;aiRender()">OK</button></div>
@@ -15862,6 +15901,7 @@ function arMenu(e) {
     item('Game log', 'arLogOpen=true;aiRender()'),
     item(arMusic.isOn() ? 'Music: on (tap to mute)' : 'Music: off (tap to play)', 'arMusic.toggle()'),
     item(`Music volume: ${Math.round(arMusic.vol() * 100)}% (tap to change)`, `arMusic.setVol(${[0.25, 0.5, 0.75, 1][([0.25, 0.5, 0.75, 1].indexOf(arMusic.vol()) + 1) % 4] ?? 0.5});aiRender()`),
+    ...(aiGame && aiGame.activePlayer === 'ai' && !aiGame.over ? [item('AI stuck? Skip to my turn', "aiUnstick('manual')")] : []),
     item(`Opponent: ${{ classic: 'Classic', smart: 'Smart', smart_plus: 'Smart+' }[aiOppLevel()]} (tap to change)`, `aiSetOppLevel('${{ classic: 'smart', smart: 'smart_plus', smart_plus: 'classic' }[aiOppLevel()]}')`),
     item(arAutoOn() ? 'Automation badges: on (tap to hide)' : 'Automation badges: off (tap to show)', 'arToggleAutoBadges()'),
     item('Scan my whole collection', 'aiScanCollection()'),

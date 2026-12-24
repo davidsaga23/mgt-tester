@@ -11695,7 +11695,7 @@ function aiAllTargets(test) {
 function aiTargetName(t) { if (t.type === 'stack') return `${t.item.card.name} (on the stack)`; if (t.type === 'gy') return `${t.card.name} in ${t.side === 'player' ? 'your' : "the AI's"} graveyard`; return t.type === 'player' ? (t.side === 'player' ? 'you' : 'the AI') : `${t.side === 'player' ? 'your' : "the AI's"} ${t.card.name}`; }
 function aiPermValue(c) { return aiPT(c).power + aiPT(c).toughness + (c.isCommander ? 6 : 0) + aiCostValue(aiCostOf(c) || aiParseCost(''), 0); }
 // The AI's choice: harmful effects at the opponent's best thing, helpful ones on its own best creature
-function aiAutoTarget(caster, test, harm, prefer, optional) {
+function aiAutoTarget(caster, test, harm, prefer, forcedOwn) {
   const opp = aiOther(caster);
   const legal = aiAllTargets(test);
   if (aiGame.aiTargetHint) { const h = legal.find(x => x.type === 'perm' && aiGame.aiTargetHint.includes(x.card.uid)); if (h) return h; }
@@ -11705,9 +11705,10 @@ function aiAutoTarget(caster, test, harm, prefer, optional) {
   const best = perms[0] || want.find(t => t.type === 'player');
   if (best) return best;
   if (!harm) return legal[0] || null;
-  // A harmful effect with no legal target on the opponent's side: if it isn't optional the rules still make it
-  // happen, so the AI must pick one of its own, the least valuable (tokens first).
-  if (optional || !legal.length) return null;
+  // A harmful effect that the card itself aims at the AI's own permanents ("destroy target creature you control"),
+  // and that isn't optional: the rules still make it happen, so the AI picks its least valuable one (tokens first).
+  // A general "target creature" is never turned on the AI's own creatures; it just finds no target.
+  if (!forcedOwn || !legal.length) return null;
   const own = legal.filter(t => t.type === 'perm' && t.side === caster).sort((a, b) => (a.card.tokenData ? -5 : 0) - (b.card.tokenData ? -5 : 0) || aiPermValue(a.card) - aiPermValue(b.card));
   return own[0] || legal[0];
 }
@@ -11727,7 +11728,7 @@ function aiWipeImpact(caster, card) {
 function aiTargeted(caster, spec, harm, verb, runOn, prefer) {
   const test = aiTargetTest(caster, spec);
   if (caster === 'ai') {
-    const t = aiAutoTarget(caster, test, harm, prefer, !!(spec && spec.upTo));
+    const t = aiAutoTarget(caster, test, harm, prefer, !!(spec && !spec.upTo && /\byou control\b/.test(spec.text || '')));
     if (!t) return null;
     return { desc: verb(t), aiTarget: t, aiRunOn: runOn, aiTest: test, aiVerb: verb, run: () => { if (test(t)) runOn(t); else aiLogEntry(`  → ${verb(t)}: target no longer legal`); } };
   }

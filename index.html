@@ -11684,20 +11684,39 @@ function aiAllTargets(test) {
 function aiTargetName(t) { if (t.type === 'stack') return `${t.item.card.name} (on the stack)`; if (t.type === 'gy') return `${t.card.name} in ${t.side === 'player' ? 'your' : "the AI's"} graveyard`; return t.type === 'player' ? (t.side === 'player' ? 'you' : 'the AI') : `${t.side === 'player' ? 'your' : "the AI's"} ${t.card.name}`; }
 function aiPermValue(c) { return aiPT(c).power + aiPT(c).toughness + (c.isCommander ? 6 : 0) + aiCostValue(aiCostOf(c) || aiParseCost(''), 0); }
 // The AI's choice: harmful effects at the opponent's best thing, helpful ones on its own best creature
-function aiAutoTarget(caster, test, harm, prefer) {
+function aiAutoTarget(caster, test, harm, prefer, optional) {
   const opp = aiOther(caster);
   const legal = aiAllTargets(test);
   if (aiGame.aiTargetHint) { const h = legal.find(x => x.type === 'perm' && aiGame.aiTargetHint.includes(x.card.uid)); if (h) return h; }
   if (prefer) { const p = prefer(legal); if (p) return p; }
   const want = legal.filter(t => t.side === (harm ? opp : caster));
   const perms = want.filter(t => t.type === 'perm').sort((a, b) => aiPermValue(b.card) - aiPermValue(a.card));
-  return perms[0] || want.find(t => t.type === 'player') || (harm ? null : legal[0]) || null;
+  const best = perms[0] || want.find(t => t.type === 'player');
+  if (best) return best;
+  if (!harm) return legal[0] || null;
+  // A harmful effect with no legal target on the opponent's side: if it isn't optional the rules still make it
+  // happen, so the AI must pick one of its own, the least valuable (tokens first).
+  if (optional || !legal.length) return null;
+  const own = legal.filter(t => t.type === 'perm' && t.side === caster).sort((a, b) => (a.card.tokenData ? -5 : 0) - (b.card.tokenData ? -5 : 0) || aiPermValue(a.card) - aiPermValue(b.card));
+  return own[0] || legal[0];
+}
+// Board wipes: how much each side would lose (by the AI's value score). null when the card isn't a wipe.
+function aiWipeImpact(caster, card) {
+  const t = aiOracle(card).toLowerCase().replace(/\([^)]*\)/g, '');
+  let hit = null;
+  let m;
+  if (/destroy all (?:other )?creatures|destroy all (?:nonland )?permanents|exile all (?:other )?creatures|destroy each creature/.test(t)) hit = c => !(/destroy/.test(t) && aiHasKw(c, 'indestructible'));
+  else if ((m = t.match(/all (?:other )?creatures get -(\d+|x)\/-(?:\d+|x)/))) { const n = m[1] === 'x' ? aiAvailableMana(caster) : +m[1]; hit = c => aiPT(c).toughness <= n || /for each/.test(t); }
+  else if ((m = t.match(/deals? (\d+|x) damage to each creature/))) { const n = m[1] === 'x' ? aiAvailableMana(caster) : +m[1]; hit = c => aiPT(c).toughness <= n && !aiHasKw(c, 'indestructible'); }
+  if (!hit) return null;
+  const lose = side => aiGame[side].battlefield.filter(c => aiIsCreature(c) && !(/other creatures/.test(t) && c === card) && hit(c)).reduce((s, c) => s + aiPermValue(c), 0);
+  return { mine: lose(caster), theirs: lose(aiOther(caster)) };
 }
 // Build a targeted action: the AI resolves it now; for you it waits for a click
 function aiTargeted(caster, spec, harm, verb, runOn, prefer) {
   const test = aiTargetTest(caster, spec);
   if (caster === 'ai') {
-    const t = aiAutoTarget(caster, test, harm, prefer);
+    const t = aiAutoTarget(caster, test, harm, prefer, !!(spec && spec.upTo));
     if (!t) return null;
     return { desc: verb(t), aiTarget: t, aiRunOn: runOn, aiTest: test, aiVerb: verb, run: () => { if (test(t)) runOn(t); else aiLogEntry(`  → ${verb(t)}: target no longer legal`); } };
   }
@@ -11932,6 +11951,23 @@ function aiParseEffect(side, src, text, ctx) {
       const tgt = aiAllTargets(test).filter(x => x.item.side !== side).pop();
       if (tgt) acts.push({ desc: verb(tgt), aiTarget: tgt, run: () => { if (test(tgt)) aiCounterItem(tgt.item, pay); else aiLogEntry('  → that spell is gone'); } });
     } else acts.push({ desc: verb(null) + ' (you choose)', target: { test, spec: { text: `target ${adj ? adj + ' ' : ''}spell` }, upTo: false }, runOn: x => aiCounterItem(x.item, pay), verb });
+  }
+  // Board wipes: "destroy all creatures", "exile all nonland permanents", "destroy all creatures your opponents control",
+  // "destroy all other creatures", "destroy all creatures you don't control", "destroy all artifacts and enchantments"...
+  for (const wm of t.matchAll(/\b(destroy|exile) all (other )?((?:nonland |nontoken |non-?[a-z]+ )*(?:creatures|permanents|artifacts|enchantments|planeswalkers|lands)(?: and (?:creatures|artifacts|enchantments|planeswalkers))?)(?: (you control|you don't control|your opponents control|target player controls|with [a-z0-9 ]+))?/g)) {
+    const [, verbW, other, what, whose] = wm;
+    const kinds = what.match(/creatures|permanents|artifacts|enchantments|planeswalkers|lands/g);
+    const nonland = /nonland/.test(what), nontoken = /nontoken/.test(what);
+    const notType = (what.match(/non-?([a-z]+) /) || [])[1];
+    const fits = c => kinds.some(k => k === 'permanents' || aiMatchesDesc(c, k, null)) && !(nonland && aiIsLand(c)) && !(nontoken && c.tokenData)
+      && !(notType && !['land', 'token'].includes(notType) && aiMatchesDesc(c, notType, null)) && !(other && c === src);
+    const sides = whose === 'you control' ? [side] : (whose === "you don't control" || whose === 'your opponents control' || whose === 'target player controls') ? [opp] : ['player', 'ai'];
+    const label = `${arCap(verbW)} all ${other ? 'other ' : ''}${what}${whose ? ' ' + whose : ''}`;
+    add(label, () => sides.forEach(sd => {
+      const hit = [...aiGame[sd].battlefield].filter(fits);
+      hit.forEach(c => (verbW === 'destroy' ? aiDestroyT : aiExileT)({ type: 'perm', side: sd, card: c }));
+      if (hit.length) aiLogEntry(`  → ${verbW === 'destroy' ? 'destroyed' : 'exiled'} ${hit.length} on ${sd === 'ai' ? "the AI's" : 'your'} side`);
+    }));
   }
   // Removal and tapping (any "target …" descriptor)
   if ((m = t.match(/\bdestroy ((?:up to one )?target [a-z ']+?)(?:\.|,| and |$)/))) {
@@ -14063,6 +14099,9 @@ function aiCastLoop(then) {
     if (!aiExtraCostOk('ai', o.c, aiExtraSpellCost(o.c)).ok) return null;
     if (!cost) return null;
     if (!aiTargetsAvailable('ai', o.c).ok) return null;
+    // Only cast a board wipe when it hurts you more than it hurts the AI
+    const wipe = aiWipeImpact('ai', o.c);
+    if (wipe && wipe.theirs <= wipe.mine) return null;
     const tax = aiExtraCost('ai', o.c, o.from);
     const x = cost.x ? aiMaxX('ai', cost, tax) : 0;
     if (cost.x && x < 1) return null;

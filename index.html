@@ -13085,6 +13085,7 @@ function aiCheckState() {
       aiGame.over = { winner: aiOther(side), reason };
       aiGame.mode = null;
       aiLogEntry(side === 'player' ? `Defeat: ${reason}` : `Victory: ${reason}`);
+      aiRecordGame(aiGame.over.winner, reason);
       return true;
     }
   }
@@ -13127,6 +13128,7 @@ function aiPickOpponentDeck() {
         <label>Opponent strength</label>
         <div class="ai-level-row">${[['classic', 'Classic', 'Rules of thumb, free, instant'], ['smart', 'Smart', 'Claude Haiku, about 3¢ a game'], ['smart_plus', 'Smart+', 'Claude Sonnet, about 65¢ a game']].map(([v, l, d]) =>
           `<button class="${aiOppLevel() === v ? 'on' : ''}" onclick="aiSetOppLevel('${v}')"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
+        <div class="ai-friend-info ai-rec" id="aiRecStats"></div>
         <div class="ai-friend-info">${aiOppLevel() === 'classic' ? 'The classic AI follows fixed rules of thumb.' : (auth && auth.token ? "Claude chooses the AI's spells, attacks and blocks from the legal moves the game allows, and tells you why. Uses the site's Anthropic credits; if it's unavailable the classic AI takes over." : 'Sign in to use the Smart opponent; until then the classic AI plays.')}</div>
       </div>
       <div class="ai-friend">
@@ -13154,6 +13156,7 @@ function aiPickOpponentDeck() {
         <button class="ai-btn-secondary" onclick="ptInit()">Cancel</button>
       </div>
     </div>`;
+  aiShowRecord();
 }
 function aiSelectDeck(deckId) { aiSelectedDeckId = deckId; aiPickOpponentDeck(); }
 async function aiLoadFriendDeck() {
@@ -13264,7 +13267,8 @@ async function aiStartGame() {
     ai: mkSide(aiBuildDeck(aiDeckObj), ac, aiDeckObj.name),
     turn: 0, activePlayer: null, starting: Math.random() < 0.5 ? 'player' : 'ai',
     step: 'mulligan', mode: null, attackSel: [], blockPlan: {}, pending: null, bottomSel: [],
-    over: null, log: [], stack: [], fx: [], gid: uid(), phase: 'player-keep', aiDeckRef: aiDeckObj.id
+    over: null, log: [], stack: [], fx: [], gid: uid(), phase: 'player-keep', aiDeckRef: aiDeckObj.id,
+    startedAt: Date.now(), levelAtStart: aiOppLevel(), cmdNames: { player: pc.map(c => c.name).join(' + '), ai: ac.map(c => c.name).join(' + ') }
   };
   aiLifeHook('player'); aiLifeHook('ai');
   aiGame.player.hand = aiGame.player.library.splice(0, 7);
@@ -14536,7 +14540,33 @@ function aiResolveSpell(card, x) {
   else aiLogEntry('  → effect not simulated by the engine');
 }
 
+// Save a finished (or abandoned) match on the server, so win rates can be tracked and the Smart opponent can learn later
+function aiRecordGame(winner, reason) {
+  const g = aiGame;
+  if (!g || g.recorded || g.sandbox || !(auth && auth.token)) return;
+  g.recorded = true;
+  const level = g.levelAtStart || 'classic';
+  const payload = {
+    level, winner, reason: reason + (level !== 'classic' && g.smartOff ? ' (Smart paused part of the game)' : ''),
+    turns: g.turn || 0, aiDeck: g.ai.deckName || '', playerDeck: g.player.deckName || '',
+    aiCommander: (g.cmdNames && g.cmdNames.ai) || '', playerCommander: (g.cmdNames && g.cmdNames.player) || '',
+    finalLife: { player: g.player.life, ai: g.ai.life }, durationSec: Math.round((Date.now() - (g.startedAt || Date.now())) / 1000),
+    log: (g.log || []).slice(-150).map(l => String(l.msg || '').trim()).filter(Boolean)
+  };
+  apiCall('ai_games.php', { json: payload }).catch(() => {});
+}
+async function aiShowRecord() {
+  const el = document.getElementById('aiRecStats');
+  if (!el || !(auth && auth.token)) return;
+  try {
+    const r = await apiCall('ai_games.php?stats=1');
+    const m = r.mine || {}, names = { classic: 'Classic', smart: 'Smart', smart_plus: 'Smart+' };
+    const parts = Object.keys(names).filter(k => m[k]).map(k => `${names[k]} ${m[k].won} won, ${m[k].lost} lost`);
+    el.textContent = parts.length ? `Your record: ${parts.join(' · ')}` : 'Your record: no finished matches yet';
+  } catch (e) { el.textContent = ''; }
+}
 function aiEndGame() {
+  if (aiGame && !aiGame.over && (aiGame.turn || 0) >= 3) aiRecordGame('none', `Left the match on turn ${aiGame.turn}`);
   document.getElementById('aiManaChooser')?.remove();
   document.getElementById('arena')?.remove();
   document.body.classList.remove('arena-open');

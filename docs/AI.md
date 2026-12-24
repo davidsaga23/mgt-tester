@@ -94,7 +94,15 @@ Front end: `aiSmartMain`, `aiSmartAttackers`, `aiSmartBlocks`, `aiSmartAsk`, `ai
 
 ---
 
-## 3. Ideas not built yet
-- **Learning from past games:** see the proposal in the chat of 24 Dec 2026. In short: record games, distil lessons
-  into a short playbook that the Smart opponent reads, and measure win rates before and after.
+## 3. Game records (built 24 Dec 2026, groundwork for learning)
+- Every AI match that ends (or that you leave after turn 3) is saved by `aiRecordGame` to `api/ai_games.php`
+  (MySQL table `ai_games`): opponent strength at the start, winner, reason, turns, decks, commanders, final life,
+  duration and the last 150 log lines (which include the Smart opponent's "AI's thinking" lines).
+- Signed-in players only; 60 records per player per day. Your record per strength is shown in the AI deck picker.
+- Admins can fetch full records with `GET api/ai_games.php?recent=N` and overall win rates with `?stats=1`.
+
+## 4. Ideas not built yet
+- **Learning from past games:** after 10 to 20 Smart games, have Claude read the records and keep a short, readable
+  playbook (per commander, per matchup, mistakes to avoid) that the Smart opponent receives with its instructions.
+  Track Smart's win rate before and after; remove lessons that make it worse.
 - **Look-ahead for the classic AI:** simulate your likely blocks and responses before attacking.

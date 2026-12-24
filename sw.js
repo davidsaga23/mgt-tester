@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mtg-kb-v21';
+const CACHE_NAME = 'mtg-kb-v22';
 const PRECACHE = [
   './',
   './index.html'

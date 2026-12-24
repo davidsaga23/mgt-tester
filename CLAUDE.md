@@ -27,7 +27,9 @@ Engine functions start with `ai`; board/view functions start with `ar`. Card tex
 ## Nightly "engine gap" work (scheduled task)
 Players press "Send to Claude" in the app; `api/engine_reports.php` files one GitHub issue per card with the label `engine-gap`, containing the rules text, what the engine did, and an optional player note. Each night:
 1. List open issues: `gh api "repos/davidsaga23/mgt-tester/issues?labels=engine-gap&state=open&per_page=50"` (use the REST API; GraphQL is blocked). If none, stop.
-2. Before changing anything, tag a restore point: `git tag nightly-before-$(date -u +%Y%m%d) && git push origin --tags`.
+2. Before changing anything, save a restore point as a branch (tag pushes are refused from the cloud sandbox):
+   `git fetch origin && git push origin origin/main:refs/heads/claude/nightly-before-$(date -u +%Y%m%d)`.
+   If that branch already exists (a second run the same day), add `-2`, `-3`... to the name.
 3. For each card, use the issue's own rules text (it is the official Oracle wording). Prefer general fixes (a pattern that covers many cards) over one-card hacks. Follow the comprehensive rules; Commander is 1v1 here (one opponent, 40 life).
 4. Add or extend a test in `tests/` that plays the card with seeded data and checks the result (see `tests/gy_test.py` for the pattern: `cacheCard({...oracle_text...})`, set up zones, act, assert on `aiGame`). Print `FAIL ...` on any failed check.
 5. Run `tests/run_all.sh`. Ship only if every suite passes. If a fix can't be made to pass, revert that fix and comment on the issue explaining what blocks it; leave it open.
@@ -44,6 +46,6 @@ Players press "Send to Claude" in the app; `api/engine_reports.php` files one Gi
 ## Guardrails
 - Never edit `.github/`, `api/config*.php`, auth, or anything outside the AI match engine and its tests during nightly runs.
 - Never weaken or delete existing tests to make a fix pass.
-- Rollback: `git revert` the nightly commit and push (or reset to the `nightly-before-*` tag in a new commit).
+- Rollback: `git revert` the nightly commit and push (or restore the `claude/nightly-before-*` branch's version in a new commit).
 - Copyright: card images come from Scryfall; do not add official card backs, Arena art or Wizards branding.
 - Keep UI text short and friendly. David dislikes dashes in prose; use commas.

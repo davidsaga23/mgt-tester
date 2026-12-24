@@ -15460,6 +15460,7 @@ function arLandPile(side, g) {
     onclick="${side === 'player' ? `arCardTap('${c.uid}',()=>arClickPile('${g.cards.map(x => x.uid).join(',')}'))` : `showCard('${escapeStr(c.name)}','ai-bf')`}">
     <div class="ar-card-in">${arFace(c, 'normal')}</div>
     <span class="ar-count">×${g.cards.length}</span>
+    ${aiGame.over ? '' : `<button class="ar-edit" onclick="event.stopPropagation();aiOpenCardSheet('${side}','${c.uid}')" title="Counters and effects (one card of this pile)" aria-label="Counters and effects">±</button>`}
   </div>`;
 }
 function arBattlefield(side) {

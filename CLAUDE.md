@@ -22,6 +22,7 @@ Engine functions start with `ai`; board/view functions start with `ar`. Card tex
 - Stack and priority: `aiPushStack`, `aiStackSettle`, `aiResolveTop`, `aiAIRespond`.
 - Card support check: `aiCoverLine` / `aiCoverCard` classify each rules line as auto / partial / manual. **When you add support for a pattern, update `aiCoverLine` too**, so the check stops listing it as "by hand".
 - Visual effects: `aiFx` events and `arFxPlay` (damage beams, life numbers, ghosts).
+- **The AI opponent's decision rules** (classic rules of thumb and the Claude-powered Smart opponent) are documented in `docs/AI.md`. If you change how the AI decides, update that file in the same commit.
 
 ## Nightly "engine gap" work (scheduled task)
 Players press "Send to Claude" in the app; `api/engine_reports.php` files one GitHub issue per card with the label `engine-gap`, containing the rules text, what the engine did, and an optional player note. Each night:

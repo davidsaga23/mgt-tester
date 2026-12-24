@@ -1,0 +1,100 @@
+# The AI opponent: how it decides
+
+This file documents the AI match opponent in plain language. The rules themselves live in code in `index.html`
+(function names in brackets) and in `api/ai_opponent.php`; this page is the readable reference. **When you change how
+the AI decides, update this file in the same commit.**
+
+There are three opponent strengths, chosen in the AI deck picker under *Opponent strength* (saved in the browser as
+`mtg_ai_level`): **Classic**, **Smart** (Claude Haiku) and **Smart+** (Claude Sonnet).
+
+The game engine is always the referee. Neither AI can make an illegal move: the engine lists what is legal, applies
+costs, targets and timing, and resolves everything.
+
+---
+
+## 1. Classic AI (rules of thumb, free, no network)
+
+### Mulligan (`aiMulliganAI`)
+- Keeps an opening hand with **2 to 5 lands**; otherwise mulligans (London mulligan), **at most twice**.
+- After a second mulligan it puts its **most expensive non-land card** on the bottom.
+
+### Land drop (`aiPlayBestLand`)
+- Plays one land per turn: the one that adds a **colour its hand and commander need but it doesn't have yet**.
+- Slight preference for lands that enter **untapped**.
+
+### Main phase casting (`aiCastLoop`)
+1. Lists everything it could cast: hand, commander from the command zone, cards playable from exile, and
+   graveyard casts (flashback and similar).
+2. Drops anything it **can't pay for**, that has **no legal target**, or whose extra costs it can't meet.
+3. **Board wipes** (`aiWipeImpact`): adds up what each side would lose and only casts the wipe when **you lose more**.
+4. **Holds targeted instants** (removal, counterspells) for your turn, and keeps enough mana open for the cheapest
+   one when it has 4+ mana.
+5. Casts the **most expensive remaining option first** (creatures get a small tie-break bonus), lets the spell resolve,
+   then repeats until nothing is left. X spells use the largest X it can pay.
+
+### Activated abilities (`aiAIUseAbilities`)
+Uses its abilities when they're available, with brakes:
+- It won't sacrifice a mana rock or land for value until it has **7 (rocks) or 6 (lands) lands**.
+- It only feeds sacrifice costs with **tokens and non-creatures**, unless the ability makes tokens.
+- It won't pay life below **12**, and won't discard with fewer than **4 cards** in hand.
+- It equips Equipment that isn't already on one of its creatures.
+
+### Attacking (`aiAICombat`)
+- Attacks with **everything** when its total power is lethal.
+- Otherwise a creature attacks unless one of your untapped blockers could **kill it and survive**.
+- Indestructible creatures always attack. Vigilance creatures stay untapped.
+
+### Blocking your attack (`aiChooseBlocksAI`)
+For each attacker, strongest first:
+1. Block with a creature that **kills it and survives**; otherwise
+2. one that **survives**; otherwise
+3. a **trade**: a blocker that kills it and costs no more than the attacker.
+4. **Chump block** (smallest creature) only when the incoming damage would be **lethal**.
+- It doesn't block menace attackers.
+
+### Responding during your turn
+- **Counterspells** (`aiAIRespond`): counters your spell if it costs **3+**, is your **commander**, or targets the
+  AI's things.
+- **Held removal** (`aiAICastHeldInstant`): fires at your attackers, or at the end of your turn.
+
+### Choices inside effects
+- **Targets** (`aiAutoTarget`): harmful effects hit **your most valuable** permanent; helpful ones go on its own
+  best. A general "target creature" is never turned on its own creatures. When a card forces it to hit its own
+  ("target creature you control"), it picks its **least valuable** one, tokens first.
+- **Value score** (`aiPermValue`): power + toughness + mana value, plus 6 for a commander.
+- **Sacrifice** (`aiSacrificeAction`): gives up its weakest permanents first.
+- **Discard** (`aiLeastUseful`): spare lands first once it has enough, then its cheapest spells. Never its commander.
+  Random only when the card says "at random".
+
+### Known weaknesses
+- No look-ahead: it decides one step at a time.
+- No hand reading or bluffing; it doesn't play around your tricks.
+- Value is a score, not a plan: it doesn't know its deck's combos or synergies.
+
+---
+
+## 2. Smart opponent (Claude picks among legal moves)
+
+Front end: `aiSmartMain`, `aiSmartAttackers`, `aiSmartBlocks`, `aiSmartAsk`, `aiSmartState`. Server: `api/ai_opponent.php`.
+
+- **Decision points:** what to cast next in the main phase (or stop), which creatures attack, how to block.
+  Everything else (mulligans, lands, abilities, targets, responses) still uses the classic rules above.
+- **What Claude sees** (`aiSmartState`): turn and step, both life totals, commander damage, the AI's hand,
+  both battlefields with card texts, power and toughness, and tapped state, graveyard counts plus recent cards, and
+  library sizes. **Your hand is never sent, only how many cards you hold.**
+- **What it returns:** an option id from the list, attacker ids, or blocker and attacker pairs, plus a one-sentence
+  reason that appears on the board and in the log ("AI's thinking: …").
+- **Validation:** anything not in the legal list is ignored (unknown ids, illegal blocks, menace with one blocker).
+- **Fallback:** a slow (over 20 s) or failed answer falls back to the classic decision. After two failures in a game,
+  or on a limit or no-key error, Smart pauses for that game.
+- **Models:** Smart uses `claude-haiku-5-5`, Smart+ uses `claude-sonnet-5-6`. The instructions part of the prompt is
+  cached to lower cost.
+- **Limits:** signed-in users only; 600 decisions per user per day (3,000 for admins). Uses the server's Anthropic key
+  (`config['anthropic']['api_key']`, the same one the deck comparison uses).
+
+---
+
+## 3. Ideas not built yet
+- **Learning from past games:** see the proposal in the chat of 24 Dec 2026. In short: record games, distil lessons
+  into a short playbook that the Smart opponent reads, and measure win rates before and after.
+- **Look-ahead for the classic AI:** simulate your likely blocks and responses before attacking.

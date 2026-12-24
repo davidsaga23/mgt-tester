@@ -14,7 +14,7 @@ trap 'kill $SRV 2>/dev/null' EXIT
 sleep 1
 SUITES=("$@")
 if [ ${#SUITES[@]} -eq 0 ]; then
-  SUITES=(game_test.py combat_test.py counters_test.py trig_test.py static_test.py x_test.py mill_test.py target_test.py friend_test.py sac_test.py stack_test.py gy_test.py cov_test.py precon_test.py types_test.py zoom_test.py fx_test.py report_test.py collection_test.py music_test.py ui_card_test.py soak.py)
+  SUITES=(game_test.py combat_test.py counters_test.py trig_test.py static_test.py x_test.py mill_test.py target_test.py friend_test.py sac_test.py stack_test.py gy_test.py cov_test.py precon_test.py types_test.py zoom_test.py fx_test.py report_test.py collection_test.py music_test.py ui_card_test.py mobile_ui_test.py soak.py)
 fi
 FAILED=()
 for s in "${SUITES[@]}"; do

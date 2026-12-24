@@ -1988,6 +1988,45 @@ body.arena-open .modal-overlay{z-index:9600}
 
 .cs-report{width:100%;margin:2px 0 8px;padding:9px;border-radius:12px;border:1px dashed rgba(255,255,255,.3);background:transparent;color:var(--text);font-weight:600;font-size:.8rem;cursor:pointer}
 .cs-report:hover{border-style:solid;background:rgba(255,255,255,.05)}
+
+/* ---- Phone match layout v2: notch and home bar, phone card sizes, action row above the hand ---- */
+:root{--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px)}
+@media(max-width:760px){
+  .arena{box-sizing:border-box;padding:var(--sat) var(--sar) var(--sab) var(--sal);
+    --cw:clamp(46px,13vw,60px);--lw:calc(var(--cw)*.8);--hw:clamp(58px,16.5vw,72px);
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:42px auto minmax(0,1fr) auto minmax(0,1fr) auto auto calc(var(--hw)*1.22);
+    grid-template-areas:"top" "ohud" "obf" "mid" "ybf" "yhud" "act" "hand"}
+  .ar-top{padding:4px 10px}
+  .ar-phases{top:calc(46px + var(--sat))}
+  .ar-log{top:calc(44px + var(--sat));bottom:var(--sab)}
+  .ar-hud.you{padding-right:12px}
+  .ar-hud .ar-cz{margin-left:auto}
+  .ar-actions{position:static;grid-area:act;flex-direction:row-reverse;justify-content:flex-start;align-items:center;gap:8px;padding:4px 10px 6px}
+  .ar-actions .ar-hint{flex:1;min-width:0;text-align:left}
+  .ar-big{padding:10px 18px;font-size:.86rem}
+  .ar-hand{padding-bottom:2px;overflow:visible}
+  .ar-hand-actions{top:-30px}
+}
+
+/* Press-and-hold big card on phones; stop iOS's own image menu and text selection on cards */
+.ai-card-hover-preview.touch{top:calc(var(--sat,0px) + 54px)}
+#arena img,#ptContent img,#arZone img,#arGyPick img,.ar-card,.ar-hcard{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+@media(max-width:760px){
+  .arena .ar-title{display:none}
+  .ar-phases{top:calc(var(--sat) + 8px);left:54px;right:auto;flex-direction:row;align-items:center}
+  .ar-phase-who{display:block;margin:0 4px 0 2px;font-size:.52rem;letter-spacing:.04em;white-space:nowrap}
+  .arena{grid-template-rows:42px auto minmax(0,1fr) auto minmax(0,1fr) auto auto calc(var(--hw)*1.66)}
+  .ar-hand{align-items:flex-start;padding:4px 0 0}
+}
+
+.pw-short{display:none}
+@media(max-width:760px){.pw-long{display:none}.pw-short{display:inline}}
+
+@media(max-width:760px){
+  .ar-hcard,.ar-hcard:hover{transform:translateY(var(--y)) rotate(var(--r))}
+  .ar-hcard.selected{transform:translateY(calc(var(--hw)*-.2)) rotate(0)}
+}
 </style>
 </head>
 <body>
@@ -13831,7 +13870,7 @@ function arPhaseLadder() {
   const steps = [['upkeep', 'Upkeep'], ['draw', 'Draw'], ['main1', 'Main 1'], ['combat', 'Combat'], ['main2', 'Main 2'], ['end', 'End']];
   const cur = aiGame.mode === 'attack' || aiGame.mode === 'block' ? 'combat' : aiGame.step;
   const ai = aiGame.activePlayer === 'ai';
-  return `<div class="ar-phases${ai ? ' theirs' : ''}"><div class="ar-phase-who">${ai ? "AI's turn" : 'Your turn'} · ${aiGame.turn}</div>
+  return `<div class="ar-phases${ai ? ' theirs' : ''}"><div class="ar-phase-who"><span class="pw-long">${ai ? "AI's turn" : 'Your turn'}</span><span class="pw-short">${ai ? 'AI' : 'You'}</span> · ${aiGame.turn}</div>
     ${steps.map(([k, l]) => `<div class="ar-phase${k === cur ? ' on' : ''}"><i></i>${l}</div>`).join('')}</div>`;
 }
 // The big contextual button (Space) plus secondary actions, like Arena's bottom-right controls
@@ -14188,13 +14227,11 @@ document.addEventListener('keydown', e => {
 // --- Card hover preview (desktop) + long-press preview (mobile) ---
 (function () {
   const isTouch = matchMedia('(hover:none)').matches;
-  let hoverEl = null;
-  if (!isTouch) {
-    hoverEl = document.createElement('div');
-    hoverEl.className = 'ai-card-hover-preview';
-    hoverEl.innerHTML = '<img alt="">';
-    document.body.appendChild(hoverEl);
-  }
+  // One big-card element: hover on desktop, press-and-hold on touch screens
+  const hoverEl = document.createElement('div');
+  hoverEl.className = 'ai-card-hover-preview' + (isTouch ? ' touch' : '');
+  hoverEl.innerHTML = '<img alt="">';
+  document.body.appendChild(hoverEl);
   const cardOf = e => (e.target && e.target.closest) ? e.target.closest('[data-card-name]') : null;
   document.addEventListener('mouseover', function (e) {
     if (isTouch || !hoverEl) return;
@@ -14210,20 +14247,35 @@ document.addEventListener('keydown', e => {
     const card = cardOf(e);
     if (card && !card.contains(e.relatedTarget)) hoverEl.classList.remove('visible');
   });
-  document.addEventListener('click', function () { if (hoverEl) hoverEl.classList.remove('visible'); }, true);
+  document.addEventListener('click', function () { if (!isTouch) hoverEl.classList.remove('visible'); }, true);
 
-  let lpTimer = null, lpFired = false;
+  // Press and hold a card (about 0.4 s) to see it big; let go to hide it. A short tap keeps its normal action.
+  let lpTimer = null, lpFired = false, lpX = 0, lpY = 0;
+  const lpHide = () => { hoverEl.classList.remove('visible'); };
   document.addEventListener('touchstart', function (e) {
     const card = cardOf(e);
     if (!card || !card.closest('#ptContent, #arena, #arZone, #arGyPick, .ai-mana-chooser') || card.classList.contains('face-down')) return;
     lpFired = false;
-    lpTimer = setTimeout(() => { lpFired = true; showCard(card.dataset.cardName, 'ai-preview'); }, 500);
+    const t = e.touches[0]; lpX = t.clientX; lpY = t.clientY;
+    clearTimeout(lpTimer);
+    lpTimer = setTimeout(() => {
+      lpFired = true; lpTimer = null;
+      hoverEl.querySelector('img').src = cardImageUrl(card.dataset.cardName, 'normal');
+      hoverEl.style.width = Math.min(360, Math.floor(window.innerWidth * 0.86), Math.floor((window.innerHeight * 0.7) / 1.396)) + 'px';
+      hoverEl.classList.add('visible');
+      if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) {}
+    }, 420);
   }, { passive: true });
   document.addEventListener('touchend', function (e) {
     if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; }
-    if (lpFired) { e.preventDefault(); lpFired = false; }
+    if (lpFired) { e.preventDefault(); lpFired = false; lpHide(); }
   });
-  document.addEventListener('touchmove', function () { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }, { passive: true });
+  document.addEventListener('touchcancel', function () { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } lpFired = false; lpHide(); });
+  document.addEventListener('contextmenu', function (e) { if (lpFired || (isTouch && cardOf(e) && cardOf(e).closest('#arena, #ptContent'))) e.preventDefault(); });
+  document.addEventListener('touchmove', function (e) {
+    // Small finger wobble is fine; a real drag (scrolling the board) cancels the hold
+    if (lpTimer && e.touches[0] && Math.hypot(e.touches[0].clientX - lpX, e.touches[0].clientY - lpY) > 12) { clearTimeout(lpTimer); lpTimer = null; }
+  }, { passive: true });
 })();
 
 // ==================== COMBINED WEBCAM + AI (Phase 6.3) ====================

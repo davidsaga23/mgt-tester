@@ -2977,6 +2977,7 @@ function init() {
   document.getElementById('profileModal').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeProfile(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRemoteState(); });
   checkApi().then(() => pullState()).then(() => handleDeepLink());
+  window.addEventListener('hashchange', () => { if (location.hash.startsWith('#import=') || location.hash.startsWith('#wantlist=')) handleDeepLink(); });
 }
 
 // ==================== CARD DATA (API cache -> Scryfall fallback) ====================
@@ -6557,6 +6558,25 @@ function handleDeepLink() {
     activateTab('compare');
     loadSharedDeck(id);
     history.replaceState(null, '', location.pathname);
+    return;
+  }
+  // #import=<base64 JSON {name, list}>: opens Import already filled in, so a decklist can be added with one tap after review
+  if (location.hash.startsWith('#import=')) {
+    try {
+      const payload = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice('#import='.length)))));
+      if (payload && payload.list) {
+        document.getElementById('ftuOverlay')?.classList.add('hidden');
+        activateTab('deck');
+        const panel = document.getElementById('importPanel');
+        if (panel && panel.style.display === 'none') toggleImport(); else switchImportTab('text');
+        document.getElementById('importText').value = String(payload.list).slice(0, 20000);
+        if (payload.name) document.getElementById('importName').value = String(payload.name).slice(0, 80);
+        detectImportFormat();
+        panel && panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        showToast(`"${payload.name || 'Deck'}" is ready: check it and tap Import as new deck`);
+      }
+    } catch (e) { console.warn('Bad import link', e); }
+    history.replaceState(null, '', location.pathname + location.search);
     return;
   }
   // Handle #wantlist= hash for shared want-to-buy lists
@@ -14658,6 +14678,7 @@ let ftuCurrentStep = 0;
 const FTU_TOTAL_STEPS = 7; // 0-6
 
 function checkFtu() {
+  if (location.hash.startsWith('#import=')) return; // an import link goes straight to Import; the tour shows next visit
   if (!localStorage.getItem('mtg_ftu_done')) {
     ftuCurrentStep = 0;
     ftuRenderDots();

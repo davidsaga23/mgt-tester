@@ -2027,6 +2027,9 @@ body.arena-open .modal-overlay{z-index:9600}
   .ar-hcard,.ar-hcard:hover{transform:translateY(var(--y)) rotate(var(--r))}
   .ar-hcard.selected{transform:translateY(calc(var(--hw)*-.2)) rotate(0)}
 }
+
+.mana-fb{display:inline-flex;align-items:center;justify-content:center;width:1.15em;height:1.15em;border-radius:50%;font-size:.78em;font-weight:800;line-height:1;vertical-align:-.15em;margin:0 1px;color:#111;background:#cac5c0;box-shadow:0 1px 0 rgba(0,0,0,.6)}
+.mana-fb-W{background:#f8f6d8}.mana-fb-U{background:#c1d7e9}.mana-fb-B{background:#bab1ab}.mana-fb-R{background:#e49977}.mana-fb-G{background:#a3c095}.mana-fb-C{background:#ccc2c0}.mana-fb-N{background:#cac5c0}
 </style>
 </head>
 <body>
@@ -2822,8 +2825,18 @@ function manaHtml(text) {
     const raw = sym.replace(/&#39;|&quot;|&amp;|&lt;|&gt;/g, '');
     const code = (MANA_SPECIAL[raw] || raw.toUpperCase().replace(/\//g, ''));
     if (!/^[A-Z0-9]{1,8}$/.test(code)) return m;
-    return `<img class="mana" src="https://svgs.scryfall.io/card-symbols/${code}.svg" alt="${escapeHtml(m)}" title="${escapeHtml(m)}" loading="lazy" onerror="this.replaceWith(this.alt)">`;
+    return `<img class="mana" src="https://svgs.scryfall.io/card-symbols/${code}.svg" alt="${escapeHtml(m)}" title="${escapeHtml(m)}" loading="lazy" onerror="manaFallback(this)">`;
   });
+}
+// If a symbol image can't load (offline, slow network), draw a coloured mana circle instead of showing {B}
+function manaFallback(img) {
+  const code = (img.alt || '').replace(/[{}]/g, '').toUpperCase();
+  const span = document.createElement('span');
+  const col = /^[WUBRGC]$/.test(code) ? code : /^[WUBRG]P$/.test(code) ? code[0] : /^\d+$|^X$/.test(code) ? 'N' : 'N';
+  span.className = 'mana-fb mana-fb-' + col;
+  span.textContent = code === 'T' ? '↷' : code.length > 2 ? code.slice(0, 2) : code;
+  span.title = img.alt;
+  img.replaceWith(span);
 }
 
 // {B}, {2}, {T} → mana symbol icons inside HTML that is already escaped
@@ -13754,7 +13767,7 @@ function arPerm(side, c) {
     pt = `<span class="ar-pt${dir > 0 ? ' up' : dir < 0 ? ' down' : ''}">${now.power}/${now.toughness}</span>`;
   }
   const kws = creature ? ['flying', 'deathtouch', 'lifelink', 'trample', 'menace', 'vigilance', 'haste', 'first strike', 'double strike', 'indestructible', 'reach'].filter(k => aiHasKw(c, k)) : [];
-  const click = side === 'player' ? `arClickOwn('${c.uid}')` : `arClickOpp('${c.uid}')`;
+  const click = side === 'player' ? `arCardTap('${c.uid}',()=>arClickOwn('${c.uid}'))` : `arClickOpp('${c.uid}')`;
   return `<div class="${cls.filter(Boolean).join(' ')}" data-uid="${c.uid}" ${c.tokenData ? '' : `data-card-name="${escapeHtml(c.name)}"`} onclick="${click}" ${!AR_TOUCH ? `oncontextmenu="event.preventDefault();${c.tokenData ? '' : `showCard('${escapeStr(c.name)}','ai-preview')`}"` : ''}>
     <div class="ar-card-in">${arFace(c, 'normal')}</div>
     ${arChips(c)}${pt}
@@ -13780,7 +13793,7 @@ function arLandPile(side, g) {
   const c = g.cards[0];
   const ready = side === 'player' && !aiGame.mode && aiCanAct() && !c.tapped;
   return `<div class="ar-card ar-pile${c.tapped ? ' tapped' : ''}${ready ? ' mana-ready' : ''}" data-uid="${c.uid}" data-uids="${g.cards.map(x => x.uid).join(',')}" data-card-name="${escapeHtml(c.name)}"
-    onclick="${side === 'player' ? `arClickPile('${g.cards.map(x => x.uid).join(',')}')` : `showCard('${escapeStr(c.name)}','ai-bf')`}">
+    onclick="${side === 'player' ? `arCardTap('${c.uid}',()=>arClickPile('${g.cards.map(x => x.uid).join(',')}'))` : `showCard('${escapeStr(c.name)}','ai-bf')`}">
     <div class="ar-card-in">${arFace(c, 'normal')}</div>
     <span class="ar-count">×${g.cards.length}</span>
   </div>`;
@@ -13908,7 +13921,7 @@ function arStackPanel() {
     const can = tg && tg.action.target.test({ type: 'stack', item: it, side: it.side });
     return `<div class="ar-stack-item ${it.side}${i === 0 ? ' top' : ''}${can ? ' targetable' : ''}" data-card-name="${escapeHtml(it.card.name)}" onclick="arClickStack('${it.id}')">
       <img src="${cardImageUrl(it.card.name, 'small')}" alt="" onerror="imgRetry(this)">
-      <div><b>${escapeHtml(it.card.name)}</b><small>${it.side === 'ai' ? 'AI' : 'You'}${aiStackItemDesc(it) ? ' · ' + escapeHtml(aiStackItemDesc(it)) : ''}</small></div></div>`;
+      <div><b>${escapeHtml(it.card.name)}</b><small>${it.side === 'ai' ? 'AI' : 'You'}${aiStackItemDesc(it) ? ' · ' + manaHtml(aiStackItemDesc(it)) : ''}</small></div></div>`;
   }).join('')}</div>`;
 }
 function arClickStack(id) {
@@ -13925,7 +13938,7 @@ function arCenter() {
     parts.push(`<div class="ar-reveal"><div class="ar-reveal-head">Opponent's turn <button onclick="aiGame.playsSeen=true;aiRender()">OK</button></div>
       <div class="ar-reveal-cards">${g.aiPlays.slice(-8).map(p => `<div class="ar-reveal-card" ${p.token ? '' : `data-card-name="${escapeHtml(p.name)}" onclick="showCard('${escapeStr(p.name)}','ai-preview')"`}>
         <div class="ar-card-in">${p.token ? `<div class="tk-face c-B"><span class="tk-word">Token</span><b>${escapeHtml(p.name)}</b></div>` : `<img src="${cardImageUrl(p.name, 'normal')}" alt="${escapeHtml(p.name)}" onerror="imgRetry(this)">`}</div>
-        <small>${escapeHtml(arCap(p.note))}</small></div>`).join('')}</div></div>`);
+        <small>${manaHtml(arCap(p.note))}</small></div>`).join('')}</div></div>`);
   }
   (g.reminders || []).forEach((r, i) => parts.push(`<div class="ar-trigger"><div class="ar-trigger-body"><b>${escapeHtml(r.label)} · ${escapeHtml(r.name)}</b><span>${manaHtml(arCap(r.text))}</span>
     ${r.actions && r.actions.length ? `<small>Apply will: ${manaHtml(r.actions.map(a => a.desc).join('; '))}</small>` : '<small>Resolve this by hand (life, ±, tokens).</small>'}</div>
@@ -13995,6 +14008,7 @@ function aiRender() {
 // ---------- Interactions ----------
 function arClickHand(u) {
   if (aiGame.mode === 'discard') { aiDiscard(u); return; }
+  if (arHandDoubleTap(u)) return;
   const c = aiGame.player.hand.find(x => x.uid === u);
   if (!c) return;
   if (AR_TOUCH) { arSelHand = arSelHand === u ? null : u; aiRender(); return; }
@@ -14018,8 +14032,35 @@ function arFocusView() {
       </div>
     </div></div>`;
 }
+let arLastHandTap = {};
+function arHandDoubleTap(u) {
+  if (!AR_TOUCH) return false;
+  const now = Date.now(), dbl = arLastHandTap.u === u && now - arLastHandTap.t < 320;
+  arLastHandTap = dbl ? {} : { u, t: now };
+  if (!dbl) return false;
+  const c = aiGame.player.hand.find(x => x.uid === u);
+  arSelHand = null; aiRender();
+  if (c) showCard(c.name, 'ai-preview');
+  return true;
+}
 function arPlaySelected() { const u = arSelHand; arSelHand = null; if (u) aiPlayerPlayCard(u); else aiRender(); }
 function arClickAvatar(side) { if (aiGame && aiGame.mode === 'target') arPickTarget({ type: 'player', side }); }
+// Touch screens: one tap = the card's normal action (tap/untap, choose), two quick taps = card details.
+// The single tap waits ~0.25 s to see whether a second tap follows. Targeting and choosing run immediately.
+let arLastTap = {};
+function arCardTap(u, run) {
+  if (!AR_TOUCH || (aiGame && (aiGame.mode === 'target' || aiGame.mode === 'choose'))) { run(); return; }
+  const now = Date.now();
+  if (arLastTap.u === u && now - arLastTap.t < 320) {
+    clearTimeout(arLastTap.timer); arLastTap = {};
+    const c = aiGame && [...aiGame.player.battlefield, ...aiGame.ai.battlefield].find(x => x.uid === u);
+    if (c && !c.tokenData) showCard(c.name, 'ai-preview');
+    else if (c) aiOpenCardSheet(aiGame.player.battlefield.includes(c) ? 'player' : 'ai', u);
+    return;
+  }
+  clearTimeout(arLastTap.timer);
+  arLastTap = { u, t: now, timer: setTimeout(() => { arLastTap = {}; run(); }, 260) };
+}
 function arClickOwn(u) {
   const c = aiGame.player.battlefield.find(x => x.uid === u);
   if (!c) return;
@@ -14135,7 +14176,7 @@ function arSyncGyPicker() {
   aiGame._gyLegal = legal;
   ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet" style="max-width:640px">
     <div class="cs-name" style="margin-bottom:4px">${tg.source ? escapeHtml(tg.source) + ': ' : ''}choose ${escapeHtml(tg.action.target.spec.text)}</div>
-    <p class="cs-hint" style="margin:0 0 10px">${escapeHtml(arCap(tg.action.verb(null)))}</p>
+    <p class="cs-hint" style="margin:0 0 10px">${manaHtml(arCap(tg.action.verb(null)))}</p>
     <div class="ar-zone-grid">${legal.map((x, i) => `<div class="ar-zone-card targetable" data-card-name="${escapeHtml(x.card.name)}"><img src="${cardImageUrl(x.card.name, 'small')}" alt="${escapeHtml(x.card.name)}" onerror="imgRetry(this)" onclick="showCard('${escapeStr(x.card.name)}','ai-preview')">
       <div class="ar-zone-acts"><button class="pick" onclick="arPickGy(${i})">Choose${x.side === 'ai' ? ' (AI)' : ''}</button></div></div>`).join('')}</div>
     <button class="ai-btn-secondary cs-done" onclick="document.getElementById('arGyPick')?.remove();arCancelTarget()">${tg.action.target.upTo ? 'No target' : 'Cancel'}</button></div>`;

@@ -43,7 +43,7 @@ return [
     'card_ttl_hours'   => {php_int(os.environ.get("CARD_TTL_HOURS"), 24)},
     'search_ttl_hours' => {php_int(os.environ.get("SEARCH_TTL_HOURS"), 24)},
     'github' => [
-        'token' => {php_str(os.environ.get("GITHUB_ISSUES_TOKEN", "").strip())},
+        'token' => {php_str(os.environ.get("MTG_ISSUES_TOKEN", "").strip())},
         'repo'  => {php_str(os.environ.get("GITHUB_REPO", "").strip() or "davidsaga23/mgt-tester")},
     ],
 ];
@@ -56,6 +56,6 @@ with open("api/config.php", "w", encoding="utf-8") as fh:
 flags = []
 flags.append("db=" + db_name)
 flags.append("anthropic_key=" + ("set" if os.environ.get("ANTHROPIC_API_KEY", "").strip() else "unset"))
-flags.append("github_issues=" + ("set" if os.environ.get("GITHUB_ISSUES_TOKEN", "").strip() else "unset"))
+flags.append("github_issues=" + ("set" if os.environ.get("MTG_ISSUES_TOKEN", "").strip() else "unset"))
 flags.append("passcode=" + ("set" if os.environ.get("APP_PASSCODE", "").strip() else "unset"))
 print("Wrote api/config.php (" + ", ".join(flags) + ")")

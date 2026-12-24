@@ -11,7 +11,7 @@
 #   DB_NAME, DB_USER, DB_PASS   cPanel MySQL database (DB_HOST defaults to localhost)
 #   ANTHROPIC_API_KEY           enables "Identify from photo"
 #   APP_PASSCODE                protects photo lookup
-#   GITHUB_ISSUES_TOKEN         fine-grained token (Issues: read/write on this repo) so
+#   MTG_ISSUES_TOKEN            fine-grained token (Issues: read/write on this repo) so
 #                               "Send to Claude" card reports become GitHub issues
 # Optional repository *variables*: ANTHROPIC_MODEL, IDENTIFY_LIMIT_PER_HOUR,
 # CARD_TTL_HOURS, SEARCH_TTL_HOURS.
@@ -57,7 +57,7 @@ jobs:
           DB_PASS: ${{ secrets.DB_PASS }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           APP_PASSCODE: ${{ secrets.APP_PASSCODE }}
-          GITHUB_ISSUES_TOKEN: ${{ secrets.GITHUB_ISSUES_TOKEN }}
+          MTG_ISSUES_TOKEN: ${{ secrets.MTG_ISSUES_TOKEN }}
           GITHUB_REPO: ${{ vars.GITHUB_REPO }}
           ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
           IDENTIFY_LIMIT_PER_HOUR: ${{ vars.IDENTIFY_LIMIT_PER_HOUR }}

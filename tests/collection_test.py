@@ -16,7 +16,7 @@ with sync_playwright() as p:
     pg.goto("http://localhost:8787/"); pg.wait_for_timeout(500); pg.evaluate(SEED_JS); pg.reload(); pg.wait_for_timeout(1000)
     pg.evaluate("""() => {
       auth = { token: 'test', user: { id: 1, username: 'tester' } };
-      for (let i = 0; i < 7; i++) cacheCard({ name: 'Gap Card ' + i, type_line: 'Artifact', mana_cost: '{2}', cmc: 2, oracle_text: '{2}, {T}: Draw a card.', colors: [], keywords: [], color_identity: [], _t: Date.now() });
+      for (let i = 0; i < 7; i++) cacheCard({ name: 'Gap Card ' + i, type_line: 'Artifact', mana_cost: '{2}', cmc: 2, oracle_text: 'You may look at the top card of your library any time.', colors: [], keywords: [], color_identity: [], _t: Date.now() });
       state.inventory = [0,1,2,3,4,5,6].map(i => ({ name: 'Gap Card ' + i, qty: 1 }));
     }""")
     pg.evaluate("aiScanCollection()"); pg.wait_for_timeout(2500)

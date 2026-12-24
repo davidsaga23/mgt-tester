@@ -914,6 +914,13 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .ai-mana-opts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
 .ai-mana-opts button{background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:10px 14px;cursor:pointer;display:flex;gap:3px}
 .ai-mana-opts .mana-sym{width:28px;height:28px;font-size:.85rem}
+.ai-ab-list{display:flex;flex-direction:column;gap:8px;margin-bottom:12px;text-align:left}
+.ai-ab-opt{background:var(--surface-2);border:1px solid var(--line-2);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:3px;color:inherit;font:inherit;text-align:left}
+.ai-ab-opt:not(:disabled):hover{border-color:var(--accent,#8b5cf6)}
+.ai-ab-opt:disabled{opacity:.55;cursor:not-allowed}
+.ai-ab-cost{font-size:.75rem;font-weight:700;opacity:.85}
+.ai-ab-eff{font-size:.85rem}
+.ai-ab-opt small{font-size:.72rem;opacity:.8}
 .ai-block-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:.8rem}
 .ai-block-row select{max-width:55%;padding:6px 28px 6px 10px;background-color:var(--bg2);border:1px solid var(--line-2);border-radius:8px;font-size:.78rem}
 .ai-over{text-align:center;padding:18px;background:var(--surface);border:1px solid var(--line-2);border-radius:16px}
@@ -11043,8 +11050,9 @@ function lsAddCard(idx, target) {
     lifelink, first strike, double strike, indestructible, "can't be blocked".
   - Losses: 0 life (704.5a), drawing from an empty library (704.5b),
     21 combat damage from a single commander (903.10a). Legend rule (704.5j).
-  Not modelled: the stack and responses, triggered and non-mana activated abilities, and the
-  effects of your own spells (apply those by hand with the life buttons and zone moves).
+  Activated abilities ("cost: effect") are read for permanents on the battlefield (see aiParseActivated):
+  you click the permanent, pick the ability, choose targets, pay, and it uses the stack.
+  Anything the engine can't read is applied by hand with the life buttons and zone moves.
 */
 
 let aiGame = null;
@@ -11285,9 +11293,41 @@ function aiCardColors(card) {
   return (d && d.colors) || [];
 }
 // Does `card` match a descriptor like "black creature", "other zombie creatures", "noncreature", "artifact"?
+// Also: "vampire or zombie", "black or red creature" (any of them), "creature with power 4 or greater",
+// "creature with flying", "non-zombie". Changeling cards have every creature type (702.73).
+const AI_CARD_TYPES = ['creature', 'artifact', 'enchantment', 'land', 'planeswalker', 'instant', 'sorcery', 'battle', 'legendary', 'basic', 'snow', 'tribal', 'kindred', 'token', 'world'];
+function aiIsChangeling(card) {
+  if (card.tokenData) return (card.tokenData.kw || []).includes('changeling');
+  const d = aiData(card);
+  return !!(d && ((d.keywords || []).some(k => k.toLowerCase() === 'changeling') || /^changeling\b/im.test(d.oracle_text || '')));
+}
 function aiMatchesDesc(card, desc, src) {
-  const words = desc.toLowerCase().replace(/,/g, ' ').split(/\s+/).filter(w => w && !['and', 'or', 'a', 'an', 'the'].includes(w));
+  desc = desc.toLowerCase().trim().replace(/\bnon-/g, 'non');
+  let wm = desc.match(/^(.*?)\s*\bwith (power|toughness|mana value) (\d+) or (greater|more|less|fewer)$/);
+  if (wm) {
+    const v = wm[2] === 'power' ? aiPT(card).power : wm[2] === 'toughness' ? aiPT(card).toughness : aiCostValue(aiCostOf(card) || aiParseCost(''), 0);
+    if (/greater|more/.test(wm[4]) ? v < +wm[3] : v > +wm[3]) return false;
+    desc = wm[1] || 'permanent';
+  }
+  wm = desc.match(/^(.*?)\s*\bwith ([a-z ]+)$/);
+  if (wm && wm[2].split(/ and /).every(k => AI_SUPPORTED_KW.includes(k.trim()))) {
+    if (!wm[2].split(/ and /).every(k => aiHasKw(card, k.trim()))) return false;
+    desc = wm[1] || 'permanent';
+  }
+  if (/\bor\b/.test(desc)) {
+    const parts = desc.split(/\s*,\s*(?:or\s+)?|\s+or\s+/).map(s => s.replace(/^(?:an?|the) /, '').trim()).filter(Boolean);
+    if (parts.length > 1) {
+      const lastWords = parts[parts.length - 1].split(' ');
+      const tail = lastWords.length > 1 ? lastWords.slice(1).join(' ') : '';
+      return parts.some((p, i) => {
+        const single = !p.includes(' ') && (AI_COLOR_LETTER[p] || /^non/.test(p) || ['colorless', 'multicolored', 'other', 'nontoken', 'token'].includes(p));
+        return aiMatchesDesc(card, i < parts.length - 1 && single && tail ? `${p} ${tail}` : p, src);
+      });
+    }
+  }
+  const words = desc.replace(/,/g, ' ').split(/\s+/).filter(w => w && !['and', 'or', 'a', 'an', 'the'].includes(w));
   const tl = aiTypeLine(card);
+  const shapeshift = /\bcreature\b/.test(tl) && aiIsChangeling(card);
   for (const raw of words) {
     const w = aiSingular(raw);
     if (w === 'other') { if (card === src) return false; continue; }
@@ -11299,7 +11339,10 @@ function aiMatchesDesc(card, desc, src) {
     if (w === 'nontoken') { if (card.tokenData) return false; continue; }
     if (w.startsWith('non')) { if (new RegExp('\\b' + w.slice(3) + '\\b').test(tl)) return false; continue; }
     const forms = [raw, raw.replace(/s$/, ''), raw.replace(/ies$/, 'y'), raw.replace(/es$/, ''), raw.replace(/ves$/, 'f')];
-    if (!forms.some(f => f && new RegExp('\\b' + f + '\\b').test(tl))) return false;
+    if (!forms.some(f => f && new RegExp('\\b' + f + '\\b').test(tl))) {
+      if (shapeshift && /^[a-z]+$/.test(w) && !AI_CARD_TYPES.includes(w)) continue;
+      return false;
+    }
   }
   return true;
 }
@@ -11347,7 +11390,12 @@ function aiStaticBuffs(card) {
     const subjects = m[1].split(/ and (?=(?:other |each )?[a-z ]*?(?:you control|your opponents control))/);
     const hit = subjects.some(sub => {
       const mm = sub.trim().match(/^(?:each )?(.*?) (you|your opponents) controls?$/);
-      if (!mm) return false;
+      if (!mm) {
+        // "Other Zombie creatures get +1/+1", "Black creatures get +1/+1": every player's creatures
+        const g = sub.trim().match(/^(?:all )?((?:(?:other|non[a-z-]+|white|blue|black|red|green|colorless|multicolored|nontoken|legendary) )*(?:[a-z]+ )?)(creatures|[a-z]+s)$/);
+        if (!g || !m[2] || /^(this|that|those|enchanted|equipped|target)\b/.test(sub.trim())) return false;
+        return aiMatchesDesc(card, (g[1] + (g[2] === 'creatures' ? 'creature' : g[2])).trim(), src);
+      }
       const affectsSide = mm[2] === 'you' ? owner : aiOther(owner);
       if (affectsSide !== side) return false;
       const desc = mm[1].replace(/\bcreatures?\b/g, 'creature');
@@ -11365,8 +11413,9 @@ function aiStaticBuffs(card) {
 // ---------- Triggered abilities & effect parser ----------
 /*
   Triggers recognised (for permanents on the battlefield):
-  upkeep, end step, this enters, another creature enters, this dies, a creature dies,
-  this attacks, you attack, this deals combat damage to a player, you cast a spell.
+  upkeep, end step, this enters, another creature / Zombie / Dragon (you control) enters, "this or another X enters",
+  this dies, a creature dies, this attacks, you attack, this deals combat damage to a player,
+  you cast a [kind] spell ("noncreature or Dragon"), an opponent casts a spell.
   The AI's triggers resolve automatically. Yours appear as reminders with an Apply button
   that shows exactly what the engine will do; you can also resolve them by hand.
   Effects understood: life loss/gain, damage, card draw, discard, mill, tokens, Treasure,
@@ -11398,7 +11447,34 @@ function aiTriggerEffect(event, line, card, ctx) {
     if (om) {
       if (event === 'dies') return ctx.card === card ? om[2] : null;
       if (ctx.card === card || (/you control/.test(line) && ctx.who !== ctx.side)) return null;
-      return aiMatchesDesc(ctx.card, om[1], null) ? om[2] : null;
+      return ctx.cover || aiMatchesDesc(ctx.card, om[1], null) ? om[2] : null;
+    }
+  }
+  // "Whenever this creature or another Zombie (you control) enters", "Whenever another Dragon you control enters",
+  // "Whenever a creature you control with flying enters", "Whenever a land enters under your control"
+  if (event === 'etb' || event === 'other-etb') {
+    const oe = line.match(new RegExp(`^whenever ${self} or another ((?:[a-z-]+ )*?[a-z-]+?)( you control)? enters(?: the battlefield)?( under your control)?, (.+)$`));
+    if (oe) {
+      if (event === 'etb') return ctx.card === card ? oe[4] : null;
+      if (ctx.card === card) return null;
+      if ((oe[2] || oe[3]) && (ctx.who || ctx.side) !== ctx.side) return null;
+      return ctx.cover || aiMatchesDesc(ctx.card, oe[1], card) ? oe[4] : null;
+    }
+    if (event === 'other-etb') {
+      const ae = line.match(/^whenever (another|an?|one or more(?: other)?) ((?:[a-z-]+ )*?[a-z-]+?)( you control| an opponent controls)?(?: with ([a-z ]+?))? enters(?: the battlefield)?( under your control| under an opponent's control)?, (.+)$/);
+      if (ae) {
+        const who = ctx.who || ctx.side;
+        const mine = /you control|your control/.test((ae[3] || '') + (ae[5] || ''));
+        const theirs = /opponent/.test((ae[3] || '') + (ae[5] || ''));
+        if (mine && who !== ctx.side) return null;
+        if (theirs && who === ctx.side) return null;
+        if (/another|other/.test(ae[1]) && ctx.card === card) return null;
+        if (ctx.cover) return ae[6];
+        const desc = ae[2].replace(/\bcreatures\b/, 'creature');
+        if (!aiMatchesDesc(ctx.card, desc, null)) return null;
+        if (ae[4] && !ae[4].split(/ and /).every(k => aiHasKw(ctx.card, k.trim()))) return null;
+        return ae[6];
+      }
     }
   }
   const P = {
@@ -11411,7 +11487,8 @@ function aiTriggerEffect(event, line, card, ctx) {
     attacks: [new RegExp(`^whenever ${self} attacks, (.+)$`)],
     'you-attack': [/^whenever you attack, (.+)$/, /^whenever one or more creatures you control attack, (.+)$/],
     'combat-damage': [new RegExp(`^whenever ${self} deals combat damage to a player, (.+)$`)],
-    cast: [/^whenever you cast (?:a|an) ([a-z ,]*?)spell, (.+)$/]
+    cast: [/^whenever you cast (?:a|an) ([a-z ,-]*?)spell, (.+)$/],
+    'opp-cast': [/^whenever an opponent casts (?:a|an) ([a-z ,-]*?)spell, (.+)$/]
   }[event] || [];
   if (event === 'etb') {
     const cm = line.match(new RegExp(`^when(?:ever)? ${self} enters(?: the battlefield)? (untapped|tapped), (.+)$`));
@@ -11421,19 +11498,25 @@ function aiTriggerEffect(event, line, card, ctx) {
     const m = line.match(re);
     if (!m) continue;
     if ((event === 'upkeep' || event === 'end') && /your (?:upkeep|end step)/.test(line) && ctx.active && ctx.active !== ctx.side) return null;
-    if ((event === 'other-etb' || event === 'other-dies') && ctx.card && !aiIsCreature(ctx.card)) return null;
+    if (event === 'other-etb' && ctx.who && ctx.who !== ctx.side) return null;
+    if ((event === 'other-etb' || event === 'other-dies') && ctx.card && !aiIsCreature(ctx.card) && !ctx.cover) return null;
     if (event === 'other-dies' && /you control/.test(line) && ctx.who !== ctx.side) return null;
     if (event === 'other-dies' && /another/.test(line) && ctx.card === card) return null;
     if (event === 'other-etb' && /another/.test(line) && ctx.card === card) return null;
     if (event === 'other-etb' && /nontoken/.test(line) && ctx.card && ctx.card.tokenData) return null;
     if (event === 'other-dies' && /nontoken/.test(line) && ctx.card && ctx.card.tokenData) return null;
-    if (event === 'cast') {
+    if (event === 'cast' || event === 'opp-cast') {
+      if (ctx.cover) return m[2];
       const kind = m[1].trim(); const sp = ctx.card;
-      if (kind.includes('noncreature') && aiIsCreature(sp)) return null;
-      else if (/^creature/.test(kind) && !aiIsCreature(sp)) return null;
-      if (kind.includes('instant or sorcery') && !(aiIsInstant(sp) || aiIsSorcery(sp))) return null;
-      else if (kind && !/noncreature|^creature|instant or sorcery/.test(kind) && !aiMatchesDesc(sp, kind, null)) return null;
-      return m[2];
+      // "noncreature or Dragon spell": any one of the kinds is enough
+      const kinds = /\binstant or sorcery\b/.test(kind) ? [kind] : kind.split(/\s*,\s*(?:or\s+)?|\s+or\s+/).filter(Boolean);
+      const ok = !kind || kinds.some(k => {
+        if (/^noncreature/.test(k)) return !aiIsCreature(sp) && (k === 'noncreature' || aiMatchesDesc(sp, k.replace(/^noncreature\s*/, ''), null));
+        if (/^creature/.test(k)) return aiIsCreature(sp) && (k === 'creature' || aiMatchesDesc(sp, k, null));
+        if (/instant or sorcery/.test(k)) return (aiIsInstant(sp) || aiIsSorcery(sp)) && aiMatchesDesc(sp, k.replace(/instant or sorcery/, ''), null);
+        return aiMatchesDesc(sp, k, null);
+      });
+      return ok ? m[2] : null;
     }
     return m[1];
   }
@@ -11594,7 +11677,7 @@ function aiParseEffect(side, src, text, ctx) {
   ctx = ctx || {};
   const opp = aiOther(side);
   const t = aiExpandSubjects(text.toLowerCase().replace(/\([^)]*\)/g, ''));
-  const thenAt = t.search(/\.\s*then,? /);
+  const thenAt = t.search(/[.,]\s*then,? /);
   if (thenAt > 0 && !ctx.noSplit) {
     const first = aiParseEffect(side, src, t.slice(0, thenAt + 1), { ...ctx, noSplit: true });
     const restText = t.slice(thenAt + 1).replace(/^\s*then,?\s*/, '');
@@ -11605,7 +11688,17 @@ function aiParseEffect(side, src, text, ctx) {
       return first;
     }
   }
-  const defX = aiCountDefinedX(side, t);
+  let defX = aiCountDefinedX(side, t);
+  // "where X is the sacrificed creature's power" (activated abilities pass the sacrificed card)
+  const sacX = t.match(/where x is the sacrificed (?:creature|permanent|artifact)'s (power|toughness)/);
+  if (sacX) { const v = ctx.sacrificed ? ctx.sacrificed[sacX[1]] : 1; defX = { n: v, why: ctx.sacrificed ? `X = ${v} (the sacrificed creature's ${sacX[1]})` : `X = the sacrificed creature's ${sacX[1]}` }; }
+  // Devotion (700.5): mana symbols of that colour among the mana costs of your permanents; hybrid symbols count
+  const dev = t.match(/where x is your devotion to (white|blue|black|red|green)/);
+  if (dev) {
+    const k = AI_COLOR_LETTER[dev[1]];
+    const n = aiGame[side].battlefield.reduce((s, c) => { const d = aiData(c); return s + (((d && d.mana_cost) || '').match(/\{[^}]+\}/g) || []).filter(y => y.toUpperCase().slice(1, -1).split('/').includes(k)).length; }, 0);
+    defX = { n, why: `X = ${n} (your devotion to ${dev[1]})` };
+  }
   if (defX) { ctx = { ...ctx, x: defX.n, xWhy: defX.why }; }
   const acts = [];
   const add = (desc, run) => acts.push({ desc, run });
@@ -11624,16 +11717,30 @@ function aiParseEffect(side, src, text, ctx) {
   }
   if ((m = t.match(/\byou lose (\w+) life/)) && m[1] !== 'the') { const n = aiNum(m[1], ctx); add(`${W} lose${side === 'ai' ? 's' : ''} ${n} life`, () => { aiGame[side].life -= n; }); }
   if ((m = t.match(/\byou gain (\w+) life/))) { const n = aiNum(m[1], ctx); add(`${W} gain${side === 'ai' ? 's' : ''} ${n} life`, () => { aiGame[side].life += n; }); }
+  if (/\byou gain life equal to the life lost this way/.test(t)) { const n = ctx.x; add(`${W} gain${side === 'ai' ? 's' : ''} ${n !== undefined ? n + ' life (the life lost)' : 'life equal to the life lost'}`, () => { aiGame[side].life += n || 0; }); }
+  // "you lose life equal to the number of cards in your hand": counted when it happens (after any draw before it)
+  if ((m = t.match(/\b(you|each opponent) loses? life equal to (the number of [a-z ]+?(?: you control| on the battlefield| in your graveyard| in your hand))/))) {
+    const who = m[1] === 'you' ? side : opp, phrase = m[2];
+    const count = () => /^the number of cards in your hand$/.test(phrase) ? aiGame[side].hand.length : ((aiCountDefinedX(side, 'where x is ' + phrase) || { n: 0 }).n);
+    add(`${aiNameOf(who)} lose${who === 'ai' ? 's' : ''} life equal to ${phrase.replace(/^the /, 'the ')}`, () => { const n = count(); aiGame[who].life -= n; aiLogEntry(`  → that is ${n} life`); });
+  }
   // Damage
-  if ((m = t.match(/deals? (\w+) damage to ([a-z ,']+?)(?:\.|$| and )/))) {
+  if ((m = t.match(/deals? (\w+) damage to ([a-z ,'-]+?)(?:\.|$| and )/))) {
     const n = aiNum(m[1], ctx), tgt = m[2];
     const sp = spec(tgt);
-    if (/each opponent|each player/.test(tgt) && !sp) add(`${n} damage to ${/each player/.test(tgt) ? 'each player' : O === 'You' ? 'you' : 'the AI'}`, () => { aiGame[opp].life -= n; if (/each player/.test(tgt)) aiGame[side].life -= n; });
+    if (/^you$/.test(tgt)) add(`${n} damage to ${side === 'player' ? 'you' : 'the AI'}`, () => { aiGame[side].life -= n; });
+    else if (/each opponent|each player/.test(tgt) && !sp) add(`${n} damage to ${/each player/.test(tgt) ? 'each player' : O === 'You' ? 'you' : 'the AI'}`, () => { aiGame[opp].life -= n; if (/each player/.test(tgt)) aiGame[side].life -= n; });
     else if (/each creature/.test(tgt) && !sp) add(`${n} damage to each creature`, () => ['player', 'ai'].forEach(s => [...aiGame[s].battlefield].filter(aiIsCreature).forEach(c => aiDamageT({ type: 'perm', side: s, card: c }, n))));
+    else if ((m = tgt.match(/^each ((?:[a-z-]+ )+)creature$/)) && !sp) { const desc = m[1].trim(); add(`${n} damage to each ${desc} creature`, () => ['player', 'ai'].forEach(s => [...aiGame[s].battlefield].filter(c => aiIsCreature(c) && aiMatchesDesc(c, desc, null)).forEach(c => aiDamageT({ type: 'perm', side: s, card: c }, n)))); }
     else if (sp) {
       const prefer = legal => { const k = legal.filter(x => x.type === 'perm' && x.side === opp && aiPT(x.card).toughness <= n && !aiHasKw(x.card, 'indestructible')).sort((a, b) => aiPermValue(b.card) - aiPermValue(a.card))[0]; return k && aiPT(k.card).power >= 3 ? k : legal.find(x => x.type === 'player' && x.side === opp) || k; };
       push(aiTargeted(side, sp, true, x => `${n} damage to ${x ? aiTargetName(x) : sp.text}`, x => aiDamageT(x, n), prefer));
     }
+  }
+  if (src && (m = t.match(new RegExp(`\\b(it|${aiSelfRe(src)}) deals damage equal to its power to ((?:up to one )?(?:any target|target [a-z ]+?))(?:\\.|,|$| and )`)))) {
+    const who = m[1] === 'it' && ctx.card && aiIsCreature(ctx.card) ? ctx.card : src;
+    const n = Math.max(0, aiPT(who).power); const sp = spec(m[2]);
+    if (sp) push(aiTargeted(side, sp, true, x => `${who.name} deals ${n} damage to ${x ? aiTargetName(x) : sp.text}`, x => aiDamageT(x, n)));
   }
   // Cards
   if ((m = t.match(/\beach player draws (\w+) cards?/))) { const n = aiNum(m[1], ctx); add(`Each player draws ${n}`, () => { aiDraw(side, n); aiDraw(opp, n); }); }
@@ -11642,6 +11749,8 @@ function aiParseEffect(side, src, text, ctx) {
   const atRandom = /discards? [^.]*at random/.test(t);
   const discard = (who, n) => { const S = aiGame[who]; for (let i = 0; i < n && S.hand.length; i++) { const c = atRandom ? S.hand[Math.floor(Math.random() * S.hand.length)] : aiLeastUseful(who); aiRemove(S.hand, c); S.graveyard.push(c); aiLogEntry(`  → ${aiNameOf(who)} discard${who === 'ai' ? 's' : ''} ${c.name}${atRandom ? ' (at random)' : who === 'player' ? ' (least useful card chosen for you)' : ''}`); } };
   const howDiscard = who => atRandom ? 'at random' : who === 'player' ? '(least useful chosen for you)' : '(their choice)';
+  if ((m = t.match(/\beach player discards (a|an|\w+) cards?/))) { const n = aiNum(m[1], ctx) || 1; add(`Each player discards ${n}${side === 'player' ? ' (least useful chosen for you)' : ''}`, () => { discard(side, n); discard(opp, n); }); }
+  else if ((m = t.match(/(?:^|[.,] |\band |\bthen )(?:you )?discards? (a|an|one|two|three|\d+) cards?/)) && !/\bmay discard|additional cost|each opponent discards|target (?:player|opponent) discards/.test(t)) { const n = aiNum(m[1], ctx) || 1; add(`${W} discard${side === 'ai' ? 's' : ''} ${n} ${howDiscard(side)}`, () => discard(side, n)); }
   if ((m = t.match(/\beach opponent discards (a|an|\w+) cards?/))) { const n = aiNum(m[1], ctx) || 1; add(`${O} discard${opp === 'ai' ? 's' : ''} ${n} ${howDiscard(opp)}`, () => discard(opp, n)); }
   else if ((m = t.match(/\b(target (?:player|opponent)) discards (a|an|\w+) cards?/))) { const n = aiNum(m[2], ctx) || 1; push(aiTargeted(side, spec(m[1]), true, x => `${x ? arCap(aiTargetName(x)) : 'Target player'} discards ${n} ${x ? howDiscard(x.side) : ''}`, x => discard(x.side, n))); }
   if ((m = t.match(/\b(target (?:player|opponent)) mills (\w+) cards?/))) {
@@ -11653,7 +11762,7 @@ function aiParseEffect(side, src, text, ctx) {
   }
   // Tokens
   if ((m = t.match(/\bamass (\w+) (\w+)/))) { const type = m[1].replace(/s$/, ''); const n = aiNum(m[2], ctx); add(`Amass ${m[1]} ${n}`, () => aiAmass(side, n, type.charAt(0).toUpperCase() + type.slice(1))); }
-  const tokRe = /\bcreate (a|an|one|two|three|four|five|x|\d+) (tapped )?(\d+)\/(\d+) ([a-z ]+?) (?:artifact )?creature tokens?(?: with ([a-z, ]+?))?(?=\.|,| and | that|$)/g;
+  const tokRe = /\bcreate (a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|twenty|x|\d+) (tapped )?(\d+)\/(\d+) ([a-z ]+?) (?:artifact )?creature tokens?(?: with ([a-z, ]+?))?(?=\.|,| and | that|$)/g;
   while ((m = tokRe.exec(t))) {
     const n = aiNum(m[1], ctx); if (!n) continue;
     const words = m[5].split(' ').filter(w => !AI_COLOR_WORDS.includes(w) && w !== 'and');
@@ -11677,18 +11786,53 @@ function aiParseEffect(side, src, text, ctx) {
     else if (who === 'it' && src && aiIsCreature(src)) add(`${n} +1/+1 counter${n === 1 ? '' : 's'} on ${src.name}`, () => { src.counters = (src.counters || 0) + n; });
     else push(aiTargeted(side, spec(who), false, x => `${n} +1/+1 counter${n === 1 ? '' : 's'} on ${x ? aiTargetName(x) : 'target creature'}`, x => { if (x.type === 'perm') x.card.counters = (x.card.counters || 0) + n; }));
   }
-  if ((m = t.match(/\bcreatures you control get \+(\d+)\/\+(\d+) until end of turn/))) {
-    const p = +m[1], q = +m[2];
-    add(`${W === 'You' ? 'Your' : "AI's"} creatures get +${p}/+${q} until end of turn`, () => aiGame[side].battlefield.filter(aiIsCreature).forEach(c => { c.eot = c.eot || { p: 0, t: 0 }; c.eot.p += p; c.eot.t += q; }));
+  const eotPump = (c, p, q) => { c.eot = c.eot || { p: 0, t: 0 }; c.eot.p += p; c.eot.t += q; };
+  const grpPump = t.match(/\b((?:(?:other|nontoken|token|attacking|blocking|white|blue|black|red|green|colorless|multicolored|legendary|artifact|non[a-z-]+) )*)(creatures|[a-z]+s) you control get ([+-]\d+)\/([+-]\d+) until end of turn/);
+  const allPump = t.match(/\ball ((?:[a-z-]+ )*?)creatures get ([+-]\d+)\/([+-]\d+) until end of turn(?: for each ([a-z ]+?) you control)?/);
+  if ((m = grpPump)) {
+    const p = +m[3], q = +m[4]; const desc = (m[1] + (m[2] === 'creatures' ? 'creature' : m[2])).trim();
+    const fits = c => aiIsCreature(c) && (desc === 'creature' || aiMatchesDesc(c, desc, src));
+    add(`${W === 'You' ? 'Your' : "AI's"} ${desc === 'creature' ? 'creatures' : desc.replace(/ creature$/, '') + (m[2] === 'creatures' ? ' creatures' : '')} get ${m[3]}/${m[4]} until end of turn`, () => aiGame[side].battlefield.filter(fits).forEach(c => eotPump(c, p, q)));
+  } else if ((m = allPump)) {
+    const desc = m[1].trim(), per = m[4], bp = +m[2], bq = +m[3];
+    const mult = () => per ? aiGame[side].battlefield.filter(c => aiMatchesDesc(c, per, null)).length : 1;
+    add(`All ${desc ? desc + ' ' : ''}creatures get ${m[2]}/${m[3]} until end of turn${per ? ` for each ${per} ${W === 'You' ? 'you control' : 'the AI controls'}` : ''}`, () => {
+      const k = mult(), p = bp * k, q = bq * k;
+      if (per) aiLogEntry(`  → ${k} ${per}${k === 1 ? '' : 's'}: ${p >= 0 ? '+' : ''}${p}/${q >= 0 ? '+' : ''}${q}`);
+      ['player', 'ai'].forEach(s => aiGame[s].battlefield.filter(c => aiIsCreature(c) && (!desc || aiMatchesDesc(c, desc, null))).forEach(c => eotPump(c, p, q)));
+    });
   } else if ((m = t.match(/\b((?:up to one )?target [a-z ]*?creature(?: you control| an opponent controls)?) gets ([+-]\d+)\/([+-]\d+) until end of turn/))) {
     const p = +m[2], q = +m[3]; const harm = p < 0 || q < 0;
     push(aiTargeted(side, spec(m[1]), harm, x => `${x ? arCap(aiTargetName(x)) : 'Target creature'} gets ${m[2]}/${m[3]} until end of turn`, x => { if (x.type !== 'perm') return; const c = x.card; c.eot = c.eot || { p: 0, t: 0 }; c.eot.p += p; c.eot.t += q; }));
+  }
+  if (src && (m = t.match(new RegExp(`\\b${selfRe} gets ([+-]\\d+)\\/([+-]\\d+) until end of turn`)))) {
+    const p = +m[1], q = +m[2];
+    add(`${src.name} gets ${m[1]}/${m[2]} until end of turn`, () => { if (aiGame[side].battlefield.includes(src)) eotPump(src, p, q); });
+  }
+  // Keywords until end of turn: "creatures you control gain haste", "it gains haste" (the creature that triggered it)
+  const KW_EOT = ['flying', 'first strike', 'double strike', 'deathtouch', 'lifelink', 'trample', 'haste', 'vigilance', 'menace', 'indestructible', 'hexproof', 'reach'];
+  if ((m = t.match(new RegExp(`\\b((?:other )?creatures you control|it|${selfRe}) gains? ([a-z ,]+?) until end of turn`)))) {
+    const kws = m[2].split(/,\s*(?:and\s+)?|\s+and\s+/).map(k => k.trim()).filter(Boolean);
+    if (kws.length && kws.every(k => KW_EOT.includes(k))) {
+      const give = c => { c.eotKw = c.eotKw || []; kws.forEach(k => { if (!c.eotKw.includes(k)) c.eotKw.push(k); }); };
+      const subj = m[1];
+      if (/creatures you control/.test(subj)) add(`${W === 'You' ? 'Your' : "AI's"} creatures gain ${kws.join(', ')} until end of turn`, () => aiGame[side].battlefield.filter(c => aiIsCreature(c) && !(/other/.test(subj) && c === src)).forEach(give));
+      else {
+        const who = subj === 'it' && ctx.card && aiIsCreature(ctx.card) ? ctx.card : src;
+        if (who) add(`${who.name} gains ${kws.join(', ')} until end of turn`, () => { if (aiGame.player.battlefield.includes(who) || aiGame.ai.battlefield.includes(who)) give(who); });
+      }
+    }
+  }
+  // Other kinds of counters on this permanent: "put a gold counter on this artifact"
+  if (src && (m = t.match(new RegExp(`\\bput (a|an|one|two|three|four|five|\\d+) ([a-z]+) counters? on ${selfRe}`))) && !['loyalty'].includes(m[2])) {
+    const n = aiNum(m[1], ctx), kind = m[2];
+    add(`${n} ${kind} counter${n === 1 ? '' : 's'} on ${src.name}`, () => { src.other = src.other || {}; src.other[kind] = (src.other[kind] || 0) + n; });
   }
   // Counterspells: "counter target [creature / noncreature / instant or sorcery] spell [unless its controller pays {N}]"
   if ((m = t.match(/\bcounter target ((?:[a-z-]+ )*?)spell(?: unless its controller pays \{(\d+)\})?/))) {
     const adj = m[1].trim(), pay = m[2] ? +m[2] : 0;
     const okKind = c => !adj ? true : adj === 'creature' ? aiIsCreature(c) : adj === 'noncreature' ? !aiIsCreature(c) : /instant or sorcery/.test(adj) ? (aiIsInstant(c) || aiIsSorcery(c)) : aiMatchesDesc(c, adj, null);
-    const test = x => !!x && x.type === 'stack' && (aiGame.stack || []).includes(x.item) && x.item.card !== src && okKind(x.item.card);
+    const test = x => !!x && x.type === 'stack' && !x.item.ability && (aiGame.stack || []).includes(x.item) && x.item.card !== src && okKind(x.item.card);
     const verb = x => `Counter ${x ? x.item.card.name : `target ${adj ? adj + ' ' : ''}spell`}${pay ? ` unless its controller pays {${pay}}` : ''}`;
     if (side === 'ai') {
       const tgt = aiAllTargets(test).filter(x => x.item.side !== side).pop();
@@ -11780,7 +11924,7 @@ function aiSacrificeAction(caster, who, n, desc, what) {
 function arConfirmChoose() {
   const ch = aiGame.choosing;
   if (!ch) return;
-  const cards = ch.sel.map(u => aiGame.player.battlefield.find(c => c.uid === u)).filter(Boolean);
+  const cards = ch.sel.map(u => aiGame.player[ch.zone || 'battlefield'].find(c => c.uid === u)).filter(Boolean);
   if (cards.length !== ch.need) { showToast(`Choose ${ch.need}`); return; }
   aiGame.choosing = null;
   aiGame.mode = ch.prevMode || null;
@@ -11788,9 +11932,16 @@ function arConfirmChoose() {
   aiRunActions(ch.rest, ch.onDone, ch.source);
   aiRender();
 }
+function arCancelChoose() {
+  const ch = aiGame.choosing;
+  if (!ch || !ch.cancel) return;
+  aiGame.choosing = null;
+  aiGame.mode = ch.prevMode || null;
+  ch.cancel();
+}
 function arToggleChoose(u) {
   const ch = aiGame.choosing;
-  const c = aiGame.player.battlefield.find(x => x.uid === u);
+  const c = ch && aiGame.player[ch.zone || 'battlefield'].find(x => x.uid === u);
   if (!ch || !c || !ch.action.choose.test(c)) { showToast(`Choose ${ch ? ch.action.choose.what : ''}`); return; }
   const i = ch.sel.indexOf(u);
   if (i >= 0) ch.sel.splice(i, 1); else if (ch.sel.length < ch.need) ch.sel.push(u);
@@ -11866,7 +12017,7 @@ function aiFireTriggers(event, side, ctx) {
   if (aiGame.trigDepth > 6) { aiGame.trigDepth--; return; }
   ctx = { ...(ctx || {}), side };
   const sources = event === 'etb' || event === 'dies' || event === 'attacks' || event === 'combat-damage' ? [ctx.card] : [...aiGame[side].battlefield];
-  const label = { upkeep: 'Upkeep', end: 'End step', etb: 'Enters', 'other-etb': 'Creature enters', dies: 'Dies', 'other-dies': 'Creature dies', attacks: 'Attacks', 'you-attack': 'Attack', 'combat-damage': 'Combat damage', cast: 'Cast' }[event];
+  const label = { upkeep: 'Upkeep', end: 'End step', etb: 'Enters', 'other-etb': 'Creature enters', dies: 'Dies', 'other-dies': 'Creature dies', attacks: 'Attacks', 'you-attack': 'Attack', 'combat-damage': 'Combat damage', cast: 'Cast', 'opp-cast': 'Opponent casts' }[event];
   for (const src of sources) {
     if (!src) continue;
     for (const line of aiAbilityLines(src)) {
@@ -11962,7 +12113,7 @@ const AI_TOKEN_PRESETS = {
   spirit: { name: 'Spirit', type: 'Creature — Spirit', p: 1, t: 1, color: 'W', kw: ['flying'] },
   treasure: { name: 'Treasure', type: 'Artifact — Treasure', color: 'C', treasure: true, text: '{T}, Sacrifice this artifact: Add one mana of any color.' }
 };
-function aiFireTokenEtb(side, made) { made.filter(aiIsCreature).forEach(t => { if (aiGame[side].battlefield.includes(t)) aiFireTriggers('other-etb', side, { card: t }); }); }
+function aiFireTokenEtb(side, made) { made.forEach(t => { if (aiGame[side].battlefield.includes(t)) { aiFireTriggers('other-etb', side, { card: t, who: side }); aiFireTriggers('other-etb', aiOther(side), { card: t, who: side }); } }); }
 function aiMakeToken(side, tpl, n) {
   const S = aiGame[side];
   const made = [];
@@ -12072,7 +12223,7 @@ function aiToggleEotKw(side, u, kw) {
 }
 
 // ---------- Counters & temporary effects ----------
-const AI_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const AI_NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, twenty: 20 };
 // Automatic only where the card's own text fixes the number: "enters with three +1/+1 counters",
 // and a planeswalker's starting loyalty (306.5b). Anything that depends on a choice or a count (X) is left to you.
 function aiApplyEntryCounters(card, side) {
@@ -12208,7 +12359,7 @@ function aiOpenCardSheet(side, u) {
 function aiOther(side) { return side === 'player' ? 'ai' : 'player'; }
 function aiWho(side) { return side === 'player' ? 'You' : 'AI'; }
 function aiRemove(arr, card) { const i = arr.findIndex(c => c.uid === card.uid); if (i >= 0) arr.splice(i, 1); }
-function aiReset(card) { card.tapped = false; card.summonSick = false; card.counters = 0; card.minus = 0; card.eot = null; card.eotKw = null; card.mod = null; card.other = {}; card.loyalty = null; card.attacking = false; }
+function aiReset(card) { card.actUsed = null; card.tapped = false; card.summonSick = false; card.counters = 0; card.minus = 0; card.eot = null; card.eotKw = null; card.mod = null; card.other = {}; card.loyalty = null; card.attacking = false; }
 
 // A commander that would go to the graveyard or exile goes to the command zone instead (903.9a).
 function aiToGraveyard(side, card, from) {
@@ -12238,7 +12389,8 @@ function aiEnterBattlefield(side, card) {
     older.forEach(o => { aiToGraveyard(side, o); aiLogEntry(`  → Legend rule: older ${o.name} is put into the graveyard`); });
   }
   aiFireTriggers('etb', side, { card });
-  aiFireTriggers('other-etb', side, { card });
+  aiFireTriggers('other-etb', side, { card, who: side });
+  aiFireTriggers('other-etb', aiOther(side), { card, who: side });
 }
 function aiDraw(side, n) {
   const S = aiGame[side];
@@ -12579,6 +12731,15 @@ function aiResolveTop(done) {
   const item = st.pop();
   if (!item) { done(); return; }
   const S = aiGame[item.side], card = item.card;
+  if (item.ability) {
+    // An ability resolves on its own, even if its source is gone (113.7a); its card stays where it is
+    aiLogEntry(`${card.name}'s ability resolves`);
+    const acts = item.acts || [];
+    const tg = acts.filter(a => a.target);
+    if (tg.length && tg.every(a => !a.chosen || !a.target.test(a.chosen))) { aiLogEntry('  → its targets are gone, so it does nothing'); aiCheckState(); done(); return; }
+    aiRunActions(acts, () => { aiCheckState(); done(); }, card.name);
+    return;
+  }
   aiLogEntry(`${card.name} resolves`);
   if (item.permanent) {
     card.xPaid = item.x;
@@ -12638,7 +12799,7 @@ function aiCollectTargets(acts, done, source) {
 function aiAIRespond() {
   const st = aiGame.stack || [];
   const top = st[st.length - 1];
-  if (!top || top.side !== 'player' || top.aiConsidered || aiGame.over) return;
+  if (!top || top.side !== 'player' || top.ability || top.aiConsidered || aiGame.over) return;
   top.aiConsidered = true;
   const value = aiCostValue(aiCostOf(top.card) || aiParseCost(''), top.x || 0);
   const aimedAtAI = (top.acts || []).some(a => a.chosen && a.chosen.side === 'ai');
@@ -12757,6 +12918,7 @@ function aiCastSpell(side, card, from) {
     if (!isPlayer) aiRememberAIPlay(card, `Cast for ${costTxt}`);
     aiLogEntry(`${aiWho(side)} cast ${card.name}${cmdTax ? ' from the command zone' : ''} for ${costTxt}${cmdTax ? ` (includes {${cmdTax}} commander tax)` : ''}${paid ? ' — tapped ' + paid : ''}`);
     aiFireTriggers('cast', side, { card, x });
+    aiFireTriggers('opp-cast', aiOther(side), { card, x, who: side });
     aiPushStack({ side, card, x, from, permanent: !spellLike, acts });
     if (isPlayer) {
       aiAIRespond();
@@ -12793,12 +12955,286 @@ function aiPlayerCastCommander(u) {
   aiCastSpell('player', card, 'commandZone');
 }
 
+// ---------- Activated abilities (rule 602) ----------
+/*
+  "Cost: Effect" lines of permanents on the battlefield. Costs read: mana, {T}, "sacrifice this …",
+  "sacrifice a/another …", "discard a card", "pay N life", "pay life equal to the number of colors in your
+  commander's color identity", "remove N … counters from this …", "tap N untapped … you control".
+  Restrictions read: "activate only as a sorcery", "only once each turn", "only if you control …", "only during your turn".
+  You choose targets first, then pay the costs (602.2b, 601.2c-h); the ability goes on the stack and
+  resolves like a spell, even if its source has left the battlefield (113.7a). Abilities can't be countered by
+  "counter target spell". Mana abilities ({T}: Add …) still work by tapping, without the stack (605.3).
+*/
+function aiActivatedAbilities(card) {
+  const out = [];
+  aiAbilityLines(card).forEach((line, idx) => { const ab = aiParseActivated(card, line); if (ab) { ab.idx = idx; out.push(ab); } });
+  return out;
+}
+function aiParseActivated(card, line) {
+  if (/^(when|whenever|at|as|if)\b/.test(line) || /^[+−-]?\d+:|^[+−-]x:/.test(line)) return null;
+  const ci = line.indexOf(': ');
+  if (ci < 0 || ci > 110) return null;
+  const costText = line.slice(0, ci);
+  if (/"/.test(costText) || /\b(?:gets?|has|have|gains?)\b/.test(costText)) return null;
+  if (!/\{[^}]+\}|^(?:sacrifice|tap|untap|pay|discard|remove|exile|put|return|reveal|collect)\b/.test(costText)) return null;
+  let effect = line.slice(ci + 2).trim();
+  if (/^add\b|\badd (?:\{|one mana|two mana|three mana|x mana|an amount)/.test(effect)) return null; // mana ability (605)
+  const ab = { line, costText, mana: null, tap: false, sacSelf: false, sac: null, discard: 0, life: 0, lifeIdentity: false, removeCounters: null, tapOthers: null, sorcery: false, once: false, yourTurn: false, cond: null, unsupported: [] };
+  const self = aiSelfRe(card);
+  costText.split(/,\s*/).forEach(raw => {
+    const part = raw.trim();
+    let m;
+    if (/^(\{[^}]+\})+$/.test(part)) {
+      const syms = part.match(/\{[^}]+\}/g);
+      if (syms.includes('{t}')) ab.tap = true;
+      if (syms.includes('{q}')) ab.unsupported.push('the untap symbol');
+      const manaSyms = syms.filter(y => y !== '{t}' && y !== '{q}');
+      if (manaSyms.some(y => !/^\{(\d+|[wubrgcx]|[wubrg]\/[wubrgp]|2\/[wubrg])\}$/.test(y))) ab.unsupported.push('a special mana symbol');
+      if (manaSyms.length) {
+        const c = aiParseCost(manaSyms.join('').toUpperCase());
+        if (c.x) ab.unsupported.push('an X cost');
+        if (ab.mana) { ab.mana.generic += c.generic; AI_MANA.forEach(k => { ab.mana.colored[k] += c.colored[k]; }); ab.mana.hybrid.push(...c.hybrid); } else ab.mana = c;
+      }
+    } else if (new RegExp(`^sacrifice ${self}$`).test(part)) ab.sacSelf = true;
+    else if ((m = part.match(/^sacrifice (a|an|one|two|three|four|five|another) (.+)$/))) {
+      const other = m[1] === 'another' || /^other /.test(m[2]);
+      ab.sac = { n: m[1] === 'another' ? 1 : aiNum(m[1]), desc: m[2].replace(/^other /, '').trim(), other };
+    } else if ((m = part.match(/^discard (a|an|one|two|three) cards?$/))) ab.discard = aiNum(m[1]);
+    else if ((m = part.match(/^pay (\w+) life$/)) && aiNum(m[1])) ab.life = aiNum(m[1]);
+    else if (/^pay life equal to the number of colors in your commanders?'? color identity$/.test(part)) ab.lifeIdentity = true;
+    else if ((m = part.match(new RegExp(`^remove (a|an|one|two|three|four|five|six|seven|eight|\\d+) ([a-z]+|\\+1\\/\\+1|-1\\/-1) counters? from ${self}$`)))) ab.removeCounters = { n: aiNum(m[1]), kind: m[2] };
+    else if ((m = part.match(/^tap (an|a|one|two|three|four|five|\d+) untapped ([a-z ]+?) you control$/))) ab.tapOthers = { n: aiNum(m[1]), desc: m[2] };
+    else ab.unsupported.push(`the cost "${part}"`);
+  });
+  // Restrictions written after the effect
+  const keep = [];
+  effect.split(/(?<=\.)\s+/).forEach(sn => {
+    let m;
+    if (/^activate (?:this ability )?only as a sorcery\.?$/.test(sn)) ab.sorcery = true;
+    else if (/^activate (?:this ability )?only once each turn\.?$/.test(sn)) ab.once = true;
+    else if (/^activate (?:this ability )?only during your turn\.?$/.test(sn)) ab.yourTurn = true;
+    else if ((m = sn.match(/^activate (?:this ability )?only if (.+?)\.?$/))) { if (/^you (?:control|have)\b/.test(m[1])) ab.cond = m[1]; else ab.unsupported.push(`the condition "${m[1]}"`); }
+    else if (/^(?:activate|this ability costs|spend this mana)\b/.test(sn)) ab.unsupported.push(`"${sn.replace(/\.$/, '')}"`);
+    else keep.push(sn);
+  });
+  ab.effect = keep.join(' ');
+  if (/\bthis card from your graveyard\b|\bfrom your hand\b/.test(ab.effect) && !/\breturn target\b/.test(ab.effect)) ab.unsupported.push('using it from another zone');
+  if (!ab.effect) ab.unsupported.push('an empty effect');
+  return ab;
+}
+// What the engine would do for this ability, or why it can't
+function aiAbilityActs(side, card, ab, ctx) {
+  if (ab.unsupported.length) return [];
+  try { return aiParseEffect(side, card, ab.effect, ctx || {}); } catch (e) { console.warn(e); return []; }
+}
+function aiAbilityLife(side, ab) { return ab.lifeIdentity ? aiIdentity(side).length : ab.life; }
+function aiSacPool(side, card, ab) {
+  if (!ab.sac) return [];
+  return aiGame[side].battlefield.filter(c => !(ab.sac.other && c === card) && !(ab.sacSelf && c === card) && aiMatchesDesc(c, ab.sac.desc, card));
+}
+function aiTapPool(side, card, ab) {
+  if (!ab.tapOthers) return [];
+  return aiGame[side].battlefield.filter(c => !c.tapped && !(ab.tap && c === card) && aiMatchesDesc(c, ab.tapOthers.desc, null));
+}
+// Mana for the ability, without tapping the source itself when {T} is part of the cost
+function aiPlanAbilityMana(side, card, ab, exclude) {
+  if (!ab.mana) return { ok: true, taps: [], pool: { ...aiGame[side].pool } };
+  const hide = [...(ab.tap ? [card] : []), ...(exclude || [])].filter(c => !c.tapped);
+  hide.forEach(c => { c.tapped = true; });
+  try { return aiPlanPayment(side, ab.mana, 0, 0); } finally { hide.forEach(c => { c.tapped = false; }); }
+}
+function aiCanActivate(side, card, ab) {
+  const S = aiGame[side];
+  const no = why => ({ ok: false, why });
+  if (ab.unsupported.length) return no(`the engine can't pay ${ab.unsupported[0]} yet (do it by hand)`);
+  if (!S.battlefield.includes(card)) return no('it is no longer on the battlefield');
+  if (!aiAbilityActs(side, card, ab).length) return no("the engine can't read this effect yet (do it by hand)");
+  const myTurn = aiGame.activePlayer === side;
+  if ((ab.sorcery || ab.yourTurn) && !myTurn) return no(ab.sorcery ? 'only as a sorcery: your main phase, empty stack' : 'only during your turn');
+  if (ab.sorcery && (!aiInMain() || (aiGame.stack || []).length || (side === 'player' && aiGame.mode))) return no('only as a sorcery: your main phase, empty stack');
+  if (ab.once && card.actUsed && card.actUsed[ab.idx] === aiGame.turn) return no('only once each turn');
+  if (ab.cond && !aiEntryConditionMet(ab.cond, card, side)) return no(`only if ${ab.cond}`);
+  if (ab.tap) {
+    if (card.tapped) return no('it is tapped');
+    if (aiIsCreature(card) && card.summonSick && !aiHasKw(card, 'haste')) return no('summoning sickness: no {T} abilities this turn');
+  }
+  if (ab.removeCounters) {
+    const k = ab.removeCounters.kind, have = k === '+1/+1' ? (card.counters || 0) : k === '-1/-1' ? (card.minus || 0) : k === 'loyalty' ? (card.loyalty || 0) : ((card.other || {})[k] || 0);
+    if (have < ab.removeCounters.n) return no(`needs ${ab.removeCounters.n} ${k} counter${ab.removeCounters.n === 1 ? '' : 's'} (has ${have})`);
+  }
+  if (ab.sac && aiSacPool(side, card, ab).length < ab.sac.n) return no(`nothing to sacrifice (${ab.sac.other ? 'another ' : ''}${ab.sac.desc})`);
+  if (ab.discard && S.hand.length < ab.discard) return no(`needs ${ab.discard} card${ab.discard === 1 ? '' : 's'} in hand to discard`);
+  const life = aiAbilityLife(side, ab);
+  if (life && S.life < life) return no(`needs ${life} life to pay`);
+  if (ab.tapOthers && aiTapPool(side, card, ab).length < ab.tapOthers.n) return no(`needs ${ab.tapOthers.n} untapped ${ab.tapOthers.desc}`);
+  if (ab.mana && !aiPlanAbilityMana(side, card, ab).ok) return no(`not enough mana (${aiCostText(ab.mana, 0, 0)})`);
+  return { ok: true };
+}
+function aiAbilityCostLabel(side, ab) {
+  const bits = [];
+  if (ab.mana) bits.push(aiCostText(ab.mana, 0, 0));
+  if (ab.tap) bits.push('{T}');
+  if (ab.sacSelf) bits.push('sacrifice it');
+  if (ab.sac) bits.push(`sacrifice ${ab.sac.other ? 'another ' : ab.sac.n === 1 ? 'a ' : ab.sac.n + ' '}${ab.sac.desc}`);
+  if (ab.discard) bits.push(`discard ${ab.discard === 1 ? 'a card' : ab.discard + ' cards'}`);
+  if (ab.life || ab.lifeIdentity) bits.push(`pay ${aiAbilityLife(side, ab)} life`);
+  if (ab.removeCounters) bits.push(`remove ${ab.removeCounters.n} ${ab.removeCounters.kind} counter${ab.removeCounters.n === 1 ? '' : 's'}`);
+  if (ab.tapOthers) bits.push(`tap ${ab.tapOthers.n} untapped ${ab.tapOthers.desc}`);
+  return bits.join(', ');
+}
+// Choose the cards a cost needs: you click them (or the only choice is taken); the AI picks its least valuable
+function aiChooseForCost(side, kind, pool, n, what, verb, done, cancel) {
+  if (n <= 0) { done([]); return; }
+  const worst = [...pool].sort((a, b) => (a.tokenData ? -5 : 0) - (b.tokenData ? -5 : 0) || aiPermValue(a) - aiPermValue(b));
+  if (side === 'ai') {
+    if (kind !== 'hand') { done(worst.slice(0, n)); return; }
+    const H = aiGame.ai.hand, picks = [];
+    for (let i = 0; i < n && H.length; i++) { const c = aiLeastUseful('ai'); picks.push(c); aiRemove(H, c); }
+    H.push(...picks); done(picks); return;
+  }
+  if (pool.length <= n) { done(pool.slice(0, n)); return; }
+  const ids = new Set(pool.map(c => c.uid));
+  aiGame.choosing = { action: { choose: { n, test: c => ids.has(c.uid), what, verb }, runChosen: done }, need: n, sel: [], rest: [], onDone: null, source: null, prevMode: aiGame.mode, zone: kind === 'hand' ? 'hand' : 'battlefield', cancel };
+  aiGame.mode = 'choose';
+  aiRender();
+}
+// Pay every cost (choices first, then all at once), then call onPaid({sacrificed}) or onCancel()
+function aiPayActivation(side, card, ab, onPaid, onCancel) {
+  const S = aiGame[side];
+  const chosen = { sac: [], discard: [], tap: [] };
+  const stepTap = () => aiChooseForCost(side, 'battlefield', aiTapPool(side, card, ab), ab.tapOthers ? ab.tapOthers.n : 0, `${ab.tapOthers ? ab.tapOthers.n + ' untapped ' + ab.tapOthers.desc : ''}`, 'Tap', cs => { chosen.tap = cs; payAll(); }, onCancel);
+  const stepDiscard = () => aiChooseForCost(side, 'hand', [...S.hand], ab.discard, `${ab.discard} card${ab.discard === 1 ? '' : 's'}`, 'Discard', cs => { chosen.discard = cs; stepTap(); }, onCancel);
+  const stepSac = () => aiChooseForCost(side, 'battlefield', aiSacPool(side, card, ab), ab.sac ? ab.sac.n : 0, ab.sac ? `${ab.sac.n} ${ab.sac.other ? 'other ' : ''}${ab.sac.desc}` : '', 'Sacrifice', cs => { chosen.sac = cs; stepDiscard(); }, onCancel);
+  const payAll = () => {
+    const plan = aiPlanAbilityMana(side, card, ab, chosen.tap);
+    if (!plan.ok) { if (side === 'player') showToast(`Not enough mana for ${card.name}'s ability`); onCancel(); return; }
+    const bits = [];
+    if (ab.mana) { const paid = aiApplyPayment(side, plan); bits.push(aiCostText(ab.mana, 0, 0) + (paid ? ` (tapped ${paid})` : '')); }
+    if (ab.tap) { card.tapped = true; bits.push('{T}'); }
+    if (ab.removeCounters) {
+      const k = ab.removeCounters.kind, n = ab.removeCounters.n;
+      if (k === '+1/+1') card.counters -= n; else if (k === '-1/-1') card.minus -= n; else if (k === 'loyalty') card.loyalty -= n;
+      else { card.other[k] -= n; if (card.other[k] <= 0) delete card.other[k]; }
+      bits.push(`removed ${n} ${k} counter${n === 1 ? '' : 's'}`);
+    }
+    const life = aiAbilityLife(side, ab);
+    if (life) { S.life -= life; bits.push(`paid ${life} life`); }
+    chosen.tap.forEach(c => { c.tapped = true; });
+    if (chosen.tap.length) bits.push(`tapped ${chosen.tap.map(c => c.name).join(', ')}`);
+    chosen.discard.forEach(c => { aiRemove(S.hand, c); S.graveyard.push(c); });
+    if (chosen.discard.length) bits.push(`discarded ${chosen.discard.map(c => c.name).join(', ')}`);
+    let sacrificed = null;
+    const sacs = [...chosen.sac, ...(ab.sacSelf ? [card] : [])];
+    if (chosen.sac[0]) { const pt = aiPT(chosen.sac[0]); sacrificed = { name: chosen.sac[0].name, power: pt.power, toughness: pt.toughness }; }
+    if (sacs.length) bits.push(`sacrificed ${sacs.map(c => c.name).join(', ')}`);
+    aiLogEntry(`${aiWho(side)} activate${side === 'ai' ? 's' : ''} ${card.name}: ${arCap(ab.effect)}${bits.length ? ' (cost: ' + bits.join('; ') + ')' : ''}`);
+    sacs.forEach(c => { if (S.battlefield.includes(c)) aiToGraveyard(side, c); });
+    card.actUsed = card.actUsed || {}; card.actUsed[ab.idx] = aiGame.turn;
+    onPaid({ sacrificed });
+  };
+  stepSac();
+}
+// Activate: targets, costs, then the stack
+function aiActivate(side, card, ab, then) {
+  const chk = aiCanActivate(side, card, ab);
+  if (!chk.ok) { if (side === 'player') showToast(`${card.name}: ${chk.why}`); if (then) then(false); return false; }
+  const prevMode = aiGame.mode;
+  const preview = aiAbilityActs(side, card, ab, {});
+  const cancel = () => { aiGame.mode = prevMode === 'choose' ? null : prevMode; aiGame.choosing = null; aiLogEntry(`${aiWho(side)} cancelled ${card.name}'s ability`); aiRender(); if (then) then(false); };
+  const afterTargets = () => {
+    aiGame.mode = prevMode;
+    if (preview.some(a => a.target && !a.chosen && !a.target.upTo && a.skipped && aiAllTargets(a.target.test).length)) { cancel(); return; }
+    aiPayActivation(side, card, ab, paid => {
+      aiGame.mode = prevMode;
+      const acts = paid.sacrificed ? aiAbilityActs(side, card, ab, { sacrificed: paid.sacrificed }) : preview;
+      if (acts !== preview) { const pt = preview.filter(a => a.target || a.aiTarget), nt = acts.filter(a => a.target || a.aiTarget); nt.forEach((a, i) => { if (pt[i]) { a.chosen = pt[i].chosen; a.skipped = pt[i].skipped; if (pt[i].aiTarget) a.aiTarget = pt[i].aiTarget; } }); }
+      aiPushStack({ side, card, ability: true, abilityText: ab.effect, acts });
+      if (side === 'player') {
+        if (prevMode === 'priority') aiStackSettle(aiGame.priorityThen);
+        else aiStackSettle(() => { aiGame.mode = prevMode; aiRender(); });
+      } else if (then) aiStackSettle(() => then(true));
+    }, cancel);
+  };
+  if (side === 'player' && preview.some(a => a.target)) aiCollectTargets(preview, afterTargets, card.name);
+  else afterTargets();
+  return true;
+}
+// Your permanent was clicked: mana and abilities in one small menu
+function aiAbilityChooser(card) {
+  document.getElementById('aiManaChooser')?.remove();
+  const abs = aiActivatedAbilities(card);
+  const manaOpts = aiCanTapForMana(card, 'player') ? aiManaOptions(card, 'player') : [];
+  const ov = document.createElement('div');
+  ov.id = 'aiManaChooser';
+  ov.className = 'ai-mana-chooser';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const rows = abs.map(ab => {
+    const chk = aiCanActivate('player', card, ab);
+    return `<button class="ai-ab-opt" ${chk.ok ? '' : 'disabled'} onclick="aiPlayerActivate('${card.uid}',${ab.idx})">
+      <span class="ai-ab-cost">${manaHtml(aiAbilityCostLabel('player', ab) || 'Free')}</span>
+      <span class="ai-ab-eff">${manaHtml(arCap(ab.effect))}</span>${chk.ok ? '' : `<small>${manaHtml(arCap(chk.why))}</small>`}</button>`;
+  }).join('');
+  ov.innerHTML = `<div class="ai-mana-sheet"><div class="ai-mana-title">${escapeHtml(card.name)}</div>
+    ${manaOpts.length ? `<div class="ai-mana-opts">${manaOpts.map((o, i) => `<button onclick="aiAddMana('${card.uid}',${i})" title="Tap for mana">${o.map(aiManaSym).join('')}</button>`).join('')}</div>` : ''}
+    <div class="ai-ab-list">${rows}</div>
+    ${!card.tapped && !manaOpts.length && !(aiIsCreature(card) && card.summonSick && !aiHasKw(card, 'haste')) ? `<button class="ai-btn-secondary" onclick="this.closest('.ai-mana-chooser').remove();aiPlayerJustTap('${card.uid}')">Just tap it (do the effect by hand)</button>` : ''}
+    <button class="ai-btn-secondary" onclick="this.closest('.ai-mana-chooser').remove()">Cancel</button></div>`;
+  document.body.appendChild(ov);
+}
+function aiPlayerActivate(u, idx) {
+  document.getElementById('aiManaChooser')?.remove();
+  const card = aiGame.player.battlefield.find(c => c.uid === u);
+  const ab = card && aiActivatedAbilities(card).find(a => a.idx === idx);
+  if (!ab) return;
+  aiActivate('player', card, ab);
+  aiRender();
+}
+function aiPlayerJustTap(u) {
+  const card = aiGame.player.battlefield.find(c => c.uid === u);
+  if (!card || card.tapped) return;
+  card.tapped = true;
+  aiLogEntry(`You tapped ${card.name} (resolve its ability by hand)`);
+  aiRender();
+}
+// The AI uses abilities that are clearly good for it, once each per turn, with mana left after its spells
+function aiAIUseAbilities(then) {
+  if (!aiGame || aiGame.over) { if (then) then(); return; }
+  const A = aiGame.ai;
+  for (const card of [...A.battlefield]) {
+    for (const ab of aiActivatedAbilities(card)) {
+      if (card.actUsed && card.actUsed['ai' + ab.idx] === aiGame.turn) continue;
+      if (!aiCanActivate('ai', card, ab).ok) continue;
+      if (ab.sacSelf && !(aiIsArtifact(card) || aiIsEnchantment(card) || aiIsLand(card) || card.tokenData)) continue;
+      if (ab.sacSelf && aiManaOptions(card, 'ai').length && A.battlefield.filter(aiIsLand).length < 7) continue;
+      if (ab.sacSelf && aiIsLand(card) && A.battlefield.filter(aiIsLand).length < 6) continue;
+      if (ab.sac && aiSacPool('ai', card, ab).filter(c => c.tokenData || !aiIsCreature(c)).length < ab.sac.n && !/create .*tokens?/.test(ab.effect)) continue;
+      if (aiAbilityLife('ai', ab) && A.life - aiAbilityLife('ai', ab) < 12) continue;
+      if (ab.discard && A.hand.length < 4) continue;
+      const e = ab.effect;
+      const good = /\bdraws?\b|\bcreate\b|\+1\/\+1 counter|\breturn target [a-z ]*card from your graveyard|\bexile target [a-z ]*card from (?:a|an opponent's) graveyard|each opponent loses|deals \w+ damage to (?:any target|target|each opponent)|\bscry\b|\bmill\b|counter on/.test(e);
+      const bad = /until end of turn|you lose (?:\d+|life)|each player|\bdiscard\b/.test(e) && !/\bdraw/.test(e);
+      if (!good || bad) continue;
+      if (/you lose life equal to the number of cards in your hand/.test(e) && A.hand.length > 3) continue;
+      const acts = aiAbilityActs('ai', card, ab, {});
+      if (!acts.length || acts.some(a => a.target)) continue;
+      card.actUsed = card.actUsed || {}; card.actUsed['ai' + ab.idx] = aiGame.turn;
+      aiRememberAIPlay(card, `Ability: ${e}`);
+      aiActivate('ai', card, ab, () => aiAIUseAbilities(then));
+      return;
+    }
+  }
+  if (then) then();
+}
+
 // Click on one of your permanents
 function aiPlayerTap(u) {
   const P = aiGame.player;
   const card = P.battlefield.find(c => c.uid === u);
   if (!card) return;
   if (aiGame.mode === 'attack') { aiToggleAttacker(u); return; }
+  // Activated abilities: on your turn with nothing pending, or whenever you hold priority (instant speed)
+  const abs = aiActivatedAbilities(card);
+  if (abs.length && !aiGame.over && aiGame.phase === 'playing' && ((aiCanAct() && !aiGame.mode) || aiGame.mode === 'priority')) { aiAbilityChooser(card); return; }
   if (aiGame.mode === 'block' || !aiCanAct()) { showCard(card.name, 'battlefield'); return; }
   if (card.tapped) { showToast('Tapped permanents untap during your next untap step'); return; }
   if (aiCanTapForMana(card, 'player')) {
@@ -13143,7 +13579,7 @@ function aiFinishTurn() {
   if (aiCheckState()) { aiRender(); return; }
   aiGame.step = 'main2';
   aiPlayBestLand();
-  aiCastLoop(aiAIEndStep);
+  aiCastLoop(() => aiAIUseAbilities(aiAIEndStep));
 }
 function aiAIEndStep() {
   if (aiCheckState()) { aiRender(); return; }
@@ -13265,14 +13701,14 @@ function aiCardTile(c, opts) {
 
 // ---------- Card support check: what the AI match automates for each card ----------
 const AI_SUPPORTED_KW = ['flying', 'reach', 'deathtouch', 'lifelink', 'trample', 'haste', 'vigilance', 'first strike', 'double strike',
-  'menace', 'defender', 'indestructible', 'hexproof', 'shroud', 'flash', 'unblockable', "can't be blocked"];
+  'menace', 'defender', 'indestructible', 'hexproof', 'shroud', 'flash', 'unblockable', "can't be blocked", 'changeling'];
 const AI_OTHER_KW = ['ward', 'equip', 'flashback', 'cycling', 'kicker', 'multikicker', 'prowess', 'convoke', 'delve', 'undying', 'persist', 'afflict', 'myriad', 'partner',
   'protection', 'swampwalk', 'islandwalk', 'forestwalk', 'mountainwalk', 'plainswalk', 'landwalk', 'fear', 'intimidate', 'skulk', 'shadow', 'wither', 'infect', 'toxic', 'annihilator',
   'cascade', 'storm', 'devoid', 'decayed', 'exploit', 'riot', 'ninjutsu', 'embalm', 'eternalize', 'unearth', 'escape', 'encore', 'blitz', 'dash', 'evoke', 'madness', 'morph', 'disguise',
   'bestow', 'mutate', 'changeling', 'afterlife', 'amass', 'fabricate', 'mentor', 'training', 'exalted', 'extort', 'battle cry', 'bushido', 'flanking', 'rampage', 'provoke', 'champion',
   'replicate', 'splice', 'buyback', 'retrace', 'jump-start', 'surge', 'spectacle', 'emerge', 'improvise', 'affinity', 'scavenge', 'dredge', 'transmute', 'channel', 'aftermath',
   'backup', 'bargain', 'casualty', 'craft', 'discover', 'enlist', 'for mirrodin!', 'living weapon', 'reconfigure', 'squad', 'ravenous', 'read ahead', 'offspring', 'impending', 'gift'];
-const AI_TRIGGER_EVENTS = ['etb', 'attacks', 'dies', 'other-etb', 'other-dies', 'upkeep', 'end', 'you-attack', 'combat-damage', 'cast'];
+const AI_TRIGGER_EVENTS = ['etb', 'attacks', 'dies', 'other-etb', 'other-dies', 'upkeep', 'end', 'you-attack', 'combat-damage', 'cast', 'opp-cast'];
 // Effect text → which sentences the engine turns into actions
 function aiCoverEffect(side, card, eff) {
   const sentences = aiExpandSubjects(eff).split(/(?<=\.)\s+/).map(x => x.trim()).filter(Boolean);
@@ -13299,7 +13735,7 @@ function aiCoverLine(card, line) {
   if (/^(when|whenever|at)\b/.test(line)) {
     const ctx = { card, side: 'player', active: 'player', who: 'player' };
     let eff = null;
-    for (const ev of AI_TRIGGER_EVENTS) { try { eff = aiTriggerEffect(ev, line, card, ev === 'other-etb' || ev === 'other-dies' ? { ...ctx, card: { name: '~other~', uid: 'x', tokenData: null } } : ev === 'cast' ? { ...ctx, card } : ctx); } catch (e) { eff = null; } if (eff) break; }
+    for (const ev of AI_TRIGGER_EVENTS) { try { eff = aiTriggerEffect(ev, line, card, ev === 'other-etb' || ev === 'other-dies' ? { ...ctx, cover: true, card: { name: '~other~', uid: 'x', tokenData: null, type_line: 'Creature' } } : ev === 'cast' || ev === 'opp-cast' ? { ...ctx, cover: true, card } : ctx); } catch (e) { eff = null; } if (eff) break; }
     if (!eff && /enters (un)?tapped,/.test(line)) eff = line.replace(/^[^,]+,\s*/, '');
     if (!eff) return { status: 'manual', what: 'Trigger condition not recognised (resolve by hand)' };
     const { got, missed } = aiCoverEffect('player', card, eff);
@@ -13307,6 +13743,15 @@ function aiCoverLine(card, line) {
     return { status: missed.length ? 'partial' : 'auto', what: got.join('; '), missed };
   }
   if (/^[+−-]?\d+:|^[+−-]x:/.test(line)) return { status: 'manual', what: 'Planeswalker loyalty ability (not yet supported)' };
+  const act = aiParseActivated(card, line);
+  if (act) {
+    if (act.unsupported.length) return { status: 'manual', what: `Activated ability: the engine can't pay ${act.unsupported[0]} yet` };
+    const { got, missed } = aiCoverEffect('player', card, act.effect);
+    if (!got.length) return { status: 'manual', what: 'Activated ability: the effect must be done by hand' };
+    return { status: missed.length ? 'partial' : 'auto', what: `Activated ability (${aiAbilityCostLabel('player', act) || 'no cost'}): ${got.join('; ')}`, missed };
+  }
+  if (/^(?:this creature|it|[a-z ,'-]+?) enters(?: the battlefield)? with (?:(?:a|an|one) \+1\/\+1 counter on it for each (?:other )?[a-z ]+? (?:card )?(?:you control|in your graveyard)|(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (?:\+1\/\+1|-1\/-1|[a-z]+) counters? on it)\.?$/.test(line)) return { status: 'auto', what: 'Enters with counters' };
+  if (/^(?:all )?(?:(?:other|non[a-z-]+|white|blue|black|red|green|colorless|multicolored|nontoken|legendary) )*(?:[a-z]+ )?(?:creatures|[a-z]+s) get [+-]\d+\/[+-]\d+\.?$/.test(line) && !/^(this|that|those|enchanted|equipped)\b/.test(line)) return { status: 'auto', what: "Ongoing buff (every player's creatures)" };
   if (/^[^"]*?(\{[^}]+\}|\btap\b|sacrifice|pay|discard|exile|remove)[^"]*?: /.test(line.split('. ')[0]) && line.indexOf(':') < 70) return { status: 'manual', what: 'Activated ability (not yet supported)' };
   if (/spells you cast cost \{\d+\} (less|more)|spells (?:your opponents cast|each opponent casts|cost) [^.]*\{\d+\} more/.test(line)) return { status: 'auto', what: 'Cost change' };
   if (/^(.+?) (?:gets? [+-]\d+\/[+-]\d+|ha(?:ve|s) [a-z ,]+)\.?$/.test(line) && /(you|your opponents) control/.test(line) && !/until end of turn|^(enchanted|equipped|as long as|during)/.test(line)) return { status: 'auto', what: 'Ongoing buff' };
@@ -13963,8 +14408,9 @@ function arHand() {
     const rot = Math.max(-18, Math.min(18, off * (n > 8 ? 2.4 : 3.6)));
     const lift = Math.abs(off) * Math.abs(off) * (n > 8 ? .7 : 1.4);
     const playable = arCanPlay(c);
-    const sel = arSelHand === c.uid;
-    return `<div class="ar-hcard${playable ? ' playable' : ''}${sel ? ' selected' : ''}${discard ? ' discard' : ''}" style="--r:${rot}deg;--y:${lift}px;--i:${i}" data-uid="${c.uid}" data-card-name="${escapeHtml(c.name)}"
+    const ch = aiGame.mode === 'choose' && aiGame.choosing && aiGame.choosing.zone === 'hand' ? aiGame.choosing : null;
+    const sel = arSelHand === c.uid || !!(ch && ch.sel.includes(c.uid));
+    return `<div class="ar-hcard${playable ? ' playable' : ''}${sel ? ' selected' : ''}${discard || ch ? ' discard' : ''}" style="--r:${rot}deg;--y:${lift}px;--i:${i}" data-uid="${c.uid}" data-card-name="${escapeHtml(c.name)}"
       onclick="arClickHand('${c.uid}')" ${!AR_TOUCH ? `oncontextmenu="event.preventDefault();showCard('${escapeStr(c.name)}','hand')"` : ''}>
       <div class="ar-card-in">${arFace(c, 'normal')}</div>${arAutoBadge(c)}
     </div>`;
@@ -14018,12 +14464,12 @@ function arActions() {
     return { primary: { label: n ? `Done (${n} block${n === 1 ? '' : 's'})` : 'No blocks', fn: n ? 'aiConfirmBlocks(false)' : 'aiConfirmBlocks(true)' }, secondary: n ? [{ label: 'Clear blocks', fn: 'arClearBlocks()' }] : [], hint: arBlockSel ? 'Now click the attacker it blocks.' : 'Click one of your creatures, then the attacker it blocks.' };
   }
   if (g.mode === 'target' && g.targeting) { const tg = g.targeting; return { primary: { label: tg.action.target.upTo ? 'No target' : 'Cancel', fn: 'arCancelTarget()' }, hint: `${tg.source ? tg.source + ': ' : ''}choose ${tg.action.target.spec.text}. Legal targets glow.` }; }
-  if (g.mode === 'choose' && g.choosing) { const ch = g.choosing; return { primary: { label: `Sacrifice ${ch.sel.length}/${ch.need}`, fn: 'arConfirmChoose()', disabled: ch.sel.length !== ch.need }, hint: `Choose ${ch.need} ${ch.action.choose.what.replace(/^\d+ |^all /, '')} to sacrifice. Click to select.` }; }
+  if (g.mode === 'choose' && g.choosing) { const ch = g.choosing, verb = ch.action.choose.verb || 'Sacrifice'; return { primary: { label: `${verb} ${ch.sel.length}/${ch.need}`, fn: 'arConfirmChoose()', disabled: ch.sel.length !== ch.need }, secondary: ch.cancel ? [{ label: 'Cancel', fn: 'arCancelChoose()' }] : [], hint: `Choose ${ch.need} ${ch.action.choose.what.replace(/^\d+ |^all /, '')} to ${verb.toLowerCase()}${ch.zone === 'hand' ? ' from your hand' : ''}. Click to select.` }; }
   if (g.mode === 'priority') {
     const st = g.stack || [];
     const top = st[st.length - 1];
     return { primary: { label: st.length ? 'Resolve' : 'Pass', fn: 'arResolve()' },
-      hint: top ? `${top.side === 'ai' ? 'The AI' : 'You'} cast ${top.card.name}${aiStackItemDesc(top) ? ': ' + aiStackItemDesc(top) : ''}. Cast an instant to respond, or Resolve.` : `${g.priorityLabel || 'Priority'}: cast an instant now, or Pass.` };
+      hint: top ? `${top.side === 'ai' ? 'The AI' : 'You'} ${top.ability ? 'activated' : 'cast'} ${top.card.name}${aiStackItemDesc(top) ? ': ' + aiStackItemDesc(top) : ''}. Cast an instant to respond, or Resolve.` : `${g.priorityLabel || 'Priority'}: cast an instant now, or Pass.` };
   }
   if (g.mode === 'discard') return { primary: { label: `Discard ${P.hand.length - 7}`, fn: '', disabled: true }, hint: 'Hand size is 7: click cards in your hand to discard.' };
   if (g.activePlayer !== 'player') return { primary: { label: "Opponent's turn", fn: '', disabled: true } };
@@ -14040,7 +14486,7 @@ function arStackPanel() {
     const can = tg && tg.action.target.test({ type: 'stack', item: it, side: it.side });
     return `<div class="ar-stack-item ${it.side}${i === 0 ? ' top' : ''}${can ? ' targetable' : ''}" data-card-name="${escapeHtml(it.card.name)}" onclick="arClickStack('${it.id}')">
       <img src="${cardImageUrl(it.card.name, 'small')}" alt="" onerror="imgRetry(this)">
-      <div><b>${escapeHtml(it.card.name)}</b><small>${it.side === 'ai' ? 'AI' : 'You'}${aiStackItemDesc(it) ? ' · ' + manaHtml(aiStackItemDesc(it)) : ''}</small></div></div>`;
+      <div><b>${escapeHtml(it.card.name)}</b><small>${it.side === 'ai' ? 'AI' : 'You'}${it.ability ? ' · ability' : ''}${aiStackItemDesc(it) ? ' · ' + manaHtml(aiStackItemDesc(it)) : ''}</small></div></div>`;
   }).join('')}</div>`;
 }
 function arClickStack(id) {
@@ -14141,6 +14587,7 @@ function aiRender() {
 // ---------- Interactions ----------
 function arClickHand(u) {
   if (aiGame.mode === 'discard') { aiDiscard(u); return; }
+  if (aiGame.mode === 'choose' && aiGame.choosing && aiGame.choosing.zone === 'hand') { arToggleChoose(u); return; }
   if (arHandDoubleTap(u)) return;
   const c = aiGame.player.hand.find(x => x.uid === u);
   if (!c) return;

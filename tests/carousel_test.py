@@ -12,7 +12,7 @@ with sync_playwright() as p:
       const C = (name, type, text, p, t) => cacheCard({ name, type_line: type, mana_cost: '{1}{B}', cmc: 2, power: p, toughness: t, oracle_text: text, colors: ['B'], keywords: [], color_identity: ['B'], _t: Date.now() });
       C('Grave Herald', 'Creature — Zombie', 'When this creature enters, create a 2/2 black Zombie creature token.', '2', '2');
       C('Horde Scholar', 'Creature — Zombie', 'When this creature enters, if you control three or more Zombies, draw a card.', '1', '1');
-      C('Rot Engine', 'Artifact', '{2}, {T}: Each opponent loses 1 life.', null, null);
+      C('Rot Engine', 'Artifact', 'You may look at the top card of your library any time.', null, null);  // activated abilities are automatic now, so the by-hand example is a rule the engine doesn't read
       C('Plain Ghoul', 'Creature — Zombie', '', '2', '2');
     }""")
     pg.evaluate("activateTab('draw')"); pg.evaluate("aiSelectedDeckId=state.decks[0].id; aiStartGame()"); pg.wait_for_timeout(1500)

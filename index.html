@@ -16729,20 +16729,62 @@ document.addEventListener('keydown', e => {
   hoverEl.className = 'ai-card-hover-preview' + (isTouch ? ' touch' : '');
   hoverEl.innerHTML = '<img alt="">';
   document.body.appendChild(hoverEl);
-  const cardOf = e => (e.target && e.target.closest) ? e.target.closest('[data-card-name]') : null;
+  // Any card picture in the app: an element tagged with data-card-name, or a Scryfall card image (mana symbols and
+  // card backs are left out). Returns { el, name, big } or null.
+  const ARENA = '#ptContent, #arena, #arZone, #arGyPick, .ai-mana-chooser';
+  const cardAt = t => {
+    if (!t || !t.closest || t.closest('#modalImg, .ai-card-hover-preview, .face-down')) return null;
+    const tagged = t.closest('[data-card-name]');
+    if (tagged) return tagged.classList.contains('face-down') ? null : { el: tagged, name: tagged.dataset.cardName };
+    if (t.tagName !== 'IMG') return null;
+    const src = t.currentSrc || t.getAttribute('src') || '';
+    if (!/cards\.scryfall\.io\/|\/cards\/named\?/.test(src)) return null;
+    const m = src.match(/[?&]exact=([^&]+)/);
+    let name = t.dataset.img || t.dataset.card || (m ? decodeURIComponent(m[1].replace(/\+/g, ' ')) : '') || t.alt || '';
+    if (!name) { const holder = t.closest('[data-card]'); if (holder) name = holder.dataset.card; }
+    return { el: t, name, big: src.replace('/small/', '/normal/').replace(/version=small/, 'version=normal') };
+  };
+  const cardOf = e => cardAt(e.target);
+  const inArena = el => !!el.closest(ARENA);
+  const show = (c, touch) => {
+    hoverEl.querySelector('img').src = c.name ? cardImageUrl(c.name, 'normal') : c.big;
+    if (touch) { hoverEl.style.width = Math.min(360, Math.floor(window.innerWidth * 0.86), Math.floor((window.innerHeight * 0.7) / 1.396)) + 'px'; }
+    else {
+      const w = Math.min(312, Math.floor((window.innerHeight * 0.62) / 1.396));
+      hoverEl.style.width = w + 'px';
+      if (inArena(c.el)) { hoverEl.style.left = hoverEl.style.top = hoverEl.style.transform = ''; }
+      else {
+        // Outside the match: beside the card you point at, so it doesn't cover what you are reading
+        const r = c.el.getBoundingClientRect(), h = Math.round(w * 1.396), gap = 14;
+        const left = r.right + gap + w <= window.innerWidth - 8 ? r.right + gap : Math.max(8, r.left - gap - w);
+        const top = Math.min(Math.max(8, r.top + r.height / 2 - h / 2), Math.max(8, window.innerHeight - h - 8));
+        hoverEl.style.left = left + 'px'; hoverEl.style.top = top + 'px'; hoverEl.style.transform = 'none';
+      }
+    }
+    hoverEl.classList.add('visible');
+  };
   document.addEventListener('mouseover', function (e) {
     if (isTouch || !hoverEl) return;
     const card = cardOf(e);
-    if (!card || !card.closest('#ptContent, #arena, #arZone, #arGyPick, .ai-mana-chooser') || card.classList.contains('face-down')) return;
-    hoverEl.querySelector('img').src = cardImageUrl(card.dataset.cardName, 'normal');
-    // Top-center, 25% bigger than before, so your own side of the board stays visible; at most ~60% of the window height
-    hoverEl.style.width = Math.min(312, Math.floor((window.innerHeight * 0.62) / 1.396)) + 'px';
-    hoverEl.classList.add('visible');
+    // Over anything that isn't a card: hide (also covers a card redrawn away under the pointer, which sends no mouseout)
+    if (!card) { hoverEl.classList.remove('visible'); return; }
+    // Pictures already shown large don't need a zoom
+    if (!inArena(card.el) && card.el.getBoundingClientRect().width >= 240) { hoverEl.classList.remove('visible'); return; }
+    show(card, false);
   });
   document.addEventListener('mouseout', function (e) {
     if (!hoverEl) return;
     const card = cardOf(e);
-    if (card && !card.contains(e.relatedTarget)) hoverEl.classList.remove('visible');
+    if (card && !card.el.contains(e.relatedTarget)) hoverEl.classList.remove('visible');
+  });
+  // Click a card picture that has no action of its own: open the card's detail view (as in the match)
+  document.addEventListener('click', function (e) {
+    const t = e.target;
+    if (!t || t.tagName !== 'IMG' || !t.closest || t.closest(ARENA) || t.closest('button, a, input, select, label, [onclick], [data-nav], .modal-overlay')) return;
+    const card = cardAt(t);
+    if (!card || !card.name) return;
+    hoverEl.classList.remove('visible');
+    showCard(card.name);
   });
   document.addEventListener('click', function () { if (!isTouch) hoverEl.classList.remove('visible'); }, true);
 
@@ -16751,15 +16793,13 @@ document.addEventListener('keydown', e => {
   const lpHide = () => { hoverEl.classList.remove('visible'); };
   document.addEventListener('touchstart', function (e) {
     const card = cardOf(e);
-    if (!card || !card.closest('#ptContent, #arena, #arZone, #arGyPick, .ai-mana-chooser') || card.classList.contains('face-down')) return;
+    if (!card) return;
     lpFired = false;
     const t = e.touches[0]; lpX = t.clientX; lpY = t.clientY;
     clearTimeout(lpTimer);
     lpTimer = setTimeout(() => {
       lpFired = true; lpTimer = null;
-      hoverEl.querySelector('img').src = cardImageUrl(card.dataset.cardName, 'normal');
-      hoverEl.style.width = Math.min(360, Math.floor(window.innerWidth * 0.86), Math.floor((window.innerHeight * 0.7) / 1.396)) + 'px';
-      hoverEl.classList.add('visible');
+      show(card, true);
       if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) {}
     }, 420);
   }, { passive: true });
@@ -16768,7 +16808,7 @@ document.addEventListener('keydown', e => {
     if (lpFired) { e.preventDefault(); lpFired = false; lpHide(); }
   });
   document.addEventListener('touchcancel', function () { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } lpFired = false; lpHide(); });
-  document.addEventListener('contextmenu', function (e) { if (lpFired || (isTouch && cardOf(e) && cardOf(e).closest('#arena, #ptContent'))) e.preventDefault(); });
+  document.addEventListener('contextmenu', function (e) { if (lpFired || (isTouch && cardOf(e))) e.preventDefault(); });
   document.addEventListener('touchmove', function (e) {
     // Small finger wobble is fine; a real drag (scrolling the board) cancels the hold
     if (lpTimer && e.touches[0] && Math.hypot(e.touches[0].clientX - lpX, e.touches[0].clientY - lpY) > 12) { clearTimeout(lpTimer); lpTimer = null; }

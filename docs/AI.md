@@ -65,6 +65,12 @@ For each attacker, strongest first:
 - **Sacrifice** (`aiSacrificeAction`): gives up its weakest permanents first.
 - **Discard** (`aiLeastUseful`): spare lands first once it has enough, then its cheapest spells. Never its commander.
   Random only when the card says "at random".
+- **Ward** (`aiWardResolve`): when its spell or ability hits your ward creature, it pays life only if it keeps more
+  than 5 life above the cost, discards if it has the cards (its least useful), and pays mana whenever it can.
+  Otherwise its spell is countered.
+- **"Pay any amount of {R}"** (Leyline Tyrant, `aiOptionalPay`): pays all the red it can make.
+- **Hideaway** (`aiHideaway`): hides its most expensive nonland card among the cards it looks at.
+- **Extra combat costs** ("you may pay {5}{R}{R}", Hellkite Charger): pays whenever it can, like other optional costs.
 
 ### Known weaknesses
 - No look-ahead: it decides one step at a time.

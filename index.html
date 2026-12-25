@@ -8808,11 +8808,22 @@ async function fetchCombos(deck) {
     main: allCards
   };
 
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
+  // Never wait forever: the server gives up after about 30 seconds, so 60 here is generous
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), window.COMBO_TIMEOUT_MS || 60000);
+  let resp;
+  try {
+    resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: ctrl.signal
+    });
+  } catch (e) {
+    throw new Error(e.name === 'AbortError' ? 'Commander Spellbook took too long to answer. Please try again in a minute.' : 'No connection to the combo service. Check your internet and try again.');
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!resp.ok) {
     const err = await resp.json().catch(() => ({}));
@@ -8822,7 +8833,8 @@ async function fetchCombos(deck) {
   const json = await resp.json();
   return {
     included: json.included || [],
-    almostIncluded: json.almostIncluded || []
+    almostIncluded: json.almostIncluded || [],
+    partial: !!json.partial
   };
 }
 
@@ -8872,7 +8884,7 @@ function parseComboVariant(v) {
     if (typeof c === 'string') return { name: c };
     return { name: c.card?.name || c.name || c.card || 'Unknown', zoneLocations: c.zoneLocations || '' };
   });
-  const prerequisites = v.otherPrerequisites || v.prerequisites || v.prereqs || '';
+  const prerequisites = v.prerequisites || [v.easyPrerequisites, v.notablePrerequisites].filter(Boolean).join('\n') || v.otherPrerequisites || v.prereqs || '';
   const description = v.description || v.steps || '';
   const produces = v.produces || v.results || [];
   const id = v.id || v.variant || '';
@@ -8892,7 +8904,7 @@ function renderComboPanel() {
   if (comboLoading) {
     panel.innerHTML = `
       <div class="combo-head"><h3>🔗 Combo Finder</h3><button class="btn-sm" onclick="toggleComboPanel()">Close</button></div>
-      <div class="combo-loading"><div class="spinner"></div><p>Scanning Commander Spellbook for combos…</p><p style="font-size:.72rem;color:var(--text-muted)">Checking ${deck.cards.length} cards</p></div>`;
+      <div class="combo-loading"><div class="spinner"></div><p>Scanning Commander Spellbook for combos…</p><p style="font-size:.72rem;color:var(--text-muted)">Checking ${deck.cards.length} cards. This can take up to half a minute.</p></div>`;
     return;
   }
 
@@ -8914,8 +8926,9 @@ function renderComboPanel() {
   const included = comboData.included || [];
   const almost = comboData.almostIncluded || [];
 
-  // Build synergy detections from deck itself
-  const synergies = detectSynergies(deck);
+  // Build synergy detections from deck itself (a problem here must never hide the combos)
+  let synergies = [];
+  try { synergies = detectSynergies(deck); } catch (e) { console.error('Synergy detection failed:', e); }
 
   let html = `<div class="combo-head"><h3>🔗 Combo Finder</h3><div><button class="btn-sm" onclick="loadCombos()" title="Rescan">↻</button> <button class="btn-sm" onclick="toggleComboPanel()">Close</button></div></div>`;
 
@@ -8959,6 +8972,7 @@ function renderComboPanel() {
     }
   }
 
+  if (comboData.partial) html += `<p style="text-align:center;color:var(--text-muted);font-size:.76rem">Commander Spellbook was slow, so this shows the most popular combos it sent in time. Tap ↻ to scan again.</p>`;
   html += `<p style="text-align:center;margin-top:12px"><a class="combo-link" href="https://commanderspellbook.com/" target="_blank" rel="noopener">Powered by Commander Spellbook ↗</a></p>`;
   panel.innerHTML = html;
 }
@@ -8999,7 +9013,7 @@ function renderComboCard(variant, deckCardNames, showMissing) {
 
   // Results/Produces
   if (c.produces && c.produces.length > 0) {
-    const results = c.produces.map(p => typeof p === 'string' ? p : (p.name || p.feature || JSON.stringify(p)));
+    const results = c.produces.map(p => typeof p === 'string' ? p : (p.name || (p.feature && (p.feature.name || (typeof p.feature === 'string' ? p.feature : ''))) || '')).filter(Boolean);
     html += `<div class="combo-section"><div class="combo-section-label">Result</div><div class="combo-results-tags">${results.map(r => `<span class="combo-result-tag">${escapeHtml(r)}</span>`).join('')}</div></div>`;
   }
 
@@ -9052,7 +9066,8 @@ function detectSynergies(deck) {
     // Track keywords
     const keywordPatterns = ['sacrifice', 'draw a card', 'gain life', 'lose life', 'deals damage', 'destroy', 'exile', 'counter', 'return.*graveyard', 'enters the battlefield', 'dies', 'token', 'counter on', '+1/+1 counter', 'mill', 'discard'];
     keywordPatterns.forEach(kw => {
-      if (oracle.match(new RegExp(kw))) {
+      // '+' must be escaped: '+1/+1 counter' as a raw pattern is invalid and used to crash the Combo Finder
+      if (oracle.match(new RegExp(kw.replace(/\+/g, '\\+')))) {
         if (!withKeywords[kw]) withKeywords[kw] = [];
         withKeywords[kw].push(c.name);
       }

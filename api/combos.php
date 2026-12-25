@@ -1,7 +1,12 @@
 <?php
 /**
- * Proxy for Commander Spellbook /find-my-combos endpoint.
- * Avoids CORS issues by making the request server-side.
+ * Proxy for Commander Spellbook /find-my-combos (avoids CORS: their API only allows commanderspellbook.com).
+ *
+ * Their answer is paginated (count/next/results) and, unasked, holds up to 1000 combos with full card data,
+ * prices and legalities: several MB that shared hosting can run out of memory or time decoding. So we ask for
+ * small pages, keep only the fields the app shows, and stop at a time budget (returning what we have, marked
+ * "partial"). Response: { included: [...], almostIncluded: [...], partial: bool }.
+ * Each combo: { id, uses: [{name, zoneLocations, mustBeCommander}], produces: [names], prerequisites, description, identity }.
  */
 declare(strict_types=1);
 
@@ -15,105 +20,122 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+@set_time_limit(90);
+
 $input = file_get_contents('php://input');
 $data = json_decode($input, true);
 
-if (!$data || !isset($data['commanders']) || !isset($data['main'])) {
+if (!$data || !isset($data['commanders']) || !isset($data['main']) || !is_array($data['commanders']) || !is_array($data['main'])) {
     http_response_code(400);
     echo json_encode(['error' => 'Missing commanders or main']);
     exit;
 }
 
-// Build the request to Commander Spellbook
-$csb_url = 'https://backend.commanderspellbook.com/find-my-combos';
+// CSB_URL only exists so the test suite can point this at a local stand-in
+$csb_url = getenv('CSB_URL') ?: 'https://backend.commanderspellbook.com/find-my-combos';
 
-// The API expects commanders as CardInDeckRequest[] and main as CardInDeckRequest[]
+// The API expects commanders and main as [{card, quantity}]
 $body = json_encode([
-    'commanders' => array_map(function($name) {
-        return ['card' => $name, 'quantity' => 1];
-    }, $data['commanders']),
-    'main' => $data['main']  // already in {card, quantity} format from frontend
+    'commanders' => array_map(fn($name) => ['card' => (string)$name, 'quantity' => 1], $data['commanders']),
+    'main' => $data['main'],
 ]);
 
-$ch = curl_init($csb_url);
-curl_setopt_array($ch, [
-    CURLOPT_POST           => true,
-    CURLOPT_POSTFIELDS     => $body,
-    CURLOPT_RETURNTRANSFER => true,
-    CURLOPT_TIMEOUT        => 30,
-    CURLOPT_HTTPHEADER     => [
-        'Content-Type: application/json',
-        'Accept: application/json',
-        'User-Agent: MTGCommanderKB/1.0 (+https://mtg.davidsaga.com)'
-    ],
-    CURLOPT_FOLLOWLOCATION => true,
-    CURLOPT_MAXREDIRS      => 3
-]);
+const PAGE_SIZE = 100;   // combos per request
+const MAX_PAGES = 10;    // at most 1000 combos, same as their own default
+const BUDGET    = 30;    // seconds for all pages together
 
-$response = curl_exec($ch);
-$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-$error    = curl_error($ch);
-curl_close($ch);
-
-if ($response === false || $error) {
-    http_response_code(502);
-    echo json_encode(['error' => 'Failed to reach Commander Spellbook: ' . $error]);
-    exit;
+function csb_page(string $url, string $body, int $timeout): array {
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_POSTFIELDS     => $body,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT => 10,
+        CURLOPT_TIMEOUT        => max(5, $timeout),
+        CURLOPT_HTTPHEADER     => [
+            'Content-Type: application/json',
+            'Accept: application/json',
+            'User-Agent: MTGCommanderKB/1.0 (+https://mtg.davidsaga.com)',
+        ],
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_MAXREDIRS      => 3,
+    ]);
+    $response = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $error = curl_error($ch);
+    curl_close($ch);
+    return [$response, $code, $error];
 }
 
-if ($httpCode >= 400) {
-    http_response_code($httpCode);
-    echo json_encode(['error' => "Commander Spellbook returned HTTP $httpCode", 'detail' => $response]);
-    exit;
-}
-
-// Parse and normalize the response
-$json = json_decode($response, true);
-if ($json === null) {
-    http_response_code(502);
-    echo json_encode(['error' => 'Invalid JSON from Commander Spellbook']);
-    exit;
-}
-
-// The API returns a paginated response. The results array contains combo variants.
-// Each variant has an "included" boolean field:
-//   included=true  -> all cards in the combo are in your deck
-//   included=false -> almost included (missing 1-2 cards)
-// We split them into two arrays for the frontend.
-$results = $json['results'] ?? $json;
-
-// If results is a flat list of variants, split by included field
-if (isset($results[0]) && isset($results[0]['uses'])) {
-    $included = [];
-    $almostIncluded = [];
-    foreach ($results as $v) {
-        if (!empty($v['included'])) {
-            $included[] = $v;
-        } else {
-            $almostIncluded[] = $v;
-        }
+// Only what the app shows, in a shape that doesn't change when their API adds fields
+function slim_combo(array $v): array {
+    $uses = [];
+    foreach (($v['uses'] ?? []) as $u) {
+        $name = is_array($u['card'] ?? null) ? ($u['card']['name'] ?? '') : ($u['card'] ?? ($u['name'] ?? ''));
+        if ($name === '') continue;
+        $uses[] = ['name' => $name, 'zoneLocations' => $u['zoneLocations'] ?? [], 'mustBeCommander' => !empty($u['mustBeCommander'])];
     }
-    echo json_encode(['included' => $included, 'almostIncluded' => $almostIncluded]);
-    exit;
+    $produces = [];
+    foreach (($v['produces'] ?? []) as $p) {
+        $n = is_array($p) ? ($p['feature']['name'] ?? ($p['name'] ?? '')) : (string)$p;
+        if ($n !== '') $produces[] = $n;
+    }
+    $prereq = trim(implode("\n", array_filter([
+        $v['easyPrerequisites'] ?? '',
+        $v['notablePrerequisites'] ?? '',
+        $v['otherPrerequisites'] ?? '',
+    ], fn($s) => is_string($s) && trim($s) !== '')));
+    return [
+        'id' => (string)($v['id'] ?? ''),
+        'uses' => $uses,
+        'produces' => $produces,
+        'prerequisites' => $prereq,
+        'description' => is_string($v['description'] ?? null) ? $v['description'] : '',
+        'identity' => is_string($v['identity'] ?? null) ? $v['identity'] : '',
+    ];
 }
 
-// If the API already splits them, pass through
-if (isset($json['included']) || isset($json['almostIncluded'])) {
-    echo json_encode([
-        'included' => $json['included'] ?? [],
-        'almostIncluded' => $json['almostIncluded'] ?? []
-    ]);
-    exit;
+$start = microtime(true);
+$included = [];
+$almost = [];
+$partial = false;
+$sep = strpos($csb_url, '?') === false ? '?' : '&';
+
+for ($page = 0; $page < MAX_PAGES; $page++) {
+    $left = BUDGET - (int)(microtime(true) - $start);
+    if ($left < 5) { $partial = true; break; }
+    [$response, $code, $error] = csb_page($csb_url . $sep . 'limit=' . PAGE_SIZE . '&offset=' . ($page * PAGE_SIZE), $body, $left);
+
+    if ($response === false || $error || $code >= 400) {
+        if ($page > 0) { $partial = true; break; }   // keep the pages we already have
+        $why = $code === 429 ? 'Commander Spellbook is busy right now (too many requests), try again in a minute'
+            : ($code >= 400 ? "Commander Spellbook returned HTTP $code" : 'Failed to reach Commander Spellbook: ' . $error);
+        http_response_code($code === 429 ? 429 : 502);
+        echo json_encode(['error' => $why]);
+        exit;
+    }
+
+    $json = json_decode($response, true);
+    unset($response);
+    if (!is_array($json)) {
+        if ($page > 0) { $partial = true; break; }
+        http_response_code(502);
+        echo json_encode(['error' => 'Invalid answer from Commander Spellbook']);
+        exit;
+    }
+
+    // Paginated: { results: { included, almostIncluded, ... }, next }. Older shapes are still read.
+    $results = $json['results'] ?? $json;
+    if (isset($results[0]) && is_array($results[0])) {
+        foreach ($results as $v) { if (!empty($v['included'])) $included[] = slim_combo($v); else $almost[] = slim_combo($v); }
+    } else {
+        foreach (($results['included'] ?? []) as $v) $included[] = slim_combo($v);
+        foreach (($results['almostIncluded'] ?? []) as $v) $almost[] = slim_combo($v);
+    }
+    $hasNext = !empty($json['next']);
+    unset($json, $results);
+    if (!$hasNext) break;
+    if ($page === MAX_PAGES - 1) $partial = true;
 }
 
-// If results has included/almostIncluded nested
-if (isset($results['included']) || isset($results['almostIncluded'])) {
-    echo json_encode([
-        'included' => $results['included'] ?? [],
-        'almostIncluded' => $results['almostIncluded'] ?? []
-    ]);
-    exit;
-}
-
-// Fallback: pass through raw
-echo $response;
+echo json_encode(['included' => $included, 'almostIncluded' => $almost, 'partial' => $partial]);

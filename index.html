@@ -1405,6 +1405,32 @@ body::before{background:
 .deck-tools .btn-sm:hover{background:var(--surface-2)}
 .deck-tools .btn-sm.on,.deck-tools .btn-sm.btn-primary{background:rgba(124,92,255,.2);box-shadow:inset 0 0 0 1px rgba(124,92,255,.5)}
 .deck-desc{border-radius:14px!important}
+.deck-view-switch{display:flex;align-items:center;gap:10px;margin:12px 0 0;flex-wrap:wrap}
+.dv-seg{display:inline-flex;background:var(--surface);border-radius:999px;padding:3px;box-shadow:inset 0 0 0 1px var(--line)}
+.dv-seg button{border:0;background:none;color:var(--text-muted);font:inherit;font-size:.8rem;font-weight:600;padding:6px 14px;border-radius:999px;cursor:pointer}
+.dv-seg button.on{background:rgba(124,92,255,.25);color:var(--text);box-shadow:inset 0 0 0 1px rgba(124,92,255,.55)}
+.dv-seg button.on.test{background:rgba(255,176,46,.18);box-shadow:inset 0 0 0 1px rgba(255,176,46,.55)}
+.dv-hint{font-size:.74rem;color:var(--text-muted)}
+#tab-deck:not(.test-view) #testDeckPanel{display:none}
+#tab-deck.test-view #deckStats,#tab-deck.test-view #deckCharts,#tab-deck.test-view .search-bar,#tab-deck.test-view #deckFilters,
+#tab-deck.test-view #commanderFeature,#tab-deck.test-view #deckContent,#tab-deck.test-view #deckDesc,
+#tab-deck.test-view #suggestBtn,#tab-deck.test-view #finderBtn,#tab-deck.test-view #strategyBtn,#tab-deck.test-view #historyBtn,#tab-deck.test-view #scanDeckBtn{display:none!important}
+.test-deck{margin-top:14px}
+.td-banner{border:1px solid rgba(255,176,46,.45);background:rgba(255,176,46,.08);border-radius:14px;padding:12px 14px;font-size:.84rem;line-height:1.45}
+.td-banner strong{color:#ffb02e}
+.td-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.td-section{margin:16px 0 6px;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);font-weight:700}
+.td-change{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px;font-size:.84rem}
+.td-change .out{color:var(--danger,#ff5a4e);text-decoration:line-through}
+.td-change .in{color:#3ddc84;font-weight:600}
+.td-change button{margin-left:auto}
+.td-row{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;cursor:pointer}
+.td-row:hover{background:var(--surface)}
+.td-row img{width:40px;height:56px;object-fit:cover;border-radius:4px;background:var(--bg4)}
+.td-row .td-name{flex:1;font-size:.86rem}
+.td-row .td-qty{color:var(--text-muted);font-size:.78rem;margin-right:4px}
+.td-tag{font-size:.66rem;font-weight:700;color:#3ddc84;border:1px solid rgba(61,220,132,.5);border-radius:999px;padding:1px 7px;margin-left:6px}
+.td-pick-list{max-height:60vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin:10px 0}
 
 /* Pop-over menus (deck menu, More menu) */
 .menu-pop,.more-menu{position:fixed;z-index:400;background:var(--material-strong);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);
@@ -2339,6 +2365,7 @@ body.arena-open .modal-overlay{z-index:9600}
           <button class="btn-sm btn-icon" id="deckMoreBtn" onclick="toggleDeckMenu(event)" aria-label="More deck actions" aria-haspopup="true" title="More"><svg class="ico" aria-hidden="true"><use href="#i-ellipsis-circle"/></svg></button>
         </div>
       </div>
+      <div class="deck-view-switch" id="deckViewSwitch"></div>
       <div class="deck-actions deck-tools" role="toolbar" aria-label="Deck tools">
         <button class="btn-sm" id="suggestBtn" onclick="toggleSuggestPanel()"><svg class="ico" aria-hidden="true"><use href="#i-sparkles"/></svg><span>Ask &amp; suggest</span></button>
         <button class="btn-sm" id="finderBtn" onclick="toggleFinderPanel()"><svg class="ico" aria-hidden="true"><use href="#i-find"/></svg><span>Find card</span></button>
@@ -2347,7 +2374,7 @@ body.arena-open .modal-overlay{z-index:9600}
         <button class="btn-sm" id="comboBtn" onclick="toggleComboPanel()"><svg class="ico" aria-hidden="true"><use href="#i-link"/></svg><span>Combos</span></button>
         <button class="btn-sm" id="strategyBtn" onclick="toggleStrategy()"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><span>Strategy</span></button>
         <button class="btn-sm" id="historyBtn" onclick="toggleHistory()"><svg class="ico" aria-hidden="true"><use href="#i-history"/></svg><span>History</span></button>
-        <button class="btn-sm" onclick="startDeckScan()"><svg class="ico" aria-hidden="true"><use href="#i-viewfinder"/></svg><span>Scan deck</span></button>
+        <button class="btn-sm" id="scanDeckBtn" onclick="startDeckScan()"><svg class="ico" aria-hidden="true"><use href="#i-viewfinder"/></svg><span>Scan deck</span></button>
       </div>
       <div class="menu-pop" id="deckMenu" hidden>
         <button class="menu-item" onclick="closeDeckMenu();renameDeck()"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg><span>Rename</span></button>
@@ -2406,6 +2433,7 @@ body.arena-open .modal-overlay{z-index:9600}
       </div>
     </div>
     <div id="exportOverlay" class="export-overlay" onclick="if(event.target===this)closeExportModal()"></div>
+    <div id="testDeckPanel" class="test-deck"></div>
     <div class="deck-stats" id="deckStats"></div>
     <div class="deck-charts" id="deckCharts"></div>
     <div class="search-bar">
@@ -2970,6 +2998,12 @@ function makeDeck(name, cards) {
 function activeDeck() {
   return state.decks.find(d => d.id === state.activeDeckId) || state.decks[0];
 }
+// Test version of a deck (deck.test = { cards, swaps, startedAt }): lives only online, for trying wishlist cards.
+// The real deck stays 1:1 with the physical one: nothing here ever touches the real cards, inventory or shopping list.
+let deckView = 'real';   // which version the deck page, analysis tools, Playtest and the AI match use
+function deckTest(d) { return d && d.test && Array.isArray(d.test.cards) ? d.test : null; }
+function testDeckView(d) { return { ...d, id: d.id + ':test', name: d.name + ' (test)', cards: d.test.cards, isTest: true, realId: d.id }; }
+function viewDeck() { const d = activeDeck(); return deckView === 'test' && deckTest(d) ? testDeckView(d) : d; }
 
 function loadState() {
   let saved = null;
@@ -3371,6 +3405,7 @@ function autosizeDesc(el) {
 
 function switchDeck(id) {
   if (!state.decks.find(d => d.id === id)) return;
+  deckView = 'real';
   if (deckDescTimer) { clearTimeout(deckDescTimer); deckDescTimer = null; activeDeck().description = document.getElementById('deckDesc').value.trim(); }
   persist();
   state.activeDeckId = id;
@@ -4610,7 +4645,148 @@ function clearCardFilters(scope) {
 }
 
 // ==================== DECK TAB ====================
+// ---------- Test version (virtual deck) ----------
+function renderDeckViewSwitch() {
+  const el = document.getElementById('deckViewSwitch');
+  if (!el) return;
+  const test = deckView === 'test' && deckTest(activeDeck());
+  el.innerHTML = `<div class="dv-seg" role="tablist" aria-label="Deck version">
+      <button class="${test ? '' : 'on'}" role="tab" aria-selected="${!test}" onclick="setDeckView('real')">Real deck</button>
+      <button class="${test ? 'on test' : ''}" role="tab" aria-selected="${!!test}" onclick="setDeckView('test')">🧪 Test version</button></div>
+    <span class="dv-hint">${test ? 'Only online, for trying wishlist cards' : deckTest(activeDeck()) ? 'Matches your physical deck' : 'Matches your physical deck. Try wishlist cards in a test version'}</span>`;
+}
+function closeDeckToolPanels() {
+  document.querySelectorAll('.power-panel.open, .mana-panel.open, .combo-panel.open, .suggest-panel.open, .finder-panel.open, .history-panel.open').forEach(p => p.classList.remove('open'));
+  const sp = document.getElementById('strategyPanel'); if (sp) sp.style.display = 'none';
+  if (typeof syncDeckTools === 'function') syncDeckTools();
+}
+function setDeckView(v) {
+  const d = activeDeck();
+  if (v === 'test' && !deckTest(d)) {
+    // Start the test version as an exact copy of the real deck (no costs: it isn't a physical deck)
+    d.test = { cards: clone(d.cards).map(c => { delete c.paid; return c; }), swaps: [], startedAt: new Date().toISOString() };
+    persist();
+    showToast('Test version created. Your real deck stays as it is');
+  }
+  if (deckView === v) return;
+  deckView = v === 'test' ? 'test' : 'real';
+  closeDeckToolPanels();
+  if (typeof comboData !== 'undefined') comboData = null;
+  renderDeckTab();
+}
+function renderTestDeck() {
+  const d = activeDeck(), t = deckTest(d), el = document.getElementById('testDeckPanel');
+  if (!t || !el) return;
+  t.swaps = t.swaps || [];
+  const inNames = new Set(t.swaps.map(x => x.in));
+  const total = cardCount(t.cards);
+  let html = `<div class="td-banner"><strong>🧪 Test version of ${escapeHtml(d.name)}</strong><br>
+    It only lives online for testing. Your real deck, inventory and shopping list don't change. Power, Mana, Combos, Playtest and the AI match use this version while it's selected.</div>
+    <div class="td-actions">
+      <button class="btn-sm btn-primary" onclick="testDeckPlay()">Play it</button>
+      <button class="btn-sm" onclick="testDeckReset()">Reset to real deck</button>
+      <button class="btn-sm" onclick="testDeckDelete()">Delete test version</button>
+    </div>`;
+  html += `<div class="td-section">Changes from your real deck (${t.swaps.length})</div>`;
+  html += t.swaps.length ? t.swaps.map((x, i) => `<div class="td-change"><span class="out">${escapeHtml(x.out.name)}</span><span>→</span><span class="in">${escapeHtml(x.in)}</span>
+      <button class="btn-sm" onclick="testDeckUndo(${i})">Undo</button></div>`).join('')
+    : `<p class="section-subtitle" style="margin:4px 0">No changes yet. Tap <strong>Swap</strong> on a card below to try a wishlist card in its place.</p>`;
+  html += `<div class="td-section">${total} cards</div>`;
+  const groups = TYPE_GROUPS.map(g => ({ ...g, cards: t.cards.filter(c => (c.type || 'unknown') === g.key || (g.key === 'unknown' && !TYPE_GROUPS.some(x => x.key === c.type))) })).filter(g => g.cards.length);
+  const cmd = t.cards.filter(c => c.isCommander);
+  const row = c => `<div class="td-row" onclick="showCard('${escapeStr(c.name)}','deck')">
+      <img src="${cardImageUrl(c.name, 'small')}" data-img="${escapeHtml(c.name)}" alt="${escapeHtml(c.name)}" loading="lazy" onerror="imgRetry(this)">
+      <span class="td-name">${(c.qty || 1) > 1 ? `<span class="td-qty">${c.qty}×</span>` : ''}${escapeHtml(c.name)}${c.isCommander ? ' <span class="dv-hint">Commander</span>' : ''}${inNames.has(c.name) ? '<span class="td-tag">from wishlist</span>' : ''}</span>
+      ${c.isCommander ? '' : `<button class="btn-sm" onclick="event.stopPropagation();testDeckSwapPicker('${escapeStr(c.name)}')">Swap</button>`}
+    </div>`;
+  if (cmd.length) html += `<div class="td-section">Commander</div>` + cmd.map(row).join('');
+  groups.forEach(g => {
+    const list = g.cards.filter(c => !c.isCommander);
+    if (list.length) html += `<div class="td-section">${g.label} (${cardCount(list)})</div>` + list.map(row).join('');
+  });
+  el.innerHTML = html;
+}
+// Wishlist cards that could go into the test version in place of `outName`
+function testDeckSwapPicker(outName) {
+  const t = deckTest(activeDeck());
+  if (!t) return;
+  const have = new Set(t.cards.map(c => c.name));
+  const opts = (state.wishlist || []).filter(w => !have.has(w.name));
+  if (!(state.wishlist || []).length) { showToast('Your wishlist is empty. Add cards to it first'); return; }
+  if (!opts.length) { showToast('Every wishlist card is already in the test version'); return; }
+  document.getElementById('testSwapSheet')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'testSwapSheet'; ov.className = 'ai-mana-chooser';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet" style="max-width:520px">
+    <div class="cs-name">Swap out ${escapeHtml(outName)}</div>
+    <div class="cs-hint">Pick a wishlist card to try in its place. Only the test version changes.</div>
+    <div class="td-pick-list">${opts.map(w => `<div class="td-row" onclick="testDeckSwap('${escapeStr(outName)}','${escapeStr(w.name)}')">
+      <img src="${cardImageUrl(w.name, 'small')}" data-img="${escapeHtml(w.name)}" alt="${escapeHtml(w.name)}" loading="lazy" onerror="imgRetry(this)">
+      <span class="td-name">${escapeHtml(w.name)}</span><button class="btn-sm btn-primary">Swap in</button></div>`).join('')}</div>
+    <button class="ai-btn-secondary cs-done" onclick="this.closest('.ai-mana-chooser').remove()">Cancel</button></div>`;
+  document.body.appendChild(ov);
+}
+function testDeckSwap(outName, inName) {
+  document.getElementById('testSwapSheet')?.remove();
+  const t = deckTest(activeDeck());
+  if (!t) return;
+  t.swaps = t.swaps || [];
+  const i = t.cards.findIndex(c => c.name === outName);
+  const w = (state.wishlist || []).find(x => x.name === inName);
+  if (i < 0 || !w || t.cards.some(c => c.name === inName) || t.cards[i].isCommander) return;
+  const out = t.cards[i];
+  const entry = clone(w); delete entry.addedAt; delete entry.paid; delete entry.isCommander; entry.qty = 1;
+  backfillType(entry, cachedCard(inName));
+  // One copy goes out (a basic land pile loses just one)
+  if ((out.qty || 1) > 1) { out.qty--; t.cards.splice(i + 1, 0, entry); }
+  else t.cards.splice(i, 1, entry);
+  // Swapping out a card that was itself swapped in replaces that change instead of stacking a new one
+  const prev = t.swaps.find(x => x.in === outName);
+  if (prev) { prev.in = inName; } else { const o = clone(out); o.qty = 1; t.swaps.push({ out: o, in: inName }); }
+  persist();
+  closeDeckToolPanels();
+  renderDeckTab();
+  showToast(`Test version: ${inName} in, ${outName} out`);
+}
+function testDeckUndo(k) {
+  const t = deckTest(activeDeck());
+  if (!t || !t.swaps || !t.swaps[k]) return;
+  const x = t.swaps[k];
+  const i = t.cards.findIndex(c => c.name === x.in);
+  if (i >= 0) { if ((t.cards[i].qty || 1) > 1) t.cards[i].qty--; else t.cards.splice(i, 1); }
+  const back = t.cards.find(c => c.name === x.out.name);
+  if (back) back.qty = (back.qty || 1) + 1; else t.cards.splice(i >= 0 ? i : t.cards.length, 0, clone(x.out));
+  t.swaps.splice(k, 1);
+  persist();
+  closeDeckToolPanels();
+  renderDeckTab();
+}
+function testDeckReset() {
+  const d = activeDeck();
+  if (!deckTest(d) || !confirm('Reset the test version to match your real deck? Your test changes will be undone.')) return;
+  d.test = { cards: clone(d.cards).map(c => { delete c.paid; return c; }), swaps: [], startedAt: new Date().toISOString() };
+  persist(); closeDeckToolPanels(); renderDeckTab();
+  showToast('Test version reset');
+}
+function testDeckDelete() {
+  const d = activeDeck();
+  if (!deckTest(d) || !confirm('Delete the test version? Your real deck stays as it is.')) return;
+  delete d.test;
+  deckView = 'real';
+  persist(); closeDeckToolPanels(); renderDeckTab();
+  showToast('Test version deleted');
+}
+function testDeckPlay() {
+  activateTab('draw');
+  showToast('Playtest and the AI match use the test version');
+}
+
 function renderDeckTab() {
+  renderDeckViewSwitch();
+  const tab = document.getElementById('tab-deck');
+  if (tab) tab.classList.toggle('test-view', deckView === 'test' && !!deckTest(activeDeck()));
+  if (deckView === 'test' && deckTest(activeDeck())) { renderTestDeck(); return; }
   const totalCards = cardCount(currentDeck);
 
   const deck = activeDeck();
@@ -7142,8 +7318,8 @@ function ptInit() {
 }
 
 function ptStartGame() {
-  if (cardCount(currentDeck.filter(c => !c.isCommander)) < 7) { showToast('Add at least 7 non-commander cards first'); return; }
-  const commanders = currentDeck.filter(c => c.isCommander);
+  if (cardCount(viewDeck().cards.filter(c => !c.isCommander)) < 7) { showToast('Add at least 7 non-commander cards first'); return; }
+  const commanders = viewDeck().cards.filter(c => c.isCommander);
   pt = {
     library: ptBuildLibrary(),
     hand: [],
@@ -7159,7 +7335,7 @@ function ptStartGame() {
     stormCount: 0,
     cmdDamage: {},
     landPlayed: false,
-    deckName: activeDeck().name
+    deckName: viewDeck().name
   };
   ptUndoStack = [];
   ptRedoStack = [];
@@ -7172,7 +7348,7 @@ function ptStartGame() {
 
 function ptBuildLibrary() {
   const pool = [];
-  for (const card of currentDeck) {
+  for (const card of viewDeck().cards) {
     if (card.isCommander) continue;
     for (let i = 0; i < card.qty; i++) pool.push({ ...card, uid: uid(), tapped: false, counters: 0 });
   }
@@ -8114,7 +8290,7 @@ function togglePowerPanel() {
 }
 
 function detectGameChangers() {
-  const deck = activeDeck();
+  const deck = viewDeck();
   if (!deck) return { count: 0, cards: [] };
   const found = [];
   for (const card of deck.cards) {
@@ -8132,7 +8308,7 @@ function getBracketRecommendation(gcCount) {
 }
 
 async function renderPowerPanel() {
-  const deck = activeDeck();
+  const deck = viewDeck();
   if (!deck) return;
   const panel = document.getElementById('powerPanel');
   const gc = detectGameChangers();
@@ -8176,8 +8352,9 @@ async function renderPowerPanel() {
   }
   html += `</div>`;
 
-  // Save row
-  html += `<div class="power-save-row">
+  // Save row (ratings belong to the real deck, so the test version only shows the analysis)
+  if (deck.isTest) html += `<p class="dv-hint" style="margin:8px 0">Showing the test version. Ratings are saved for your real deck only.</p>`;
+  else html += `<div class="power-save-row">
     <input type="text" id="powerNotes" placeholder="Notes (optional)" value="${escapeHtml(powerState.notes)}" maxlength="500">
     <button onclick="savePowerRating()">Save Rating</button>
   </div>`;
@@ -8445,7 +8622,7 @@ function landColorSources(card) {
 }
 
 function analyzeManaBase() {
-  const deck = activeDeck();
+  const deck = viewDeck();
   if (!deck) return null;
 
   const cards = deck.cards || [];
@@ -8763,6 +8940,8 @@ let comboData = null; // { included:[], almostIncluded:[], fetchedAt }
 let comboTab = 'included'; // 'included' | 'almost' | 'synergy'
 let comboLoading = false;
 
+// The test version's cache key includes its card list, so a swap means a fresh scan
+function comboKey(deck) { return deck.isTest ? deck.id + ':' + deck.cards.map(c => c.name).sort().join('|').length + ':' + deck.cards.map(c => c.name).sort().join('|').split('').reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) | 0, 0) : deck.id; }
 function getComboCache(deckId) {
   try {
     const raw = localStorage.getItem(COMBO_CACHE_KEY);
@@ -8848,9 +9027,9 @@ function toggleComboPanel() {
     panel.classList.remove('open');
   } else {
     panel.classList.add('open');
-    const deck = activeDeck();
+    const deck = viewDeck();
     if (!deck) { renderComboPanel(); return; }
-    const cached = getComboCache(deck.id);
+    const cached = getComboCache(comboKey(deck));
     if (cached) {
       comboData = cached;
       renderComboPanel();
@@ -8861,7 +9040,7 @@ function toggleComboPanel() {
 }
 
 async function loadCombos() {
-  const deck = activeDeck();
+  const deck = viewDeck();
   if (!deck) return;
   comboLoading = true;
   comboData = null;
@@ -8869,7 +9048,7 @@ async function loadCombos() {
   try {
     const result = await fetchCombos(deck);
     comboData = result;
-    setComboCache(deck.id, result);
+    setComboCache(comboKey(deck), result);
   } catch (err) {
     console.error('Combo fetch error:', err);
     comboData = { included: [], almostIncluded: [], error: err.message };
@@ -8896,7 +9075,7 @@ function parseComboVariant(v) {
 
 function renderComboPanel() {
   const panel = document.getElementById('comboPanel');
-  const deck = activeDeck();
+  const deck = viewDeck();
   if (!deck) {
     panel.innerHTML = '<div class="combo-empty"><div class="icon">🔗</div>No deck selected</div>';
     return;
@@ -13502,6 +13681,7 @@ let aiFriendDeck = null; // a friend's shared deck loaded by ID, used as the AI'
 function aiDeckPlayable(d) { return (d.cards || []).filter(c => !c.isCommander).reduce((s, c) => s + (c.qty || 1), 0) >= 7; }
 function aiDeckById(id) {
   if (aiFriendDeck && String(aiFriendDeck.id) === String(id)) return aiFriendDeck;
+  if (/:test$/.test(String(id))) { const real = state.decks.find(d => String(d.id) === String(id).replace(/:test$/, '')); return real && deckTest(real) ? testDeckView(real) : undefined; }
   return state.decks.find(d => String(d.id) === String(id));
 }
 function aiPickOpponentDeck() {
@@ -13524,7 +13704,7 @@ function aiPickOpponentDeck() {
   el.innerHTML = `
     <div style="text-align:center;padding:20px 0">
       <h3 style="margin:0 0 6px;font-size:1rem">Choose the AI's deck</h3>
-      <p style="font-size:.78rem;color:var(--text-muted);margin:0 0 12px">The AI pilots this deck. Your active deck (${escapeHtml(activeDeck().name)}) is used for your side.</p>
+      <p style="font-size:.78rem;color:var(--text-muted);margin:0 0 12px">The AI pilots this deck. Your active deck (${escapeHtml(viewDeck().name)}) is used for your side.</p>
       <div class="ai-deck-picker">
         ${aiFriendDeck ? option(aiFriendDeck, true) : ''}
         ${state.decks.map(d => option(d, false)).join('')}
@@ -13554,7 +13734,7 @@ function aiPickOpponentDeck() {
         </div>
         <div class="ai-friend-info" id="aiFriendInfo">Ask your friend for the 8-character ID from their deck's Share button.</div>
       </div>
-      <button class="btn-sm cov-open" onclick="aiShowCoverage(['${escapeStr(String(activeDeck().id))}'${aiSelectedDeckId ? `,'${escapeStr(String(aiSelectedDeckId))}'` : ''}])">Check which cards the AI match automates</button>
+      <button class="btn-sm cov-open" onclick="aiShowCoverage(['${escapeStr(String(viewDeck().id))}'${aiSelectedDeckId ? `,'${escapeStr(String(aiSelectedDeckId))}'` : ''}])">Check which cards the AI match automates</button>
       <button class="btn-sm cov-open" onclick="aiScanCollection()">Scan my whole collection (all decks + inventory)</button>
       <div class="ai-btn-row" style="justify-content:center;margin-top:12px">
         <button class="ai-btn-danger" onclick="aiStartGame()" ${!aiSelectedDeckId || !aiDeckById(aiSelectedDeckId) ? 'disabled' : ''}>Start match</button>
@@ -13646,7 +13826,7 @@ function aiBuildDeck(deck) {
 // ---------- Game setup ----------
 async function aiStartGame() {
   const aiDeckObj = aiDeckById(aiSelectedDeckId);
-  const playerDeckObj = activeDeck();
+  const playerDeckObj = viewDeck();
   if (!aiDeckObj || !playerDeckObj) { showToast('Select decks first'); return; }
   const nonCmd = d => (d.cards || []).filter(c => !c.isCommander).reduce((s, c) => s + c.qty, 0);
   if (nonCmd(playerDeckObj) < 7) { showToast('Your active deck needs at least 7 non-commander cards'); return; }

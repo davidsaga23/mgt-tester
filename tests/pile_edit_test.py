@@ -8,7 +8,7 @@ with sync_playwright() as p:
         errs=[]; pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.goto("http://localhost:8787/"); pg.wait_for_timeout(500); pg.evaluate(SEED_JS); pg.reload(); pg.wait_for_timeout(1000)
         pg.evaluate("activateTab('draw'); aiSelectedDeckId=state.decks[0].id; aiStartGame()"); pg.wait_for_timeout(1500)
-        pg.evaluate("""aiGame.starting='player'; aiPlayerKeep(); const P=aiGame.player; P.library.filter(aiIsLand).slice(0,9).forEach(c=>{aiRemove(P.library,c); aiEnterBattlefield('player',c);}); aiRender()""")
+        pg.evaluate("""aiGame.starting='player'; aiPlayerKeep(); const P=aiGame.player; [...P.library.filter(c=>c.name==='Swamp').slice(0,4), ...P.library.filter(c=>aiIsLand(c)&&c.name!=='Swamp').slice(0,1)].forEach(c=>{aiRemove(P.library,c); aiEnterBattlefield('player',c);}); aiRender()""")
         pg.wait_for_timeout(400)
         for sel in [".ar-pile .ar-edit", ".ar-card:not(.ar-pile)[data-card-name] .ar-edit"]:
             loc = pg.locator(".arena " + sel)

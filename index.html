@@ -1744,6 +1744,20 @@ body.arena-open{overflow:hidden}
 .ar-reveal-card{--cw:clamp(70px,6vw,110px);width:var(--cw);flex-shrink:0;cursor:zoom-in;position:relative}
 .ar-reveal-card .ar-card-in{position:relative;left:auto;top:auto;transform:none}
 .ar-reveal-card small{display:block;font-size:.62rem;color:rgba(255,255,255,.65);margin-top:4px;line-height:1.25;max-height:3.6em;overflow:hidden}
+#arWinFx{position:fixed;inset:0;z-index:200;pointer-events:none;overflow:hidden;transition:opacity 1.2s}
+#arWinFx.done{opacity:0}
+#arWinFx .wf-flash{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,rgba(255,240,190,.95),rgba(255,200,80,.35) 40%,transparent 70%);animation:wfFlash 1.1s ease-out forwards}
+#arWinFx .wf-rays{position:absolute;left:50%;top:45%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;background:repeating-conic-gradient(from 0deg,rgba(255,215,110,.22) 0 6deg,transparent 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 0,transparent 45%);mask:radial-gradient(circle,#000 0,transparent 45%);animation:wfRays 4s linear forwards}
+#arWinFx .wf-word{position:absolute;left:0;right:0;top:32%;text-align:center;font-weight:900;font-size:clamp(3.2rem,13vw,9rem);letter-spacing:.06em;color:#ffe08a;text-shadow:0 0 18px #ffb52e,0 0 60px rgba(255,170,40,.8),0 6px 0 #8a5a10;animation:wfWord 1.4s cubic-bezier(.2,1.4,.3,1) forwards}
+#arWinFx.lose .wf-word{color:#ff7a6e;text-shadow:0 0 22px rgba(255,60,40,.7),0 6px 0 #4a0d08;animation:wfLose 1.4s ease-out forwards}
+#arWinFx .wf-dark{position:absolute;inset:0;background:radial-gradient(circle,transparent 20%,rgba(60,0,0,.75) 100%);animation:wfFlash 2.6s ease-out forwards reverse}
+#arWinFx .wf-conf{position:absolute;border-radius:2px;will-change:transform}
+@keyframes wfFlash{0%{opacity:1}100%{opacity:0}}
+@keyframes wfRays{0%{transform:rotate(0) scale(.3);opacity:0}15%{opacity:1}100%{transform:rotate(70deg) scale(1);opacity:.9}}
+@keyframes wfWord{0%{transform:scale(3.2);opacity:0;filter:blur(10px)}55%{transform:scale(.92);opacity:1;filter:none}75%{transform:scale(1.05)}100%{transform:scale(1)}}
+@keyframes wfLose{0%{transform:translateY(-40px);opacity:0}100%{transform:none;opacity:1}}
+.ar-over.win{animation:arOverIn .8s 1.4s both cubic-bezier(.2,1.3,.3,1);border-color:rgba(255,210,122,.6);box-shadow:0 0 0 1px rgba(255,210,122,.3),0 0 60px rgba(255,190,70,.35),0 20px 60px rgba(0,0,0,.7)}
+@keyframes arOverIn{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
 .ar-over{text-align:center;padding:22px 34px;border-radius:20px;background:rgba(10,10,16,.92);border:1px solid rgba(255,255,255,.18);box-shadow:0 20px 60px rgba(0,0,0,.7)}
 .ar-over h2{font-size:2.4rem;letter-spacing:-.03em;margin-bottom:4px}
 .ar-over.win h2{color:#ffd27a}.ar-over.lose h2{color:#ff6a5e}
@@ -1789,6 +1803,11 @@ body.arena-open{overflow:hidden}
 .ar-log-body{flex:1;overflow-y:auto;padding:8px 14px;font-family:var(--mono);font-size:.72rem;line-height:1.55;user-select:text}
 .ar-log-body .log-ai{color:#ff8a80}.ar-log-body .log-you{color:#b4a7ff}.ar-log-body .log-turn{color:#ffd27a;font-weight:700;margin-top:6px}
 .ar-menu{z-index:400}
+.ar-top-row{align-items:center;gap:10px}
+.ar-top-row img{width:56px;border-radius:5px;cursor:zoom-in;flex:none}
+.ar-top-row .tk-btns button.on{background:var(--gold,#d4af37);color:#111;border-color:transparent}
+.ar-mana-count{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.ar-mana-count img.mana,.ar-mana-count .mana{width:13px;height:13px}
 .ar-look-list{display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto;margin-bottom:10px}
 .ar-look-row{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.04);border-radius:12px;padding:6px}
 .ar-look-row img{width:64px;border-radius:5px;cursor:zoom-in;flex:none}
@@ -1933,6 +1952,10 @@ body.arena-open{overflow:hidden}
 
 /* Match effects */
 #arFxLayer{position:fixed;inset:0;pointer-events:none;z-index:190;overflow:hidden}
+.ar-arrive{position:absolute;transform-origin:50% 50%;will-change:transform;border-radius:6px}
+.ar-arrive .ar-card-in{width:100%;height:100%;border-radius:6px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.ar-arrive.glow .ar-card-in{box-shadow:0 0 0 2px rgba(255,226,140,.9),0 0 42px rgba(255,200,90,.75),0 0 90px rgba(170,120,255,.45)}
+.ar-spark{position:absolute;border-radius:50%;box-shadow:0 0 8px currentColor,0 0 14px rgba(255,220,140,.9);pointer-events:none}
 .fx-num{position:fixed;font-size:1.7rem;font-weight:900;color:#ff5a4e;text-shadow:0 2px 0 #3a0400,0 0 18px rgba(255,60,40,.9);white-space:nowrap;font-variant-numeric:tabular-nums}
 .fx-num.big{font-size:2.6rem}
 .fx-num.heal{color:#5dff96;text-shadow:0 2px 0 #053a16,0 0 18px rgba(60,255,130,.8)}
@@ -11107,6 +11130,56 @@ function aiIsArtifact(c) { return /\bartifact\b/.test(aiTypeLine(c)); }
 function aiIsEnchantment(c) { return /\benchantment\b/.test(aiTypeLine(c)); }
 function aiIsLegendary(c) { return /\blegendary\b/.test(aiTypeLine(c)); }
 
+// ---------- Top of the library: "look at the top card any time", "cast ... from the top of your library" ----------
+function aiTopRules(side) {
+  const out = { peek: false, cast: [], from: [] };
+  if (!aiGame) return out;
+  aiGame[side].battlefield.forEach(c => {
+    const t = aiOracle(c).toLowerCase().replace(/\([^)]*\)/g, '');
+    if (/look at the top card of your library (?:at )?any time|play with the top card of your library revealed/.test(t)) { out.peek = true; out.from.push(c.name); }
+    const re = /you may (play lands and cast|cast|play) ([^.]*?) from the top of your library/g;
+    let m;
+    while ((m = re.exec(t))) {
+      const verb = m[1], what = m[2].replace(/^the top card of your library\b.*/, '');
+      const pw = what.match(/power (\d+) or greater/), mv = what.match(/mana value (\d+) or less/), mvg = what.match(/mana value (\d+) or greater/);
+      const types = ['creature', 'artifact', 'enchantment', 'instant', 'sorcery', 'planeswalker'].filter(x => new RegExp(`\\b${x}\\b`).test(what) && !new RegExp(`non${x}`).test(what));
+      const non = ['creature', 'land'].filter(x => new RegExp(`non${x}`).test(what));
+      const lands = verb !== 'cast' && (verb === 'play lands and cast' || /\blands?\b|\bcards?\b/.test(what));
+      out.peek = true; out.from.push(c.name);
+      out.cast.push({ src: c.name, haste: /if you cast a creature spell this way, it gains haste/.test(t), lands,
+        test: card => {
+          if (aiIsLand(card)) return lands;
+          if (types.length && !types.some(x => new RegExp(`\\b${x}\\b`).test(aiTypeLine(card)))) return false;
+          if (non.some(x => new RegExp(`\\b${x}\\b`).test(aiTypeLine(card)))) return false;
+          if (pw && !(aiIsCreature(card) && aiBasePT(card).power >= +pw[1])) return false;
+          if (mv && aiMV(card) > +mv[1]) return false;
+          if (mvg && aiMV(card) < +mvg[1]) return false;
+          return true;
+        } });
+    }
+  });
+  return out;
+}
+function aiTopCastRule(side, card) {
+  const S = aiGame[side];
+  if (!card || S.library[0] !== card) return null;
+  return aiTopRules(side).cast.find(r => r.test(card)) || null;
+}
+function aiPlayerPlayFromTop() {
+  document.getElementById('arLib')?.remove();
+  const P = aiGame.player, card = P.library[0], rule = aiTopCastRule('player', card);
+  if (!rule) { showToast("You can't play that card from the top right now"); return; }
+  if (aiIsLand(card)) {
+    if (!aiCanAct() || aiGame.mode || !aiInMain() || (aiGame.stack || []).length) { showToast('Lands can only be played in your main phase with an empty stack'); return; }
+    if (P.landPlayed) { showToast('You already played a land this turn'); return; }
+    P.landPlayed = true; aiRemove(P.library, card);
+    aiEnterBattlefield('player', card); aiLogEntry(`You played ${card.name} from the top of your library (${rule.src})`); aiRender(); return;
+  }
+  const window_ = aiGame.mode === 'priority';
+  if ((aiGame.mode && !window_) || (!window_ && aiGame.activePlayer !== 'player')) { showToast('Not right now'); return; }
+  aiCastSpell('player', card, 'library');
+  aiRender();
+}
 function aiHasKw(card, kw) {
   if ((card.eotKw || []).includes(kw)) return true;
   if (aiStaticBuffs(card).kw.includes(kw)) return true;
@@ -11333,7 +11406,10 @@ function aiAvailableMana(side) {
   return aiPoolTotal(S.pool) + S.battlefield.filter(c => aiCanTapForMana(c, side))
     .reduce((s, c) => s + Math.max(...aiManaOptions(c, side).map(o => o.length)), 0);
 }
+function aiSpentNow(side) { const S = aiGame[side]; return S.spentTurn === aiGame.turn ? (S.spent || 0) : 0; }
 function aiApplyPayment(side, plan) {
+  { const S = aiGame[side], used = aiPoolTotal(S.pool) - aiPoolTotal(plan.pool) + plan.taps.reduce((n, t) => n + t.produce.length, 0);
+    if (S.spentTurn !== aiGame.turn) { S.spentTurn = aiGame.turn; S.spent = 0; } S.spent += Math.max(0, used); }
   plan.taps.forEach(t => { t.card.tapped = true; });
   aiGame[side].pool = plan.pool;
   return plan.taps.map(t => `${t.card.name} (${t.produce.map(k => '{' + k + '}').join('')})`).join(', ');
@@ -13192,6 +13268,7 @@ function aiCheckState() {
       aiGame.mode = null;
       aiLogEntry(side === 'player' ? `Defeat: ${reason}` : `Victory: ${reason}`);
       aiRecordGame(aiGame.over.winner, reason);
+      if (!aiGame.sandbox) setTimeout(() => arGameOverFx(aiGame.over && aiGame.over.winner), 60);
       return true;
     }
   }
@@ -13740,6 +13817,7 @@ function aiCastSpell(side, card, from, opts) {
   }
   const flashback = !free && from === 'graveyard' && !aiGraveyardCastOk(side, card) ? aiFlashbackCost(card) : null;
   if (!free && from === 'graveyard' && !flashback && !aiGraveyardCastOk(side, card)) { if (isPlayer) showToast(`${card.name} can't be cast from your graveyard right now`); return false; }
+  if (!free && from === 'library' && !aiTopCastRule(side, card)) { if (isPlayer) showToast(`${card.name} can't be cast from your library`); return false; }
   if (!free && from === 'exile' && !(card.playable && card.playable.side === side && aiGame.turn <= card.playable.until)) { if (isPlayer) showToast(`${card.name} can't be played from exile now`); return false; }
   const baseCost = free ? (aiCostOf(card) ? aiParseCost('') : null) : flashback || aiCostOf(card);
   if (!baseCost) { if (isPlayer) showToast(`Card data for ${card.name} isn't loaded yet`); return false; }
@@ -13808,12 +13886,14 @@ function aiCastSpell(side, card, from, opts) {
       return;
     }
     const paid = aiApplyPayment(side, plan);
+    const topRule = from === 'library' ? aiTopCastRule(side, card) : null;
     aiRemove(S[from], card);
+    if (topRule && topRule.haste && aiIsCreature(card)) { card.eotKw = card.eotKw || []; if (!card.eotKw.includes('haste')) card.eotKw.push('haste'); }
     if (from === 'commandZone') card.casts = (card.casts || 0) + 1;
     S.stormCount++;
     const costTxt = free ? 'free (without paying its mana cost)' : aiCostText(cost, x, tax) + (adj.notes.length ? ` (${adj.notes.join(', ')})` : '');
     if (!isPlayer) aiRememberAIPlay(card, `Cast for ${costTxt}`);
-    aiLogEntry(`${aiWho(side)} cast ${card.name}${opts.kicked ? ' (kicked)' : ''}${opts.gift ? ' (gift promised)' : ''}${from === 'exile' ? ' from exile' : ''}${cmdTax ? ' from the command zone' : ''}${from === 'graveyard' ? (flashback ? ' with flashback' : ' from the graveyard') : ''}${opts.mode ? ` (mode: ${opts.mode})` : ''} for ${costTxt}${cmdTax ? ` (includes {${cmdTax}} commander tax)` : ''}${opts.extraNote ? `, ${opts.extraNote}` : ''}${paid ? ' — tapped ' + paid : ''}`);
+    aiLogEntry(`${aiWho(side)} cast ${card.name}${opts.kicked ? ' (kicked)' : ''}${opts.gift ? ' (gift promised)' : ''}${from === 'exile' ? ' from exile' : from === 'library' ? ' from the top of the library' : ''}${cmdTax ? ' from the command zone' : ''}${from === 'graveyard' ? (flashback ? ' with flashback' : ' from the graveyard') : ''}${opts.mode ? ` (mode: ${opts.mode})` : ''} for ${costTxt}${cmdTax ? ` (includes {${cmdTax}} commander tax)` : ''}${opts.extraNote ? `, ${opts.extraNote}` : ''}${paid ? ' — tapped ' + paid : ''}`);
     aiFireTriggers('cast', side, { card, x, acts });
     aiFireTriggers('opp-cast', aiOther(side), { card, x, who: side, acts });
     aiPushStack({ side, card, x, from, permanent: !spellLike, acts, flashback: !!flashback, mode: opts.mode, kicked: !!opts.kicked });
@@ -14755,6 +14835,7 @@ function aiCastLoop(then) {
     ...A.hand.filter(c => !aiIsLand(c) && !held.includes(c)).map(c => ({ c, from: 'hand' })),
     ...A.commandZone.map(c => ({ c, from: 'commandZone' })),
     ...A.exile.filter(c => !aiIsLand(c) && aiPlayableFromExile('ai', c)).map(c => ({ c, from: 'exile' })),
+    ...(A.library[0] && !aiIsLand(A.library[0]) && aiTopCastRule('ai', A.library[0]) ? [{ c: A.library[0], from: 'library' }] : []),
     ...A.graveyard.filter(c => !aiIsLand(c) && aiCanCastFromGraveyard('ai', c) && !(aiIsInstant(c) && /\btarget\b/.test(aiOracle(c).toLowerCase()))).map(c => ({ c, from: 'graveyard' }))
   ].map(o => {
     const cost = o.from === 'graveyard' && !aiGraveyardCastOk('ai', o.c) ? aiFlashbackCost(o.c) : aiCostOf(o.c);
@@ -14893,6 +14974,9 @@ function aiCoverLine(card, line) {
     const inner = sc.granted ? aiCoverLine(card, sc.granted) : null;
     if (!inner || inner.status === 'auto') return { status: 'auto', what: `While ${sc.cond}: ${[sc.p || sc.t ? `+${sc.p}/+${sc.t}` : '', ...sc.kw, inner ? inner.what : ''].filter(Boolean).join(', ')}` };
   }
+  if (/^you may look at the top card of your library (?:at )?any time\.?$|^play with the top card of your library revealed\.?$/.test(line)) return { status: 'auto', what: 'Your library pile shows its top card' };
+  if (/^you may (?:play lands and cast|cast|play) [^.]*? from the top of your library\.(?: if you cast a creature spell this way, it gains haste until end of turn\.?)?$|^you may (?:play lands and cast|cast|play) [^.]*? from the top of your library\.?$/.test(line)) return { status: 'auto', what: 'Cast from the top of your library (tap your library pile)' };
+  if (/^if you cast a creature spell this way, it gains haste until end of turn\.?$/.test(line)) return { status: 'auto', what: 'Haste for creatures cast from the top' };
   if (/^gift an? (card|treasure|food|extra card)$/.test(line)) return { status: 'auto', what: 'Gift (you choose whether to promise it as you cast)' };
   if (/^(?:your opponents|players|you|each opponent) can't gain life\.?$/.test(line)) return { status: 'auto', what: "Blocks life gain" };
   if (line === 'myriad') return { status: 'auto', what: 'Myriad does nothing with a single opponent' };
@@ -15175,7 +15259,7 @@ const arMusic = (() => {
     const live = ctx;
     setTimeout(() => { if (!playing && live && live.state === 'running' && !(live instanceof OfflineAudioContext)) live.suspend(); }, sec * 1000 + 3500);
   }
-  function sync() { const open = document.body.classList.contains('arena-open') && aiGame && !document.hidden; if (open) start(); else stop(); }
+  function sync() { const open = document.body.classList.contains('arena-open') && aiGame && !aiGame.over && !document.hidden; if (open) start(); else if (!(aiGame && aiGame.over)) stop(); }
   function toggle() { const p = prefs(); p.on = !p.on; save(p); if (p.on) start(); else stop(0.6); if (typeof aiRender === 'function' && aiGame) aiRender(); showToast(p.on ? 'Music on' : 'Music off'); }
   function setVol(v) { const p = prefs(); p.vol = Math.max(0, Math.min(1, v)); save(p); if (playing) fade(0.9 * p.vol, 0.3); }
   document.addEventListener('visibilitychange', sync);
@@ -15194,7 +15278,44 @@ const arMusic = (() => {
       return await off.startRendering();
     } finally { tensionOverride = null; ({ ctx, master, verb, bar } = saved); }
   }
-  return { renderOffline, start, stop, sync, toggle, setVol, isOn: () => prefs().on, vol: () => prefs().vol, playing: () => playing };
+  // End-of-game music: an original brass fanfare with timpani for a win, a low lament for a loss. Replaces the match loop.
+  function brass(freq, t, dur, gain) {
+    [-6, 0, 6].forEach(dt => {
+      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = dt;
+      f.type = 'lowpass'; f.frequency.setValueAtTime(500, t); f.frequency.linearRampToValueAtTime(2600, t + 0.06); f.frequency.linearRampToValueAtTime(1500, t + dur);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.04); g.gain.setValueAtTime(gain * 0.8, t + Math.max(0.05, dur - 0.08)); g.gain.linearRampToValueAtTime(0, t + dur + 0.25);
+      o.connect(f); f.connect(g); g.connect(master); g.connect(verb); o.start(t); o.stop(t + dur + 0.3);
+    });
+  }
+  function fanfare(win) {
+    const p = prefs();
+    if (!p.on || !init()) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    playing = false; clearInterval(timer); timer = null;
+    const t0 = ctx.currentTime;
+    master.gain.cancelScheduledValues(t0); master.gain.setValueAtTime(master.gain.value, t0); master.gain.linearRampToValueAtTime(0.05, t0 + 0.25);
+    master.gain.linearRampToValueAtTime(p.vol, t0 + 0.4);
+    const T = t0 + 0.45, q = 0.16;
+    if (win) {
+      // pickup triplet, rising arpeggio, held tonic chord over a timpani roll (C major)
+      [[67, 0, q], [67, q, q], [67, 2 * q, q], [72, 3 * q, 0.5], [70, 3 * q + 0.5, 0.25], [72, 3 * q + 0.75, 0.25], [76, 3 * q + 1, 0.5], [74, 3 * q + 1.5, 0.25], [76, 3 * q + 1.75, 0.25], [79, 3 * q + 2, 2.2]]
+        .forEach(([m, at, d]) => brass(hz(m), T + at, d, 0.05));
+      const H = T + 3 * q + 2;
+      [[48, 55, 60, 64], [53, 57, 60, 65], [55, 59, 62, 67]].forEach((ch, i) => ch.forEach(m => brass(hz(m), T + 3 * q + i * 0.5, 0.45, 0.022)));
+      [48, 55, 60, 64, 67].forEach(m => brass(hz(m), H, 2.2, 0.026));
+      for (let i = 0; i < 14; i++) drum(H - 0.7 + i * 0.05, 0.08 + i * 0.012);
+      drum(H, 0.5); drum(H + 2.1, 0.45);
+      [84, 88, 91, 96].forEach((m, i) => bell(hz(m), H + 0.15 + i * 0.12, 0.05));
+      master.gain.setValueAtTime(p.vol, H + 2.2); master.gain.linearRampToValueAtTime(0, H + 5);
+    } else {
+      [[57, 0, 0.9], [55, 0.9, 0.9], [53, 1.8, 0.9], [52, 2.7, 2.4]].forEach(([m, at, d]) => brass(hz(m), T + at, d, 0.03));
+      [45, 52, 57, 60].forEach(m => voice(hz(m), T + 2.7, 2.4, { type: 'triangle', gain: 0.04, attack: 0.3, release: 2, cutoff: 600 }));
+      drum(T, 0.4); drum(T + 2.7, 0.5);
+      master.gain.setValueAtTime(p.vol, T + 4.5); master.gain.linearRampToValueAtTime(0, T + 7.5);
+    }
+  }
+  return { renderOffline, start, stop, sync, toggle, setVol, fanfare, isOn: () => prefs().on, vol: () => prefs().vol, playing: () => playing };
 })();
 
 // ---------- "Send to Claude": report a card the AI match didn't resolve properly ----------
@@ -15344,6 +15465,99 @@ function arFxGhost(layer, r, dest) {
   };
 }
 // Play everything that happened since the last render
+// ---------- Opponent's new cards: fly up close to the camera with sparks, then land in place one by one ----------
+const arArrive = { q: [], hidden: new Set(), busy: false };
+function arArriveHide(root) {
+  root = root || document;
+  arArrive.hidden.forEach(u => { const el = root.querySelector(`.ar-card:not(.ar-pile)[data-uid="${u}"]`); if (el) el.style.visibility = 'hidden'; });
+}
+function arArriveShow(u) {
+  arArrive.hidden.delete(u);
+  const el = document.querySelector(`.arena .ar-card:not(.ar-pile)[data-uid="${u}"]`);
+  if (el) { el.style.visibility = ''; el.animate([{ filter: 'brightness(2.4)', transform: 'scale(1.12)' }, { filter: 'none', transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' }); }
+}
+function arSparks(layer, x, y, n, spread) {
+  for (let i = 0; i < n; i++) {
+    const sp = document.createElement('i');
+    sp.className = 'ar-spark';
+    const a = Math.random() * Math.PI * 2, d = spread * (0.45 + Math.random() * 0.75), sz = 3 + Math.random() * 5;
+    sp.style.cssText = `left:${x}px;top:${y}px;width:${sz}px;height:${sz}px;background:${['#ffe7a3', '#ffd24a', '#c9a7ff', '#8fe3ff', '#fff'][i % 5]}`;
+    layer.appendChild(sp);
+    sp.animate([{ transform: 'translate(-50%,-50%) scale(1)', opacity: 1 }, { transform: `translate(calc(-50% + ${Math.cos(a) * d}px),calc(-50% + ${Math.sin(a) * d + 20}px)) scale(.2)`, opacity: 0 }],
+      { duration: 600 + Math.random() * 500, easing: 'cubic-bezier(.15,.8,.3,1)' }).onfinish = () => sp.remove();
+  }
+}
+function arArriveNext() {
+  if (arArrive.busy || !arArrive.q.length) return;
+  const u = arArrive.q.shift();
+  const card = aiGame && aiGame.ai.battlefield.find(c => c.uid === u);
+  const dest = document.querySelector(`.arena .ar-card:not(.ar-pile)[data-uid="${u}"]`) || document.querySelector(`.arena .ar-pile[data-uids*="${u}"]`);
+  if (!card || !dest || document.hidden || AR_RM) { arArriveShow(u); arArriveNext(); return; }
+  arArrive.busy = true;
+  const fast = arArrive.q.length >= 3;                 // a big turn: keep the queue moving
+  const T = fast ? 0.55 : 1;
+  const layer = arFxLayer(), r = arRectOf(dest);
+  const W = innerWidth, H = innerHeight, big = Math.min(2.6, (H * 0.42) / r.h, (W * 0.5) / r.w);
+  const cx = W / 2 - r.w / 2, cy = H * 0.38 - r.h / 2;
+  const el = document.createElement('div');
+  el.className = 'ar-arrive';
+  el.style.cssText = `left:0;top:0;width:${r.w}px;height:${r.h}px`;
+  el.innerHTML = `<div class="ar-card-in">${arFace(card, 'normal')}</div>`;
+  layer.appendChild(el);
+  const at = (x, y, s, rot, extra) => ({ transform: `translate(${x}px,${y}px) perspective(900px) rotateX(${rot}deg) scale(${s})`, ...extra });
+  // 1) rise from the opponent's side up close to the camera
+  el.animate([at(cx, -r.h * 1.2, 0.5, 55, { opacity: 0, filter: 'brightness(2.5) blur(3px)' }), at(cx, cy, big, 0, { opacity: 1, filter: 'brightness(1.15)' })],
+    { duration: 520 * T, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }).onfinish = () => {
+    arSparks(layer, W / 2, H * 0.38, fast ? 14 : 26, r.w * big * 0.75);
+    el.classList.add('glow');
+    // 2) hold a moment, then 3) land in its spot on the board
+    setTimeout(() => {
+      const d = document.querySelector(`.arena .ar-card:not(.ar-pile)[data-uid="${u}"]`) || document.querySelector(`.arena .ar-pile[data-uids*="${u}"]`);
+      const e = d ? arRectOf(d) : r;
+      const s = e.w / r.w;
+      el.animate([at(cx, cy, big, 0, { opacity: 1 }), at(e.x + (e.w - r.w) / 2, e.y + (e.h - r.h) / 2, s, 0, { opacity: 1 })],
+        { duration: 420 * T, easing: 'cubic-bezier(.6,0,.4,1)', fill: 'forwards' }).onfinish = () => {
+        arSparks(layer, e.x + e.w / 2, e.y + e.h / 2, fast ? 6 : 12, e.w * 0.7);
+        el.remove(); arArriveShow(u);
+        arArrive.busy = false;
+        setTimeout(arArriveNext, 90 * T);
+      };
+    }, 380 * T);
+  };
+}
+// ---------- Game over: a big celebration for a win, a heavy fade for a loss ----------
+function arGameOverFx(winner) {
+  if (!winner || document.getElementById('arWinFx')) return;
+  try { arMusic.fanfare(winner === 'player'); } catch (e) { console.warn(e); }
+  const win = winner === 'player';
+  const fx = document.createElement('div');
+  fx.id = 'arWinFx'; fx.className = win ? 'win' : 'lose';
+  fx.innerHTML = win ? `<div class="wf-flash"></div><div class="wf-rays"></div><div class="wf-word">VICTORY</div>` : `<div class="wf-dark"></div><div class="wf-word">DEFEAT</div>`;
+  document.body.appendChild(fx);
+  const board = document.querySelector('.arena');
+  if (AR_RM) { setTimeout(() => fx.remove(), 2500); return; }
+  if (win) {
+    const W = innerWidth, H = innerHeight, cols = ['#ffd24a', '#ffe7a3', '#ff6a5e', '#8fe3ff', '#c9a7ff', '#7dff9a', '#fff'];
+    const burst = (x, y, n) => { for (let i = 0; i < n; i++) {
+      const c = document.createElement('i'); c.className = 'wf-conf';
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, v = 260 + Math.random() * 520, w = 6 + Math.random() * 8;
+      c.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${w * (0.4 + Math.random())}px;background:${cols[i % cols.length]}`;
+      fx.appendChild(c);
+      const dx = Math.cos(a) * v, dy = Math.sin(a) * v, fall = H * (0.6 + Math.random() * 0.6), spin = (Math.random() - 0.5) * 1440;
+      c.animate([{ transform: 'translate(-50%,-50%) rotate(0)', opacity: 1 }, { transform: `translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px)) rotate(${spin / 2}deg)`, opacity: 1, offset: 0.35 },
+        { transform: `translate(calc(-50% + ${dx * 1.4}px),calc(-50% + ${dy + fall}px)) rotate(${spin}deg)`, opacity: 0 }], { duration: 2600 + Math.random() * 1600, easing: 'cubic-bezier(.15,.7,.4,1)' }).onfinish = () => c.remove();
+    } };
+    burst(W / 2, H * 0.45, 120);
+    setTimeout(() => { burst(W * 0.18, H * 0.85, 60); burst(W * 0.82, H * 0.85, 60); }, 450);
+    setTimeout(() => burst(W / 2, H * 0.3, 70), 1100);
+    document.querySelectorAll('.arena .ar-card[data-uid]').forEach((el, i) => {
+      if (aiGame && aiGame.player.battlefield.some(c => c.uid === el.dataset.uid)) el.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-18px) scale(1.06)', filter: 'brightness(1.5) drop-shadow(0 0 14px #ffd24a)' }, { transform: 'translateY(0)' }], { duration: 650, delay: 300 + i * 50, easing: 'ease-out' });
+    });
+    if (board) board.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.015)' }, { transform: 'scale(1)' }], { duration: 400, easing: 'ease-out' });
+  } else if (board) board.animate([{ transform: 'none' }, { transform: 'translate(-8px,3px)' }, { transform: 'translate(7px,-3px)' }, { transform: 'translate(-4px,2px)' }, { transform: 'none' }], { duration: 500 });
+  setTimeout(() => fx.classList.add('done'), win ? 3200 : 2600);
+  setTimeout(() => fx.remove(), win ? 4600 : 3800);
+}
 function arFxPlay(root) {
   const g = aiGame;
   const bf = {};
@@ -15351,7 +15565,7 @@ function arFxPlay(root) {
   const life = { player: g.player.life, ai: g.ai.life };
   const events = (g.fx || []).slice(-30);
   g.fx = [];
-  if (!arFxState || arFxState.gid !== g.gid) { arFxState = { gid: g.gid, bf, life }; return; }
+  if (!arFxState || arFxState.gid !== g.gid) { arFxState = { gid: g.gid, bf, life }; arArrive.q = []; arArrive.hidden.clear(); arArrive.busy = false; return; }
   const layer = arFxLayer();
   let t = 0;
   const lifeAt = {}, deathAt = {};
@@ -15385,11 +15599,15 @@ function arFxPlay(root) {
   });
   if (!AR_RM) Object.keys(bf).forEach(u => {
     if (arFxState.bf[u]) return;
+    const nc = bf[u] === 'ai' && g.ai.battlefield.find(c => c.uid === u);
+    if (nc && !nc.tokenData) { arArrive.q.push(u); arArrive.hidden.add(u); return; }
     const el = root.querySelector(`.ar-card[data-uid="${u}"]`) || root.querySelector(`.ar-pile[data-uids*="${u}"]`);
     if (el) el.animate([{ transform: 'scale(.55)', opacity: 0, filter: 'brightness(2.2)' }, { transform: 'scale(1.08)', opacity: 1, offset: .6 }, { transform: 'scale(1)', filter: 'none' }],
       { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' });
   });
   arFxState = { gid: g.gid, bf, life };
+  arArriveHide(root);
+  arArriveNext();
 }
 
 // ---------- Arena-style match view ----------
@@ -15724,7 +15942,7 @@ function arHud(side) {
       <div class="ar-zones">
         ${arPile(side, 'library')}${arPile(side, 'graveyard')}${arPile(side, 'exile')}
       </div>
-      <div class="ar-piles"><span title="Cards in hand">Hand ${S.hand.length}</span>${cmd}${aiGame.monarch === side ? '<span class="ar-cmd-dmg" title="The monarch draws a card at the end of their turn. Deal combat damage to the monarch to take it.">♛ Monarch</span>' : ''}</div>
+      <div class="ar-piles"><span title="Cards in hand">Hand ${S.hand.length}</span><span class="ar-mana-count" title="Mana: what ${side === 'player' ? 'you' : 'the AI'} can still make right now (untapped sources plus floating mana) and what was spent this turn">${manaHtml('{C}')} ${aiAvailableMana(side)} left · ${aiSpentNow(side)} spent</span>${cmd}${aiGame.monarch === side ? '<span class="ar-cmd-dmg" title="The monarch draws a card at the end of their turn. Deal combat damage to the monarch to take it.">♛ Monarch</span>' : ''}</div>
       ${pool ? `<div class="ar-pool" title="Your mana pool: it pays for your next spell, or click a symbol to spend it on an ability">${pool}</div>` : ''}
     </div>
     ${S.commandZone.length ? `<div class="ar-cz">${S.commandZone.map(c => {
@@ -15767,6 +15985,7 @@ function arPile(side, zone) {
   const top = realTop && realTop.faceDown && side === 'ai' ? null : realTop;
   let face;
   if (!n) face = '<div class="ar-pile-empty"></div>';
+  else if (zone === 'library' && side === 'player' && aiTopRules('player').peek) { const tc = list[0]; face = `<img src="${cardImageUrl(tc.name, 'small')}" alt="${escapeHtml(tc.name)}" loading="lazy" draggable="false" onerror="imgRetry(this)">`; }
   else if (zone === 'library' || !top) face = arCardBack();
   else face = top.tokenData ? arFace(top) : `<img src="${cardImageUrl(top.name, 'small')}" alt="${escapeHtml(top.name)}" loading="lazy" draggable="false" onerror="imgRetry(this)">`;
   return `<button class="ar-zpile z-${zone}${n ? '' : ' empty'}" style="--d:${depth}" onclick="${click}" title="${label}: ${n} card${n === 1 ? '' : 's'}${zone === 'library' ? ' (tap to mill or draw)' : top ? ' · top: ' + escapeHtml(top.name) : ''}" ${top && zone !== 'library' && !top.tokenData ? `data-card-name="${escapeHtml(top.name)}"` : ''}>
@@ -16027,6 +16246,11 @@ function arLibrarySheet(side) {
   ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet">
     <div class="cs-name">${side === 'player' ? 'Your' : "AI's"} library · ${S.library.length} cards</div>
     <div class="cs-hint" style="margin-bottom:8px">For card effects. Milling puts cards from the top of the library into the graveyard.</div>
+    ${side === 'player' && S.library.length ? (() => { const tr = aiTopRules('player'), tc = S.library[0], rule = aiTopCastRule('player', tc);
+      return tr.peek ? `<div class="tk-preset ar-top-row"><img src="${cardImageUrl(tc.name, 'small')}" alt="${escapeHtml(tc.name)}" onclick="showCard('${escapeStr(tc.name)}','ai-preview')">
+        <div style="flex:1;min-width:0"><div class="cs-label">Top card: ${escapeHtml(tc.name)}</div><div class="cs-hint">You can see it thanks to ${escapeHtml([...new Set(tr.from)].join(', '))}.${rule ? '' : ' It can\'t be played from here.'}</div></div>
+        ${rule ? `<div class="tk-btns"><button class="on" onclick="aiPlayerPlayFromTop()">${aiIsLand(tc) ? 'Play' : 'Cast'}</button></div>` : ''}</div>` : '';
+    })() : ''}
     <div class="tk-preset"><div><div class="cs-label">Mill</div><div class="cs-hint">Top cards to the graveyard</div></div>
       <div class="tk-btns">${[1, 2, 3, 5].map(n => `<button onclick="arMill('${side}',${n})">${n}</button>`).join('')}<button onclick="arMill('${side}',parseInt(prompt('Mill how many cards?','4'),10)||0)">#</button></div></div>
     ${side === 'player' ? `<div class="tk-preset"><div><div class="cs-label">Draw</div><div class="cs-hint">Draw from a card effect</div></div>

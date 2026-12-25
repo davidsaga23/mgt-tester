@@ -1168,6 +1168,31 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .suggest-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .suggest-head h3{margin:0;font-size:1.1rem;color:var(--gold)}
 .suggest-tabs{display:flex;gap:6px;margin-bottom:14px}
+.ask-box{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}
+.ask-label{font-size:.85rem;color:var(--text-muted)}
+.ask-box textarea{width:100%;resize:vertical;min-height:64px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font:inherit;font-size:.92rem}
+.ask-chips{display:flex;gap:6px;flex-wrap:wrap}
+.ask-chip{padding:5px 10px;border-radius:14px;border:1px solid var(--border);background:var(--bg2);color:var(--text-muted);font-size:.75rem;cursor:pointer}
+.ask-row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ask-budget{display:flex;gap:6px;align-items:center;font-size:.8rem;color:var(--text-muted)}
+.ask-budget input{width:76px;padding:6px 8px;border-radius:8px;border:1px solid var(--border);background:var(--bg2);color:var(--text)}
+.ask-note{margin:0;font-size:.72rem}
+.ask-error{padding:10px 12px;border-radius:10px;background:rgba(255,90,80,.12);color:#ff8c82;font-size:.85rem}
+.ask-answer{padding:12px 14px;border-radius:12px;background:rgba(212,175,55,.08);border:1px solid rgba(212,175,55,.25);font-size:.9rem;line-height:1.45;margin-bottom:10px}
+.ask-sug{display:flex;gap:12px;padding:10px;border-radius:12px;background:var(--bg2);border:1px solid var(--border);margin-bottom:8px}
+.ask-sug.done{opacity:.6}
+.ask-sug img{width:72px;border-radius:5px;flex:none;cursor:zoom-in;align-self:flex-start}
+.ask-sug-body{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}
+.ask-sug-name{font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.ask-sug-name img.mana{width:14px;height:14px}
+.ask-tags{display:flex;gap:5px;flex-wrap:wrap}
+.ask-tag{font-size:.68rem;padding:2px 7px;border-radius:9px;background:var(--bg3,rgba(255,255,255,.06));color:var(--text-muted)}
+.ask-tag.own{background:rgba(60,207,110,.15);color:#5fe08d}
+.ask-tag.over{background:rgba(255,176,46,.15);color:#ffc46b}
+.ask-why{font-size:.84rem;line-height:1.4}
+.ask-cut{font-size:.78rem;color:var(--text-muted)}
+.ask-cut a{color:#ff8c82}
+.ask-actions{display:flex;gap:6px;margin-top:2px}
 .suggest-tab{padding:6px 12px;border-radius:16px;font-size:.78rem;background:var(--bg2);color:var(--text-muted);cursor:pointer;border:1px solid var(--border)}
 .suggest-tab.active{background:var(--gold);color:#000;border-color:var(--gold)}
 .suggest-tab .badge{display:inline-block;min-width:16px;padding:0 5px;margin-left:4px;border-radius:10px;font-size:.68rem;font-weight:700;background:rgba(0,0,0,.2);text-align:center}
@@ -2304,7 +2329,7 @@ body.arena-open .modal-overlay{z-index:9600}
         </div>
       </div>
       <div class="deck-actions deck-tools" role="toolbar" aria-label="Deck tools">
-        <button class="btn-sm" id="suggestBtn" onclick="toggleSuggestPanel()"><svg class="ico" aria-hidden="true"><use href="#i-sparkles"/></svg><span>Suggest</span></button>
+        <button class="btn-sm" id="suggestBtn" onclick="toggleSuggestPanel()"><svg class="ico" aria-hidden="true"><use href="#i-sparkles"/></svg><span>Ask &amp; suggest</span></button>
         <button class="btn-sm" id="finderBtn" onclick="toggleFinderPanel()"><svg class="ico" aria-hidden="true"><use href="#i-find"/></svg><span>Find card</span></button>
         <button class="btn-sm" id="powerBtn" onclick="togglePowerPanel()"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg><span>Power</span></button>
         <button class="btn-sm" id="manaBtn" onclick="toggleManaPanel()"><svg class="ico" aria-hidden="true"><use href="#i-drop"/></svg><span>Mana</span></button>
@@ -9042,7 +9067,7 @@ const SUGGEST_CACHE_KEY = 'mtg_suggest_cache_v1';
 const SUGGEST_STALE_MS = 24 * 3600 * 1000; // 24h
 
 let suggestData = null;
-let suggestTab = 'top'; // 'top' | 'upgrades' | 'commanders' | 'needs'
+let suggestTab = 'ask'; // 'ask' | 'top' | 'upgrades' | 'commanders' | 'needs'
 let suggestLoading = false;
 let suggestPanelOpen = false;
 let suggestSelected = new Set(); // multi-select: Set of card names
@@ -9275,6 +9300,11 @@ function renderSuggestPanel() {
 
   let html = `<div class="suggest-head"><h3>💡 AI Suggestions</h3><button class="btn-sm" onclick="toggleSuggestPanel()">✕</button></div>`;
 
+  if (suggestTab === 'ask' && (suggestLoading || !suggestData)) {
+    html += `<div class="suggest-tabs"><div class="suggest-tab active">✨ Ask Claude</div><div class="suggest-tab" onclick="suggestTab='needs';renderSuggestPanel()">More lists…</div></div>` + renderAskTab(deck);
+    panel.innerHTML = html;
+    return;
+  }
   if (suggestLoading) {
     html += `<div class="suggest-loading"><div class="spinner"></div><p>Analyzing deck and searching for suggestions…</p></div>`;
     panel.innerHTML = html;
@@ -9293,6 +9323,7 @@ function renderSuggestPanel() {
   const needsCount = suggestNeedsResults.length || 0;
 
   html += `<div class="suggest-tabs">`;
+  html += `<div class="suggest-tab ${suggestTab === 'ask' ? 'active' : ''}" onclick="suggestTab='ask';renderSuggestPanel()">✨ Ask Claude</div>`;
   html += `<div class="suggest-tab ${suggestTab === 'needs' ? 'active' : ''}" onclick="suggestTab='needs';renderSuggestPanel()">Deck Needs</div>`;
   html += `<div class="suggest-tab ${suggestTab === 'top' ? 'active' : ''}" onclick="suggestTab='top';renderSuggestPanel()">Top Cards<span class="badge">${topCount}</span></div>`;
   html += `<div class="suggest-tab ${suggestTab === 'upgrades' ? 'active' : ''}" onclick="suggestTab='upgrades';renderSuggestPanel()">Upgrades<span class="badge">${upgradeCount}</span></div>`;
@@ -9311,7 +9342,9 @@ function renderSuggestPanel() {
     </div>`;
   }
 
-  if (suggestTab === 'needs') {
+  if (suggestTab === 'ask') {
+    html += renderAskTab(deck);
+  } else if (suggestTab === 'needs') {
     html += renderDeckNeedsTab(deck);
   } else if (suggestTab === 'top') {
     html += renderTopCardsTab(suggestData.topCards, deck);
@@ -9567,6 +9600,85 @@ function suggestSwapCard(oldName, newName) {
 }
 
 // --- DECK NEEDS TAB ---
+// ---------- Ask Claude: a free question about the active deck, answered with checked cut/add pairs ----------
+let askState = { q: '', budget: '', loading: false, result: null, error: '', deckId: null, applied: {} };
+const ASK_CHIPS = ['Find the best upgrades', 'What is my deck missing?', 'I lose to flyers', 'More card draw', 'Lower my mana curve', 'More removal'];
+function askOwnedSet() {
+  const owned = new Set();
+  (state.inventory || []).forEach(c => owned.add(c.name.toLowerCase()));
+  (state.decks || []).forEach(d => (d.cards || []).forEach(c => owned.add(c.name.toLowerCase())));
+  return owned;
+}
+function renderAskTab(deck) {
+  if (!deck) return '<p class="cs-hint">Pick a deck first.</p>';
+  if (askState.deckId !== deck.id) askState = { q: '', budget: askState.budget, loading: false, result: null, error: '', deckId: deck.id, applied: {} };
+  const A = askState, owned = askOwnedSet();
+  let h = `<div class="ask-box">
+    <label class="ask-label" for="askQ">Ask anything about <strong>${escapeHtml(deck.name)}</strong></label>
+    <textarea id="askQ" rows="3" maxlength="600" placeholder="For example: I keep losing to flyers, what should I add?" oninput="askState.q=this.value">${escapeHtml(A.q)}</textarea>
+    <div class="ask-chips">${ASK_CHIPS.map(c => `<button class="ask-chip" onclick="askState.q=${escapeHtml(JSON.stringify(c))};renderSuggestPanel();document.getElementById('askQ')?.focus()">${escapeHtml(c)}</button>`).join('')}</div>
+    <div class="ask-row">
+      <label class="ask-budget">Max $ per card <input type="number" id="askBudget" min="0" step="0.5" inputmode="decimal" placeholder="Any" value="${escapeHtml(A.budget)}" oninput="askState.budget=this.value"></label>
+      <button class="btn-sm btn-primary" onclick="askClaude()" ${A.loading ? 'disabled' : ''}>${A.loading ? 'Thinking…' : 'Ask Claude'}</button>
+    </div>
+    <p class="cs-hint ask-note">Claude suggests the strongest cards that fit, and marks the ones you already own. Every card is checked against the card database and your colors first.</p>
+  </div>`;
+  if (A.loading) h += `<div class="suggest-loading"><div class="spinner"></div><p>Claude is reading your deck…</p></div>`;
+  if (A.error) h += `<div class="ask-error">${escapeHtml(A.error)}</div>`;
+  if (A.result) {
+    const R = A.result;
+    h += `<div class="ask-answer">${escapeHtml(R.answer)}</div>`;
+    if (!R.suggestions.length) h += '<p class="cs-hint">No card changes for this one.</p>';
+    h += R.suggestions.map((sg, i) => {
+      const mine = owned.has(sg.add.toLowerCase()) && !(deck.cards || []).some(c => c.name === sg.add);
+      const done = A.applied[i];
+      return `<div class="ask-sug${done ? ' done' : ''}">
+        <img src="${cardImageUrl(sg.add, 'small')}" alt="${escapeHtml(sg.add)}" loading="lazy" onclick="showCard('${escapeStr(sg.add)}')" onerror="imgRetry(this)">
+        <div class="ask-sug-body">
+          <div class="ask-sug-name">${escapeHtml(sg.add)} ${sg.mana_cost ? manaHtml(sg.mana_cost) : ''}</div>
+          <div class="ask-tags">${mine ? '<span class="ask-tag own">You own it</span>' : ''}${sg.price != null ? `<span class="ask-tag${sg.over_budget ? ' over' : ''}">$${sg.price.toFixed(2)}${sg.over_budget ? ' · over budget' : ''}</span>` : ''}<span class="ask-tag">${escapeHtml(sg.role)}</span></div>
+          <div class="ask-why">${escapeHtml(sg.why)}</div>
+          ${sg.cut ? `<div class="ask-cut">Cut: <a href="#" onclick="event.preventDefault();showCard('${escapeStr(sg.cut)}')">${escapeHtml(sg.cut)}</a></div>` : ''}
+          <div class="ask-actions">${done ? `<span class="ask-tag own">${done}</span>` : `
+            <button class="btn-sm btn-primary" onclick="askApply(${i})">${sg.cut ? 'Swap in' : 'Add to deck'}</button>
+            ${mine ? '' : `<button class="btn-sm" onclick="addToWishlist('${escapeStr(sg.add)}')">Wishlist</button>`}`}</div>
+        </div></div>`;
+    }).join('');
+    if ((R.dropped || []).length) h += `<p class="cs-hint">Left out after checking: ${escapeHtml(R.dropped.join(', '))}.</p>`;
+  }
+  return h;
+}
+async function askClaude() {
+  const deck = activeDeck();
+  if (!deck) return;
+  const q = (document.getElementById('askQ')?.value || askState.q || '').trim();
+  const budget = parseFloat(document.getElementById('askBudget')?.value || askState.budget || '');
+  askState.q = q; askState.loading = true; askState.error = ''; askState.result = null; askState.applied = {};
+  renderSuggestPanel();
+  try {
+    const cards = (deck.cards || []).map(c => ({ name: c.name, qty: c.qty || 1, commander: !!c.isCommander }));
+    const j = await apiCall('deck_advice.php', { json: { deck: { name: deck.name, cards }, question: q, budget: budget > 0 ? budget : null } });
+    askState.result = { answer: j.answer, suggestions: j.suggestions || [], dropped: j.dropped || [] };
+    // fetch card data for the suggestions so adding them works with full details
+    try { await getCards(askState.result.suggestions.map(s => s.add)); } catch (e) {}
+  } catch (e) {
+    askState.error = e.status === 429 ? 'Too many questions this hour. Try again a bit later.' : `Couldn't get advice: ${e.message}`;
+  }
+  askState.loading = false;
+  renderSuggestPanel();
+}
+async function askApply(i) {
+  const sg = askState.result && askState.result.suggestions[i];
+  if (!sg) return;
+  try { await getCard(sg.add); } catch (e) {}
+  const before = currentDeck.length, had = currentDeck.some(c => c.name === sg.add);
+  if (sg.cut && currentDeck.some(c => c.name === sg.cut)) removeFromDeck(sg.cut);
+  addToDeck(sg.add);
+  const added = !had && currentDeck.some(c => c.name === sg.add);
+  if (!added && sg.cut && !currentDeck.some(c => c.name === sg.cut)) addToDeck(sg.cut); // undo the cut if the add was refused
+  if (added) askState.applied[i] = sg.cut ? `Swapped for ${sg.cut}` : 'Added';
+  renderSuggestPanel();
+}
 function renderDeckNeedsTab(deck) {
   const ciNote = deck ? ` (filtered for ${deck.name}'s colors)` : '';
   let html = `<div class="suggest-needs-section">

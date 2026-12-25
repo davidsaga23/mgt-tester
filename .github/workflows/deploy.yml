@@ -58,6 +58,11 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           APP_PASSCODE: ${{ secrets.APP_PASSCODE }}
           MTG_ISSUES_TOKEN: ${{ secrets.MTG_ISSUES_TOKEN }}
+          MP_ACCESS_TOKEN: ${{ secrets.MP_ACCESS_TOKEN }}
+          MP_WEBHOOK_SECRET: ${{ secrets.MP_WEBHOOK_SECRET }}
+          PLAN_PRICE_MXN: ${{ vars.PLAN_PRICE_MXN }}
+          PLAN_MONTHLY_USES: ${{ vars.PLAN_MONTHLY_USES }}
+          PLAN_SMART_PLUS_WEIGHT: ${{ vars.PLAN_SMART_PLUS_WEIGHT }}
           GITHUB_REPO: ${{ vars.GITHUB_REPO }}
           ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
           IDENTIFY_LIMIT_PER_HOUR: ${{ vars.IDENTIFY_LIMIT_PER_HOUR }}

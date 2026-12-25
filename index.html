@@ -1168,6 +1168,17 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .suggest-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .suggest-head h3{margin:0;font-size:1.1rem;color:var(--gold)}
 .suggest-tabs{display:flex;gap:6px;margin-bottom:14px}
+.plan-box{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.plan-row{display:flex;gap:10px;align-items:flex-start;font-size:.88rem;line-height:1.4}
+.plan-pill{flex:none;font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;padding:3px 9px;border-radius:10px;background:var(--bg3,rgba(255,255,255,.08));color:var(--text-muted)}
+.plan-pill.on{background:rgba(60,207,110,.16);color:#5fe08d}
+.plan-meter{height:6px;border-radius:3px;background:var(--bg3,rgba(255,255,255,.08));overflow:hidden}
+.plan-meter i{display:block;height:100%;background:linear-gradient(90deg,#d4af37,#ffd27a)}
+.plan-form{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.plan-form input{flex:1 1 180px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--bg2);color:var(--text)}
+.plan-needed{padding:12px 14px;border-radius:12px;background:rgba(212,175,55,.08);border:1px solid rgba(212,175,55,.3);margin:8px 0}
+.plan-needed p{margin:0 0 8px;font-size:.88rem}
+.plan-needed-btns{display:flex;gap:8px;flex-wrap:wrap}
 .ask-box{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}
 .ask-label{font-size:.85rem;color:var(--text-muted)}
 .ask-box textarea{width:100%;resize:vertical;min-height:64px;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--bg2);color:var(--text);font:inherit;font-size:.92rem}
@@ -3060,6 +3071,7 @@ function init() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkRemoteState(); });
   checkApi().then(() => pullState()).then(() => handleDeepLink());
   window.addEventListener('hashchange', () => { if (location.hash.startsWith('#import=') || location.hash.startsWith('#wantlist=')) handleDeepLink(); });
+  setTimeout(() => planOnReturn().catch(() => {}), 800);
 }
 
 // ==================== CARD DATA (API cache -> Scryfall fallback) ====================
@@ -4305,12 +4317,13 @@ async function runCompare() {
   result.innerHTML = '<div class="loading">Reading both decklists</div>';
 
   try {
+    const hadKey = !!localStorage.getItem('mtg_app_key');
     let resp = await postCompare(a, b);
-    if (resp.status === 401) {
-      const key = prompt('This server asks for a passcode before using Claude:');
-      if (!key) { result.innerHTML = ''; return; }
-      localStorage.setItem('mtg_app_key', key.trim());
-      resp = await postCompare(a, b);
+    if (resp.status === 402) {
+      const j = await resp.json().catch(() => ({}));
+      if (hadKey) localStorage.removeItem('mtg_app_key');
+      result.innerHTML = planNeededHtml((hadKey ? 'That passcode was not accepted. ' : '') + (j.error || 'Comparing decks uses Claude, which needs the Claude plan.'), 'runCompare');
+      return;
     }
     const j = await resp.json().catch(() => ({}));
     if (!resp.ok || !j.ok) throw new Error(j.error || `Server error ${resp.status}`);
@@ -4326,8 +4339,8 @@ async function runCompare() {
 
 function postCompare(a, b) {
   const headers = { 'Content-Type': 'application/json' };
-  const key = localStorage.getItem('mtg_app_key');
-  if (key) headers['X-App-Key'] = key;
+  Object.assign(headers, appKeyHeaders());
+  if (auth && auth.token) headers['X-Auth-Token'] = auth.token;
   return fetch(`${API_BASE}/compare.php`, {
     method: 'POST',
     headers,
@@ -6465,6 +6478,8 @@ async function renderProfile() {
   panel.innerHTML = `<div class="modal-details">
     <div class="profile-head"><div class="avatar">${escapeHtml((u.display_name || u.username).charAt(0).toUpperCase())}</div><div><h2>${escapeHtml(u.display_name)}</h2><div class="modal-type" style="margin:0">@${escapeHtml(u.username)}</div></div></div>
     <div class="profile-sync"><span class="sync-dot ${dot}"></span><span>${escapeHtml(syncText)}</span></div>
+    <h3>Claude plan</h3>
+    <div id="planBox" class="plan-box"><div class="section-subtitle" style="margin:0">Loading…</div></div>
     <h3>Shared decks</h3>
     <div id="shareList"><div class="section-subtitle">Loading…</div></div>
     <div class="modal-actions" style="padding:16px 0 0">
@@ -6474,6 +6489,7 @@ async function renderProfile() {
       <button class="btn-secondary" onclick="closeProfile()" style="flex:1 1 100%">Close</button>
     </div>
   </div>`;
+  loadPlan().then(renderPlanBox).catch(() => { const b = document.getElementById('planBox'); if (b) b.innerHTML = '<div class="section-subtitle" style="margin:0">Could not load your plan.</div>'; });
   try {
     const j = await apiCall('decks.php?action=mine');
     const list = document.getElementById('shareList');
@@ -6491,6 +6507,73 @@ async function renderProfile() {
     if (list) list.innerHTML = `<div class="section-subtitle" style="margin:0">Could not load: ${escapeHtml(e.message)}</div>`;
   }
 }
+
+// ---------- Paid Claude plan (deck advice, compare, Smart opponent) ----------
+let claudePlan = null;
+async function loadPlan() { const j = await apiCall('billing.php'); claudePlan = j.plan; return claudePlan; }
+function planDate(d) { try { return new Date(String(d).replace(' ', 'T') + 'Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d; } }
+function renderPlanBox() {
+  const box = document.getElementById('planBox');
+  const P = claudePlan;
+  if (!box || !P) return;
+  const what = 'Ask Claude about your decks, Compare decks and the Smart opponent.';
+  if (P.admin) { box.innerHTML = `<div class="plan-row"><span class="plan-pill on">Admin</span><span>Unlimited Claude. ${P.used} used this month.</span></div>`; return; }
+  if (P.paid) {
+    const pct = P.cap ? Math.min(100, Math.round(P.used / P.cap * 100)) : 0;
+    box.innerHTML = `<div class="plan-row"><span class="plan-pill on">Active</span><span>Until ${escapeHtml(planDate(P.until))}${P.source === 'mercadopago' ? (P.mp_status === 'authorized' ? ', renews monthly' : P.mp_status === 'cancelled' ? ', cancelled (no more charges)' : '') : ''}</span></div>
+      <div class="plan-meter"><i style="width:${pct}%"></i></div>
+      <div class="section-subtitle" style="margin:4px 0 0">${P.used} of ${P.cap} Claude uses this month. A Smart+ game counts as ${P.smart_plus_weight}. Resets on the 1st.</div>
+      ${P.source === 'mercadopago' && P.mp_status === 'authorized' ? '<button class="btn-sm" style="margin-top:10px" onclick="planCancel()">Cancel subscription</button>' : ''}`;
+    return;
+  }
+  let h = `<div class="plan-row"><span class="plan-pill">Free</span><span><strong>MX$${P.price_mxn}/month</strong> for ${P.cap} Claude uses a month: ${what}</span></div>`;
+  if (P.mp_status === 'pending') h += `<div class="section-subtitle" style="margin:8px 0 0">Waiting for your Mercado Pago payment. <a href="#" onclick="event.preventDefault();planRefresh()">Check again</a></div>`;
+  if (P.mp_enabled) h += `<form class="plan-form" onsubmit="event.preventDefault();planSubscribe()">
+      <input id="planEmail" type="email" required placeholder="Your Mercado Pago email" autocomplete="email">
+      <button type="submit" class="btn-sm btn-primary" id="planBtn">Subscribe with Mercado Pago</button></form>
+      <div class="section-subtitle" style="margin:6px 0 0">You'll pay on Mercado Pago's page, then come back here. Cancel any time.</div>`;
+  else h += '<div class="section-subtitle" style="margin:8px 0 0">Online payment isn\'t set up yet. Ask the owner of this app to switch your plan on.</div>';
+  box.innerHTML = h;
+}
+async function planSubscribe() {
+  const email = (document.getElementById('planEmail')?.value || '').trim();
+  const btn = document.getElementById('planBtn'); if (btn) { btn.disabled = true; btn.textContent = 'Opening Mercado Pago…'; }
+  try { const j = await apiCall('billing.php', { json: { action: 'subscribe', email } }); location.href = j.checkout; }
+  catch (e) { showToast(e.message); if (btn) { btn.disabled = false; btn.textContent = 'Subscribe with Mercado Pago'; } }
+}
+async function planRefresh() {
+  try { const j = await apiCall('billing.php', { json: { action: 'refresh' } }); claudePlan = j.plan; renderPlanBox(); return j.plan; }
+  catch (e) { showToast(e.message); return null; }
+}
+async function planCancel() {
+  if (!confirm('Cancel your Claude plan? You keep it until the date shown, then it stops. No more charges.')) return;
+  try { const j = await apiCall('billing.php', { json: { action: 'cancel' } }); claudePlan = j.plan; renderPlanBox(); showToast('Subscription cancelled'); }
+  catch (e) { showToast(e.message); }
+}
+// Coming back from Mercado Pago's checkout
+async function planOnReturn() {
+  if (!/[?&]billing=return\b/.test(location.search) || !auth) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  for (let i = 0; i < 4; i++) {
+    const p = await planRefresh();
+    if (p && p.paid) { showToast('Claude plan active. Enjoy!'); openProfile(); return; }
+    await new Promise(r => setTimeout(r, 3000));
+  }
+  showToast('Payment not confirmed yet. It can take a minute: check Profile → Claude plan.');
+}
+// Shown when a Claude feature says the plan is needed. retry: name of a global function to call after a passcode is entered.
+function planNeededHtml(msg, retry) {
+  return `<div class="plan-needed"><p>${escapeHtml(msg || 'This uses Claude, which needs the Claude plan.')}</p>
+    <div class="plan-needed-btns"><button class="btn-sm btn-primary" onclick="${auth ? 'openProfile()' : "openProfile();showToast('Sign in first')"}">See the Claude plan</button>
+    ${retry ? `<button class="btn-sm" onclick="usePasscode('${retry}')">I have a passcode</button>` : ''}</div></div>`;
+}
+function usePasscode(retry) {
+  const key = prompt('Passcode from the owner of this app:');
+  if (!key) return;
+  localStorage.setItem('mtg_app_key', key.trim());
+  if (typeof window[retry] === 'function') window[retry]();
+}
+function appKeyHeaders() { const k = localStorage.getItem('mtg_app_key'); return k ? { 'X-App-Key': k } : {}; }
 
 function copyText(text, msg) {
   const done = () => showToast(msg || 'Copied');
@@ -9621,10 +9704,11 @@ function renderAskTab(deck) {
       <label class="ask-budget">Max $ per card <input type="number" id="askBudget" min="0" step="0.5" inputmode="decimal" placeholder="Any" value="${escapeHtml(A.budget)}" oninput="askState.budget=this.value"></label>
       <button class="btn-sm btn-primary" onclick="askClaude()" ${A.loading ? 'disabled' : ''}>${A.loading ? 'Thinking…' : 'Ask Claude'}</button>
     </div>
-    <p class="cs-hint ask-note">Claude suggests the strongest cards that fit, and marks the ones you already own. Every card is checked against the card database and your colors first.</p>
+    <p class="cs-hint ask-note">Claude suggests the strongest cards that fit, and marks the ones you already own. Every card is checked against the card database and your colors first. Each question uses 1 of your monthly Claude uses.</p>
   </div>`;
   if (A.loading) h += `<div class="suggest-loading"><div class="spinner"></div><p>Claude is reading your deck…</p></div>`;
   if (A.error) h += `<div class="ask-error">${escapeHtml(A.error)}</div>`;
+  if (A.needPlan) h += planNeededHtml(A.needPlan, 'askClaude');
   if (A.result) {
     const R = A.result;
     h += `<div class="ask-answer">${escapeHtml(R.answer)}</div>`;
@@ -9653,22 +9737,20 @@ async function askClaude() {
   if (!deck) return;
   const q = (document.getElementById('askQ')?.value || askState.q || '').trim();
   const budget = parseFloat(document.getElementById('askBudget')?.value || askState.budget || '');
-  askState.q = q; askState.loading = true; askState.error = ''; askState.result = null; askState.applied = {};
+  askState.q = q; askState.loading = true; askState.error = ''; askState.needPlan = null; askState.result = null; askState.applied = {};
   renderSuggestPanel();
   try {
     const cards = (deck.cards || []).map(c => ({ name: c.name, qty: c.qty || 1, commander: !!c.isCommander }));
     const payload = { deck: { name: deck.name, cards }, question: q, budget: budget > 0 ? budget : null };
     // Same passcode as Compare: asked once, then remembered on this device
-    const send = () => { const k = localStorage.getItem('mtg_app_key'); return apiCall('deck_advice.php', { json: payload, headers: k ? { 'X-App-Key': k } : {} }); };
+    const hadKey = !!localStorage.getItem('mtg_app_key');
     let j;
-    try { j = await send(); }
+    try { j = await apiCall('deck_advice.php', { json: payload, headers: appKeyHeaders() }); }
     catch (e) {
-      if (e.status !== 401) throw e;
-      const key = prompt('This server asks for a passcode before using Claude (the same one as Compare):');
-      if (!key) { askState.loading = false; askState.error = 'Claude needs the app passcode to answer.'; renderSuggestPanel(); return; }
-      localStorage.setItem('mtg_app_key', key.trim());
-      try { j = await send(); }
-      catch (e2) { if (e2.status === 401) localStorage.removeItem('mtg_app_key'); throw e2.status === 401 ? Object.assign(new Error('That passcode was not accepted. Try again.'), { status: 401 }) : e2; }
+      if (e.status !== 402) throw e;
+      if (hadKey) localStorage.removeItem('mtg_app_key');
+      askState.loading = false; askState.needPlan = hadKey ? 'That passcode was not accepted. ' + e.message : e.message;
+      renderSuggestPanel(); return;
     }
     askState.result = { answer: j.answer, suggestions: j.suggestions || [], dropped: j.dropped || [] };
     // fetch card data for the suggestions so adding them works with full details
@@ -15917,14 +15999,15 @@ async function aiSmartAsk(kind, options) {
   g.thinking = true; aiRender();
   try {
     const r = await Promise.race([
-      apiCall('ai_opponent.php', { json: { level: aiOppLevel(), kind, state: aiSmartState(), options } }),
+      apiCall('ai_opponent.php', { json: { level: aiOppLevel(), kind, game: String(g.gid || ''), state: aiSmartState(), options }, headers: appKeyHeaders() }),
       new Promise((_, no) => setTimeout(() => no(new Error('took too long')), 20000))
     ]);
     g.smartFails = 0;
     return r;
   } catch (e) {
     g.smartFails = (g.smartFails || 0) + 1;
-    if (g.smartFails >= 2 || e.status === 429 || e.status === 503 || e.status === 401) { g.smartOff = true; showToast(`Smart opponent paused for this game (${e.message}). The classic AI plays on.`); }
+    if (e.status === 402) { g.smartOff = true; showToast('The Smart opponent needs the Claude plan (Profile → Claude plan). The classic AI plays this game.'); }
+    else if (g.smartFails >= 2 || e.status === 429 || e.status === 503 || e.status === 401) { g.smartOff = true; showToast(`Smart opponent paused for this game (${e.message}). The classic AI plays on.`); }
     return null;
   } finally { g.thinking = false; }
 }

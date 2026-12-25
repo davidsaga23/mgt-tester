@@ -6,7 +6,8 @@
  *   POST api/ai_opponent.php  {level: "smart"|"smart_plus", kind: "main"|"attack"|"block", state: {...}, options: [...]}
  *     -> {ok, choice, ids, pairs, why}
  *
- * Signed-in users only. Daily cap per user (admins higher), because every decision is a paid API call.
+ * Signed-in users with the paid plan (or the shared passcode). A game counts once against the monthly plan
+ * allowance (Smart+ counts more); a daily per-decision cap stays as a safety net.
  * Uses the same Anthropic key as the deck comparison (config 'anthropic' => ['api_key' => ...]).
  */
 require __DIR__ . '/bootstrap.php';
@@ -32,6 +33,11 @@ if (!rate_limit_allow('ai_opp:' . $user['id'], $cap, 86400)) {
 $in = read_json_body();
 $level = (string) ($in['level'] ?? 'smart');
 $model = OPP_MODELS[$level] ?? OPP_MODELS['smart'];
+
+// Paid plan (or the shared passcode): a game counts once, at its first decision. Smart+ uses the bigger model, so it counts more.
+$gameKey = preg_replace('/[^A-Za-z0-9_.:-]/', '', (string) ($in['game'] ?? ''));
+$weight = $level === 'smart_plus' ? max(1, (int) ($cfg['claude_plan']['smart_plus_weight'] ?? 20)) : 1;
+claude_gate($weight, $level . ':' . ($gameKey !== '' ? $gameKey : gmdate('Y-m-d-H')));
 $kind = (string) ($in['kind'] ?? '');
 if (!in_array($kind, ['main', 'attack', 'block'], true)) {
     fail('Unknown decision kind');

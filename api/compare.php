@@ -32,14 +32,8 @@ if (!function_exists('curl_init')) {
     fail('PHP curl extension is missing on this server.', 503);
 }
 
-// ---- passcode
-$passcode = (string) ($cfg['app_passcode'] ?? '');
-if ($passcode !== '') {
-    $given = (string) ($_SERVER['HTTP_X_APP_KEY'] ?? '');
-    if ($given === '' || !hash_equals($passcode, $given)) {
-        fail('Passcode required', 401);
-    }
-}
+// ---- paid plan (or the shared passcode as a backup); one use per request
+$access = claude_gate(1);
 
 // ---- rate limit
 $limit = (int) ($cfg['compare_limit_per_hour'] ?? 10);

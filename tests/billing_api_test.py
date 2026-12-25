@@ -1,0 +1,179 @@
+"""Paid Claude plan, server side, against a real MySQL/MariaDB and a fake Mercado Pago.
+Skips (passes with a note) when no local database is running, so it never blocks other machines.
+
+Checks: free users are refused with 402; the shared passcode still works; a paid user is let in and charged;
+the monthly cap stops them; a Smart game is charged once (Smart+ counts more); admins are never capped;
+subscribe creates a Mercado Pago subscription with the right price; a webhook with a bad signature is refused;
+a valid webhook activates the plan by reading Mercado Pago's own data; the admin can switch a plan on by hand.
+"""
+import hashlib, hmac, http.server, json, os, shutil, socket, subprocess, sys, threading, time, urllib.request, urllib.error
+
+bad = []
+def ok(c, m):
+    print(("ok   " if c else "FAIL ") + m)
+    if not c: bad.append(m)
+
+try:
+    import pymysql  # noqa
+except ImportError:
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--break-system-packages", "pymysql"], check=False)
+try:
+    import pymysql
+    db = pymysql.connect(host="localhost", user="t", password="tpass", database="mtgtest", autocommit=True)
+except Exception as e:
+    print(f"skip: no local test database ({e.__class__.__name__}). Start MariaDB with user t/tpass and database mtgtest to run this.")
+    sys.exit(0)
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORK = "/tmp/mtg_billing_api"
+shutil.rmtree(WORK, ignore_errors=True)
+shutil.copytree(os.path.join(ROOT, "api"), os.path.join(WORK, "api"), ignore=shutil.ignore_patterns("config.php"))
+
+def free_port():
+    s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
+
+# ---- fake Mercado Pago
+MP = {"pre": {}, "calls": []}
+class MPHandler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def _send(self, code, obj):
+        b = json.dumps(obj).encode(); self.send_response(code); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        MP["calls"].append(("POST", self.path, body, self.headers.get("Authorization")))
+        if self.path == "/preapproval":
+            pid = f"pre{len(MP['pre']) + 1}"
+            MP["pre"][pid] = dict(body, id=pid, init_point=f"https://mp.example/checkout?preapproval_id={pid}")
+            return self._send(201, MP["pre"][pid])
+        self._send(404, {})
+    def do_GET(self):
+        MP["calls"].append(("GET", self.path, None, self.headers.get("Authorization")))
+        if self.path.startswith("/preapproval/"):
+            p = MP["pre"].get(self.path.split("/")[-1])
+            return self._send(200, p) if p else self._send(404, {})
+        self._send(404, {})
+    def do_PUT(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        pid = self.path.split("/")[-1]
+        if pid in MP["pre"]:
+            MP["pre"][pid].update(body); return self._send(200, MP["pre"][pid])
+        self._send(404, {})
+mp_port = free_port()
+threading.Thread(target=http.server.HTTPServer(("127.0.0.1", mp_port), MPHandler).serve_forever, daemon=True).start()
+
+SECRET = "whsec_test"
+with open(os.path.join(WORK, "api", "config.php"), "w") as f:
+    f.write(f"""<?php return [
+  'db' => ['host' => 'localhost', 'name' => 'mtgtest', 'user' => 't', 'pass' => 'tpass'],
+  'anthropic' => ['api_key' => '', 'model' => 'claude-sonnet-5'],
+  'app_passcode' => 'shared123',
+  'site_url' => 'https://mtg.example',
+  'mercadopago' => ['access_token' => 'TEST-TOKEN', 'webhook_secret' => '{SECRET}', 'api_base' => 'http://127.0.0.1:{mp_port}'],
+  'claude_plan' => ['price_mxn' => 49, 'monthly_uses' => 3, 'smart_plus_weight' => 2],
+];""")
+# a tiny endpoint that only runs the gate, so the test needs no Anthropic key
+with open(os.path.join(WORK, "api", "gate_probe.php"), "w") as f:
+    f.write("""<?php require __DIR__ . '/bootstrap.php'; $in = read_json_body();
+$how = claude_gate((int) ($in['weight'] ?? 1), isset($in['game']) ? (string) $in['game'] : null); json_out(['ok' => true, 'how' => $how]);""")
+
+php_port = free_port()
+php = subprocess.Popen(["php", "-S", f"127.0.0.1:{php_port}", "-t", WORK], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(1)
+BASE = f"http://127.0.0.1:{php_port}/api"
+
+def call(path, body=None, token=None, headers=None, method=None):
+    h = {"Content-Type": "application/json"}
+    if token: h["X-Auth-Token"] = token
+    h.update(headers or {})
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(BASE + "/" + path, data=data, headers=h, method=method or ("POST" if body is not None else "GET"))
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r: return r.status, json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+try:
+    call("gate_probe.php", {})   # creates the schema
+    cur = db.cursor()
+    for t in ["claude_usage", "claude_game_charges", "sessions", "users"]:
+        cur.execute(f"DELETE FROM {t}")
+    def mkuser(name, admin=0):
+        cur.execute("INSERT INTO users (username, display_name, pass_hash, created_at, is_admin) VALUES (%s,%s,'x',NOW(),%s)", (name, name, admin))
+        uid = cur.lastrowid; tok = hashlib.sha256(name.encode()).hexdigest()
+        cur.execute("INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (%s,%s,NOW(),DATE_ADD(NOW(), INTERVAL 30 DAY))", (tok, uid))
+        return uid, tok
+    free_id, free_tok = mkuser("freeuser")
+    paid_id, paid_tok = mkuser("paiduser")
+    adm_id, adm_tok = mkuser("boss", 1)
+
+    st, j = call("gate_probe.php", {}, token=free_tok)
+    ok(st == 402 and j.get("code") == "plan_required", f"free user is refused with 402 plan_required ({st})")
+    st, j = call("gate_probe.php", {}, token=free_tok, headers={"X-App-Key": "shared123"})
+    ok(st == 200 and j.get("how") == "passcode", "the shared passcode still works as a backup")
+    st, j = call("gate_probe.php", {}, headers={"X-App-Key": "wrong"})
+    ok(st == 402, "a wrong passcode is refused")
+
+    # admin switches the plan on by hand
+    st, j = call("admin.php", {"action": "set_plan", "user_id": paid_id, "months": 1}, token=adm_tok)
+    ok(st == 200, f"admin switches the plan on by hand ({st} {j})")
+    st, j = call("billing.php", token=paid_tok)
+    ok(st == 200 and j["plan"]["paid"] and j["plan"]["source"] == "manual" and j["plan"]["cap"] == 3, f"billing status shows the manual plan: {j.get('plan')}")
+
+    st, j = call("gate_probe.php", {}, token=paid_tok)
+    ok(st == 200 and j.get("how") == "plan", "paid user gets in")
+    st, j = call("gate_probe.php", {"game": "smart:g1"}, token=paid_tok)
+    st2, j2 = call("gate_probe.php", {"game": "smart:g1"}, token=paid_tok)
+    ok(st == 200 and st2 == 200, "a Smart game's later decisions are not refused")
+    st, j = call("billing.php", token=paid_tok)
+    ok(j["plan"]["used"] == 2, f"one question + one Smart game = 2 uses (got {j['plan']['used']})")
+    st, j = call("gate_probe.php", {"weight": 2, "game": "smart_plus:g2"}, token=paid_tok)
+    ok(st == 429 and j.get("code") == "monthly_cap", f"a Smart+ game (2 uses) over the 3-use cap is refused ({st})")
+    st, j = call("gate_probe.php", {}, token=paid_tok)
+    ok(st == 200, "one more single use still fits")
+    st, j = call("gate_probe.php", {}, token=paid_tok)
+    ok(st == 429, "then the monthly cap stops them")
+    st, j = call("admin.php", {"action": "set_plan", "user_id": paid_id, "months": -1, "uses": 50}, token=adm_tok)
+    st, j = call("gate_probe.php", {}, token=paid_tok)
+    ok(st == 200, "a custom monthly limit from the admin panel lifts the cap")
+    for _ in range(5): call("gate_probe.php", {}, token=adm_tok)
+    st, j = call("gate_probe.php", {"weight": 99}, token=adm_tok)
+    ok(st == 200 and j.get("how") == "admin", "admins are never capped")
+
+    # Mercado Pago subscription
+    st, j = call("billing.php", {"action": "subscribe", "email": "not-an-email"}, token=free_tok)
+    ok(st == 400, "subscribe needs a valid email")
+    st, j = call("billing.php", {"action": "subscribe", "email": "player@example.com"}, token=free_tok)
+    post = [c for c in MP["calls"] if c[0] == "POST"][-1]
+    ok(st == 200 and j.get("checkout", "").startswith("https://mp.example/checkout"), f"subscribe returns the checkout link ({st} {j})")
+    ok(post[2]["auto_recurring"]["transaction_amount"] == 49 and post[2]["auto_recurring"]["currency_id"] == "MXN" and post[2]["external_reference"] == f"mtgkb-u{free_id}" and post[3] == "Bearer TEST-TOKEN",
+       f"subscription asks for MX$49/month for this user: {post[2]}")
+    pid = list(MP["pre"])[-1]
+
+    # webhook with a bad signature
+    def hook(data_id, sig_ok=True):
+        ts = str(int(time.time() * 1000)); rid = "req-123"
+        manifest = f"id:{data_id.lower()};request-id:{rid};ts:{ts};"
+        v1 = hmac.new(SECRET.encode(), manifest.encode(), hashlib.sha256).hexdigest() if sig_ok else "0" * 64
+        return call(f"mp_webhook.php?type=subscription_preapproval&data.id={data_id}", {"type": "subscription_preapproval", "data": {"id": data_id}},
+                    headers={"x-signature": f"ts={ts},v1={v1}", "x-request-id": rid})
+    MP["pre"][pid]["status"] = "authorized"
+    MP["pre"][pid]["next_payment_date"] = time.strftime("%Y-%m-%dT%H:%M:%S.000-06:00", time.gmtime(time.time() + 30 * 86400))
+    st, j = hook(pid, sig_ok=False)
+    st2, j2 = call("billing.php", token=free_tok)
+    ok(st == 401 and not j2["plan"]["paid"], "a webhook with a bad signature changes nothing")
+    st, j = hook(pid)
+    st2, j2 = call("billing.php", token=free_tok)
+    ok(st == 200 and j.get("synced") and j2["plan"]["paid"] and j2["plan"]["source"] == "mercadopago" and j2["plan"]["mp_status"] == "authorized",
+       f"a valid webhook activates the plan from Mercado Pago's data: {j2['plan']}")
+    # forged: someone else's id that Mercado Pago doesn't know
+    st, j = hook("pre999")
+    ok(st == 200 and not j.get("synced"), "an unknown subscription id grants nothing")
+    # cancel keeps access until the paid date
+    st, j = call("billing.php", {"action": "cancel"}, token=free_tok)
+    ok(st == 200 and MP["pre"][pid]["status"] == "cancelled" and j["plan"]["paid"] and j["plan"]["mp_status"] == "cancelled",
+       "cancel stops renewal at Mercado Pago and keeps access until the paid date")
+finally:
+    php.terminate()
+    shutil.rmtree(WORK, ignore_errors=True)
+
+if bad: print("FAIL " + "; ".join(bad))

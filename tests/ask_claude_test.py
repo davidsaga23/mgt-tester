@@ -22,7 +22,7 @@ with sync_playwright() as p:
           return { cut, n: d.cards.length }; }""")
         def handle(route, request=None, info=info):
             if route.request.headers.get('x-app-key') != 'secret1':
-                route.fulfill(status=401, content_type='application/json', body=json.dumps({"ok": False, "error": "Passcode required"})); return
+                route.fulfill(status=402, content_type='application/json', body=json.dumps({"ok": False, "error": "Claude features need the paid plan.", "code": "plan_required"})); return
             sent.append(json.loads(route.request.post_data))
             route.fulfill(status=200, content_type='application/json', body=json.dumps({"ok": True,
               "answer": "You need more ways to close games. Two cheap drain spells help.",
@@ -40,6 +40,8 @@ with sync_playwright() as p:
         ok(pg.locator("#askQ").input_value() == "I lose to flyers", f"{vp}: a quick chip fills the box")
         pg.fill("#askQ", "I lose to flyers, what should I add?"); pg.fill("#askBudget", "5")
         pg.locator(".ask-box button", has_text="Ask Claude").click(); pg.wait_for_timeout(800)
+        ok(pg.locator(".plan-needed", has_text="paid plan").count() == 1 and pg.locator(".plan-needed button", has_text="See the Claude plan").count() == 1, f"{vp}: without the plan, it explains and offers the plan")
+        pg.locator(".plan-needed button", has_text="I have a passcode").click(); pg.wait_for_timeout(800)
         ok(len(sent) == 1 and sent[0]['question'].startswith('I lose to flyers') and sent[0]['budget'] == 5 and len(sent[0]['deck']['cards']) == info['n'] and any(c['commander'] for c in sent[0]['deck']['cards']), f"{vp}: sends deck, question and budget")
         ok(len(prompts) == 1 and pg.evaluate("localStorage.getItem('mtg_app_key')") == 'secret1', f"{vp}: asks for the passcode once and remembers it")
         ok(pg.locator(".ask-answer").count() == 1 and pg.locator(".ask-sug").count() == 2, f"{vp}: answer and two suggestions shown")

@@ -213,14 +213,21 @@ function renderList() {
       <div class="item-head">
         <span class="item-title">${esc(u.display_name)} <span style="color:var(--text-dim);font-weight:400">@${esc(u.username)}</span></span>
         ${u.is_admin ? '<span class="pill admin">Admin</span>' : ''}
+        ${u.plan_active ? '<span class="pill used">Claude plan</span>' : ''}
       </div>
       <dl>
         <dt>Joined</dt><dd>${day(u.created_at)}</dd>
         <dt>Last sign-in</dt><dd>${when(u.last_login)}</dd>
         <dt>Shared decks</dt><dd>${u.shares}</dd>
         ${u.invite_label ? `<dt>Invited as</dt><dd>${esc(u.invite_label)}</dd>` : ''}
+        <dt>Claude plan</dt><dd>${u.is_admin ? 'Admin, no limit' : u.plan_active ? `Until ${day(u.plan_until)}${u.plan_source === 'mercadopago' ? ' · Mercado Pago' + (u.mp_status ? ' (' + esc(u.mp_status) + ')' : '') : ' · switched on by hand'}` : (u.plan_until ? `Ended ${day(u.plan_until)}` : 'No')}</dd>
+        <dt>Claude uses</dt><dd>${u.uses_month} this month${u.is_admin ? '' : ` of ${u.plan_uses ?? (data.plan ? data.plan.monthly_uses : 100)}${u.plan_uses != null ? ' (custom)' : ''}`}</dd>
+        ${u.mp_email ? `<dt>Mercado Pago email</dt><dd>${esc(u.mp_email)}</dd>` : ''}
       </dl>
       <div class="row-actions">
+        ${u.is_admin ? '' : `<button class="btn" onclick="setPlan(${u.id}, 1)">${u.plan_active ? '+1 month' : 'Give 1 month'}</button>
+        ${u.plan_active ? `<button class="btn danger" onclick="setPlan(${u.id}, 0)">End plan</button>` : ''}
+        <button class="btn" onclick="setUses(${u.id}, ${u.plan_uses ?? 'null'})">Monthly limit</button>`}
         <button class="btn${u.is_admin ? ' danger' : ''}" onclick="setAdmin(${u.id}, ${u.is_admin ? 'false' : 'true'})">
           ${u.is_admin ? 'Remove admin' : 'Make admin'}</button>
       </div>
@@ -279,6 +286,28 @@ async function revoke(id) {
     renderStats();
     renderList();
     toast('Link cancelled');
+  } catch (e) { alert(e.message); }
+}
+
+async function setPlan(userId, months) {
+  if (!confirm(months ? `Give this player ${months} month of the Claude plan? (Do this after they pay you.)` : 'End this player\'s Claude plan now?')) return;
+  try {
+    await api({ action: 'set_plan', user_id: userId, months });
+    data = await api();
+    renderList();
+    toast(months ? 'Plan extended' : 'Plan ended');
+  } catch (e) { alert(e.message); }
+}
+async function setUses(userId, current) {
+  const def = data.plan ? data.plan.monthly_uses : 100;
+  const v = prompt(`Claude uses per month for this player. Leave empty for the plan default (${def}).`, current ?? '');
+  if (v === null) return;
+  try {
+    // months: -1 keeps the plan dates untouched
+    await api({ action: 'set_plan', user_id: userId, months: -1, uses: v.trim() === '' ? null : parseInt(v, 10) });
+    data = await api();
+    renderList();
+    toast('Limit saved');
   } catch (e) { alert(e.message); }
 }
 

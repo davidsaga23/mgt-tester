@@ -61,6 +61,8 @@ function config(): array
             'search_ttl_hours' => 24,
         ];
         $cfg['anthropic'] += ['api_key' => '', 'model' => 'claude-sonnet-5'];
+        $cfg['mercadopago'] = (array) ($cfg['mercadopago'] ?? []) + ['access_token' => '', 'webhook_secret' => ''];
+        $cfg['claude_plan'] = (array) ($cfg['claude_plan'] ?? []) + ['price_mxn' => 49, 'monthly_uses' => 100, 'smart_plus_weight' => 20];
     }
     return $cfg;
 }
@@ -203,6 +205,26 @@ function ensure_schema(PDO $pdo): void
     if (ensure_column($pdo, 'users', 'is_admin', 'TINYINT(1) NOT NULL DEFAULT 0')) {
         $pdo->exec('UPDATE users SET is_admin = 1 WHERE id = (SELECT id FROM (SELECT MIN(id) AS id FROM users) AS t)');
     }
+
+    // ---- paid Claude plan: who has it, until when, and how much of this month's allowance is used
+    ensure_column($pdo, 'users', 'plan_until', 'DATETIME DEFAULT NULL');
+    ensure_column($pdo, 'users', 'plan_source', 'VARCHAR(16) DEFAULT NULL');
+    ensure_column($pdo, 'users', 'plan_uses', 'INT DEFAULT NULL');
+    ensure_column($pdo, 'users', 'mp_preapproval', 'VARCHAR(64) DEFAULT NULL');
+    ensure_column($pdo, 'users', 'mp_status', 'VARCHAR(20) DEFAULT NULL');
+    ensure_column($pdo, 'users', 'mp_email', 'VARCHAR(190) DEFAULT NULL');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS claude_usage (
+        user_id INT UNSIGNED NOT NULL,
+        month   CHAR(7)      NOT NULL,
+        uses    INT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, month)
+    )' . $suffix);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS claude_game_charges (
+        user_id  INT UNSIGNED NOT NULL,
+        game_key VARCHAR(80)  NOT NULL,
+        created_at DATETIME   NOT NULL,
+        PRIMARY KEY (user_id, game_key)
+    )' . $suffix);
 
     // ---- playgroup / pod management (Phase 3.1)
     $pdo->exec('CREATE TABLE IF NOT EXISTS playgroups (
@@ -897,3 +919,144 @@ function search_cards(string $query, int $limit = 30): array
     }
     return [$cards, false];
 }
+
+// ---------------------------------------------------------------- paid Claude plan
+
+/**
+ * Where this user stands with Claude features: paid (or admin), this month's uses and the cap.
+ * Admins have no cap. A per-user cap (users.plan_uses) overrides the plan default.
+ */
+function claude_plan_status(?array $user): array
+{
+    $cfg = config();
+    $out = ['signed_in' => (bool) $user, 'paid' => false, 'admin' => false, 'until' => null, 'source' => null,
+        'used' => 0, 'cap' => (int) $cfg['claude_plan']['monthly_uses'], 'price_mxn' => (int) $cfg['claude_plan']['price_mxn'],
+        'smart_plus_weight' => (int) $cfg['claude_plan']['smart_plus_weight'],
+        'mp_enabled' => $cfg['mercadopago']['access_token'] !== '', 'mp_status' => null];
+    $pdo = db();
+    if (!$user || !$pdo) {
+        return $out;
+    }
+    $st = $pdo->prepare('SELECT is_admin, plan_until, plan_source, plan_uses, mp_status, (plan_until IS NOT NULL AND plan_until > NOW()) AS active FROM users WHERE id = ?');
+    $st->execute([(int) $user['id']]);
+    $r = $st->fetch();
+    if (!$r) {
+        return $out;
+    }
+    $out['admin'] = (bool) (int) $r['is_admin'];
+    $out['paid'] = $out['admin'] || (bool) (int) $r['active'];
+    $out['until'] = $r['plan_until'];
+    $out['source'] = $r['plan_source'];
+    $out['mp_status'] = $r['mp_status'];
+    if ($r['plan_uses'] !== null) {
+        $out['cap'] = (int) $r['plan_uses'];
+    }
+    $u = $pdo->prepare('SELECT uses FROM claude_usage WHERE user_id = ? AND month = ?');
+    $u->execute([(int) $user['id'], gmdate('Y-m')]);
+    $out['used'] = (int) ($u->fetchColumn() ?: 0);
+    if ($out['admin']) {
+        $out['cap'] = null;
+    }
+    return $out;
+}
+
+/** Count Claude uses for a user this month. */
+function claude_charge(int $userId, int $weight): void
+{
+    $pdo = db();
+    if (!$pdo || $weight <= 0) {
+        return;
+    }
+    $pdo->prepare('INSERT INTO claude_usage (user_id, month, uses) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE uses = uses + VALUES(uses)')
+        ->execute([$userId, gmdate('Y-m'), $weight]);
+}
+
+/**
+ * Gate for every feature that spends Claude credit. Allowed when:
+ *   a) the signed-in user has the paid plan (or is an admin) and this use fits in their monthly cap, or
+ *   b) the request carries the shared app passcode (the backup way in).
+ * $gameKey: for the Smart opponent, a game is charged once (its first decision), not per decision.
+ * Returns how the request got in: 'plan', 'admin' or 'passcode'. Fails with a clear message otherwise.
+ */
+function claude_gate(int $weight, ?string $gameKey = null): string
+{
+    $cfg = config();
+    $user = current_user();
+    $st = claude_plan_status($user);
+    if ($user && $st['paid']) {
+        if ($st['admin']) {
+            return 'admin';
+        }
+        $pdo = db();
+        $charge = $weight;
+        if ($gameKey !== null && $pdo) {
+            $ins = $pdo->prepare('INSERT IGNORE INTO claude_game_charges (user_id, game_key, created_at) VALUES (?, ?, NOW())');
+            $ins->execute([(int) $user['id'], mb_substr($gameKey, 0, 80)]);
+            $charge = $ins->rowCount() ? $weight : 0;   // later decisions of the same game are free
+        }
+        if ($charge > 0 && $st['cap'] !== null && $st['used'] + $charge > $st['cap']) {
+            fail("You have used this month's " . $st['cap'] . ' Claude uses. They reset on the 1st.', 429, ['code' => 'monthly_cap', 'plan' => $st]);
+        }
+        claude_charge((int) $user['id'], $charge);
+        return 'plan';
+    }
+    $passcode = (string) ($cfg['app_passcode'] ?? '');
+    $given = (string) ($_SERVER['HTTP_X_APP_KEY'] ?? '');
+    if ($passcode !== '' && $given !== '' && hash_equals($passcode, $given)) {
+        return 'passcode';
+    }
+    $msg = $user ? 'Claude features need the paid plan.' : 'Sign in and get the paid plan to use Claude features.';
+    fail($msg, 402, ['code' => 'plan_required', 'plan' => $st]);
+}
+
+/** Call the Mercado Pago REST API with the server's access token. Returns [status, decoded body or null, error or null]. */
+function mp_api(string $method, string $path, ?array $body = null): array
+{
+    $token = (string) (config()['mercadopago']['access_token'] ?? '');
+    if ($token === '') {
+        return [0, null, 'Mercado Pago is not configured'];
+    }
+    $base = (string) (config()['mercadopago']['api_base'] ?? '') ?: 'https://api.mercadopago.com';   // overridable for tests only
+    $ch = curl_init(rtrim($base, '/') . $path);
+    $headers = ['Authorization: Bearer ' . $token, 'Content-Type: application/json'];
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_TIMEOUT => 30, CURLOPT_HTTPHEADER => $headers]);
+    if ($body !== null) {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
+    }
+    $raw = curl_exec($ch);
+    $err = $raw === false ? curl_error($ch) : null;
+    $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    return [$status, $raw !== false ? json_decode((string) $raw, true) : null, $err];
+}
+
+/**
+ * Bring a user's plan in line with their Mercado Pago subscription (read from Mercado Pago itself, never from
+ * what a notification claims). Authorized: paid until the next charge date plus 3 days' grace.
+ * Paused or cancelled: they keep what they already paid for; nothing is extended.
+ */
+function mp_sync_preapproval(string $preId): ?array
+{
+    [$status, $p] = mp_api('GET', '/preapproval/' . rawurlencode($preId));
+    if ($status !== 200 || !is_array($p)) {
+        return null;
+    }
+    $ref = (string) ($p['external_reference'] ?? '');
+    if (!preg_match('/^mtgkb-u(\d+)$/', $ref, $m)) {
+        return null;
+    }
+    $uid = (int) $m[1];
+    $pdo = db();
+    if (!$pdo) {
+        return null;
+    }
+    $state = (string) ($p['status'] ?? '');
+    $pdo->prepare('UPDATE users SET mp_preapproval = ?, mp_status = ? WHERE id = ?')->execute([$preId, mb_substr($state, 0, 20), $uid]);
+    if ($state === 'authorized') {
+        $next = !empty($p['next_payment_date']) ? strtotime((string) $p['next_payment_date']) : false;
+        $until = gmdate('Y-m-d H:i:s', ($next && $next > time() ? $next : time() + 31 * 86400) + 3 * 86400);
+        $pdo->prepare("UPDATE users SET plan_until = GREATEST(COALESCE(plan_until, '1970-01-01'), ?), plan_source = 'mercadopago' WHERE id = ?")->execute([$until, $uid]);
+    }
+    return ['user_id' => $uid, 'status' => $state];
+}
+

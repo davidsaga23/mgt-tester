@@ -42,6 +42,15 @@ return [
     'compare_limit_per_hour'  => {php_int(os.environ.get("COMPARE_LIMIT_PER_HOUR"), 10)},
     'card_ttl_hours'   => {php_int(os.environ.get("CARD_TTL_HOURS"), 24)},
     'search_ttl_hours' => {php_int(os.environ.get("SEARCH_TTL_HOURS"), 24)},
+    'mercadopago' => [
+        'access_token'   => {php_str(os.environ.get("MP_ACCESS_TOKEN", "").strip())},
+        'webhook_secret' => {php_str(os.environ.get("MP_WEBHOOK_SECRET", "").strip())},
+    ],
+    'claude_plan' => [
+        'price_mxn'         => {php_int(os.environ.get("PLAN_PRICE_MXN"), 49)},
+        'monthly_uses'      => {php_int(os.environ.get("PLAN_MONTHLY_USES"), 100)},
+        'smart_plus_weight' => {php_int(os.environ.get("PLAN_SMART_PLUS_WEIGHT"), 20)},
+    ],
     'github' => [
         'token' => {php_str(os.environ.get("MTG_ISSUES_TOKEN", "").strip())},
         'repo'  => {php_str(os.environ.get("GITHUB_REPO", "").strip() or "davidsaga23/mgt-tester")},
@@ -57,5 +66,6 @@ flags = []
 flags.append("db=" + db_name)
 flags.append("anthropic_key=" + ("set" if os.environ.get("ANTHROPIC_API_KEY", "").strip() else "unset"))
 flags.append("github_issues=" + ("set" if os.environ.get("MTG_ISSUES_TOKEN", "").strip() else "unset"))
+flags.append("mercadopago=" + ("set" if os.environ.get("MP_ACCESS_TOKEN", "").strip() else "unset"))
 flags.append("passcode=" + ("set" if os.environ.get("APP_PASSCODE", "").strip() else "unset"))
 print("Wrote api/config.php (" + ", ".join(flags) + ")")

@@ -79,7 +79,11 @@ For each attacker, strongest first:
 
 ---
 
-## 2. Smart opponent (Claude picks among legal moves)
+## 2. Smart opponent
+
+Needs the paid Claude plan (or the shared passcode). A game counts as one monthly use (Smart+ counts more,
+`claude_plan.smart_plus_weight`); without the plan the classic AI plays the game.
+ (Claude picks among legal moves)
 
 Front end: `aiSmartMain`, `aiSmartAttackers`, `aiSmartBlocks`, `aiSmartAsk`, `aiSmartState`. Server: `api/ai_opponent.php`.
 

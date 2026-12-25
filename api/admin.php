@@ -12,6 +12,7 @@
  */
 require __DIR__ . '/bootstrap.php';
 
+$cfg = config();
 $pdo = db();
 if (!$pdo) {
     fail('The admin panel needs the server database; it is not configured.', 503);
@@ -54,7 +55,10 @@ if ($method === 'GET') {
         ];
     }
 
+    $month = gmdate('Y-m');
     $users = $pdo->query("SELECT u.id, u.username, u.display_name, u.created_at, u.last_login, u.is_admin,
+            u.plan_until, u.plan_source, u.plan_uses, u.mp_status, u.mp_email, (u.plan_until IS NOT NULL AND u.plan_until > NOW()) AS plan_active,
+            (SELECT cu.uses FROM claude_usage cu WHERE cu.user_id = u.id AND cu.month = " . $pdo->quote($month) . ") AS uses_month,
             (SELECT COUNT(*) FROM shared_decks s WHERE s.user_id = u.id) AS shares,
             (SELECT i.label FROM invites i WHERE i.used_by = u.id ORDER BY i.id LIMIT 1) AS invite_label
         FROM users u ORDER BY u.id")->fetchAll();
@@ -67,6 +71,13 @@ if ($method === 'GET') {
         'is_admin' => (bool) (int) $u['is_admin'],
         'shares' => (int) $u['shares'],
         'invite_label' => $u['invite_label'],
+        'plan_active' => (bool) (int) $u['plan_active'],
+        'plan_until' => $u['plan_until'],
+        'plan_source' => $u['plan_source'],
+        'plan_uses' => $u['plan_uses'] !== null ? (int) $u['plan_uses'] : null,
+        'mp_status' => $u['mp_status'],
+        'mp_email' => $u['mp_email'],
+        'uses_month' => (int) ($u['uses_month'] ?? 0),
     ], $users);
 
     $count = fn(string $sql) => (int) $pdo->query($sql)->fetchColumn();
@@ -77,6 +88,8 @@ if ($method === 'GET') {
         'invite_valid_days' => invite_valid_days(),
         'invites' => $rows,
         'users' => $people,
+        'plan' => ['price_mxn' => (int) $cfg['claude_plan']['price_mxn'], 'monthly_uses' => (int) $cfg['claude_plan']['monthly_uses'],
+            'mp_enabled' => $cfg['mercadopago']['access_token'] !== ''],
         'stats' => [
             'users' => count($people),
             'waiting' => count(array_filter($rows, fn($r) => $r['state'] === 'waiting')),
@@ -145,4 +158,25 @@ if ($action === 'set_admin') {
     json_out(['ok' => true]);
 }
 
-fail('Unknown action; use create_invite, revoke_invite or set_admin', 422);
+if ($action === 'set_plan') {
+    // Switch the paid Claude plan on by hand (for example after a cash or transfer payment), extend it, or end it.
+    $id = (int) ($in['user_id'] ?? 0);
+    $months = (int) ($in['months'] ?? 0);
+    if ($id <= 0) {
+        fail('Which profile?');
+    }
+    if ($months > 0) {
+        $months = min($months, 24);
+        $pdo->prepare("UPDATE users SET plan_until = DATE_ADD(GREATEST(COALESCE(plan_until, NOW()), NOW()), INTERVAL ? MONTH),
+            plan_source = COALESCE(plan_source, 'manual') WHERE id = ?")->execute([$months, $id]);
+    } elseif ($months === 0) {
+        $pdo->prepare('UPDATE users SET plan_until = NULL, plan_source = NULL WHERE id = ?')->execute([$id]);
+    }   // months < 0: only the monthly limit changes
+    if (array_key_exists('uses', $in)) {
+        $uses = $in['uses'] === null || $in['uses'] === '' ? null : max(0, (int) $in['uses']);
+        $pdo->prepare('UPDATE users SET plan_uses = ? WHERE id = ?')->execute([$uses, $id]);
+    }
+    json_out(['ok' => true]);
+}
+
+fail('Unknown action; use create_invite, revoke_invite, set_admin or set_plan', 422);

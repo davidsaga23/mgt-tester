@@ -6518,6 +6518,7 @@ function renderPlanBox() {
   if (!box || !P) return;
   const what = 'Ask Claude about your decks, Compare decks and the Smart opponent.';
   if (P.admin) { box.innerHTML = `<div class="plan-row"><span class="plan-pill on">Admin</span><span>Unlimited Claude. ${P.used} used this month.</span></div>`; return; }
+  if (P.free) { box.innerHTML = `<div class="plan-row"><span class="plan-pill on">Free</span><span>${P.free === 'gift' ? 'The owner of this app gave you the Claude plan for free.' : 'Claude features are free for everyone right now.'} No monthly limit. ${P.used} used this month.</span></div>`; return; }
   if (P.paid) {
     const pct = P.cap ? Math.min(100, Math.round(P.used / P.cap * 100)) : 0;
     box.innerHTML = `<div class="plan-row"><span class="plan-pill on">Active</span><span>Until ${escapeHtml(planDate(P.until))}${P.source === 'mercadopago' ? (P.mp_status === 'authorized' ? ', renews monthly' : P.mp_status === 'cancelled' ? ', cancelled (no more charges)' : '') : ''}</span></div>

@@ -57,7 +57,7 @@ if ($method === 'GET') {
 
     $month = gmdate('Y-m');
     $users = $pdo->query("SELECT u.id, u.username, u.display_name, u.created_at, u.last_login, u.is_admin,
-            u.plan_until, u.plan_source, u.plan_uses, u.mp_status, u.mp_email, (u.plan_until IS NOT NULL AND u.plan_until > NOW()) AS plan_active,
+            u.plan_until, u.plan_source, u.plan_uses, u.mp_status, u.mp_email, u.plan_free, (u.plan_until IS NOT NULL AND u.plan_until > NOW()) AS plan_active,
             (SELECT cu.uses FROM claude_usage cu WHERE cu.user_id = u.id AND cu.month = " . $pdo->quote($month) . ") AS uses_month,
             (SELECT COUNT(*) FROM shared_decks s WHERE s.user_id = u.id) AS shares,
             (SELECT i.label FROM invites i WHERE i.used_by = u.id ORDER BY i.id LIMIT 1) AS invite_label
@@ -78,6 +78,7 @@ if ($method === 'GET') {
         'mp_status' => $u['mp_status'],
         'mp_email' => $u['mp_email'],
         'uses_month' => (int) ($u['uses_month'] ?? 0),
+        'plan_free' => (bool) (int) $u['plan_free'],
     ], $users);
 
     $count = fn(string $sql) => (int) $pdo->query($sql)->fetchColumn();
@@ -89,7 +90,7 @@ if ($method === 'GET') {
         'invites' => $rows,
         'users' => $people,
         'plan' => ['price_mxn' => (int) $cfg['claude_plan']['price_mxn'], 'monthly_uses' => (int) $cfg['claude_plan']['monthly_uses'],
-            'mp_enabled' => $cfg['mercadopago']['access_token'] !== ''],
+            'mp_enabled' => $cfg['mercadopago']['access_token'] !== '', 'free_all' => claude_free_for_all()],
         'stats' => [
             'users' => count($people),
             'waiting' => count(array_filter($rows, fn($r) => $r['state'] === 'waiting')),
@@ -158,6 +159,22 @@ if ($action === 'set_admin') {
     json_out(['ok' => true]);
 }
 
+if ($action === 'set_free') {
+    // Claude plan free for one person, no end date and no monthly limit, until switched off
+    $id = (int) ($in['user_id'] ?? 0);
+    if ($id <= 0) {
+        fail('Which profile?');
+    }
+    $pdo->prepare('UPDATE users SET plan_free = ? WHERE id = ?')->execute([!empty($in['on']) ? 1 : 0, $id]);
+    json_out(['ok' => true]);
+}
+
+if ($action === 'set_free_all') {
+    // Claude features free for every signed-in player, no monthly limit, until switched off
+    set_app_setting('claude_free_all', !empty($in['on']) ? '1' : '0');
+    json_out(['ok' => true, 'free_all' => claude_free_for_all()]);
+}
+
 if ($action === 'set_plan') {
     // Switch the paid Claude plan on by hand (for example after a cash or transfer payment), extend it, or end it.
     $id = (int) ($in['user_id'] ?? 0);
@@ -179,4 +196,4 @@ if ($action === 'set_plan') {
     json_out(['ok' => true]);
 }
 
-fail('Unknown action; use create_invite, revoke_invite, set_admin or set_plan', 422);
+fail('Unknown action; use create_invite, revoke_invite, set_admin, set_plan, set_free or set_free_all', 422);

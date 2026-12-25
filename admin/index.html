@@ -82,6 +82,8 @@ dd{color:var(--text-muted);overflow-wrap:anywhere}
   <main id="panel" hidden>
     <div class="stats" id="stats"></div>
 
+    <div class="card" id="freeAllCard"></div>
+
     <div class="card">
       <h2>New invite link</h2>
       <p class="sub">One link, one profile. It stops working once somebody signs up with it, or when it expires.</p>
@@ -187,6 +189,34 @@ function renderStats() {
   ];
   document.getElementById('stats').innerHTML = cells
     .map(([n, label]) => `<div class="stat"><b>${n}</b><span>${label}</span></div>`).join('');
+  renderFreeAll();
+}
+
+function renderFreeAll() {
+  const on = !!(data.plan && data.plan.free_all);
+  document.getElementById('freeAllCard').innerHTML = `<h2>Claude plan ${on ? '<span class="pill used">Free for everyone</span>' : ''}</h2>
+    <p class="sub">${on
+      ? 'Every signed-in player can use Ask Claude, Compare and the Smart opponent for free, with no monthly limit. Your Anthropic bill has no ceiling while this is on.'
+      : `Players pay MX$${data.plan ? data.plan.price_mxn : 49}/month for ${data.plan ? data.plan.monthly_uses : 100} Claude uses. You can make it free for one player in Players, or for everyone here.`}</p>
+    <button class="btn${on ? ' danger' : ' primary'}" onclick="setFreeAll(${on ? 'false' : 'true'})">${on ? 'End free access for everyone' : 'Make Claude free for everyone'}</button>`;
+}
+async function setFreeAll(on) {
+  if (!confirm(on ? 'Make Claude features free for every signed-in player, with no monthly limit? Every use is paid from your Anthropic credit.' : 'End free access for everyone? Players will need the paid plan again.')) return;
+  try {
+    await api({ action: 'set_free_all', on });
+    data = await api();
+    renderStats(); renderList();
+    toast(on ? 'Claude is free for everyone' : 'Free access ended');
+  } catch (e) { alert(e.message); }
+}
+async function setFree(userId, on) {
+  if (!confirm(on ? 'Give this player the Claude plan for free, with no end date and no monthly limit?' : 'Take away this player\'s free Claude plan?')) return;
+  try {
+    await api({ action: 'set_free', user_id: userId, on });
+    data = await api();
+    renderList();
+    toast(on ? 'Plan is free for this player' : 'Free plan removed');
+  } catch (e) { alert(e.message); }
 }
 
 function setView(v) {
@@ -213,19 +243,20 @@ function renderList() {
       <div class="item-head">
         <span class="item-title">${esc(u.display_name)} <span style="color:var(--text-dim);font-weight:400">@${esc(u.username)}</span></span>
         ${u.is_admin ? '<span class="pill admin">Admin</span>' : ''}
-        ${u.plan_active ? '<span class="pill used">Claude plan</span>' : ''}
+        ${u.plan_free ? '<span class="pill used">Free plan</span>' : u.plan_active ? '<span class="pill used">Claude plan</span>' : ''}
       </div>
       <dl>
         <dt>Joined</dt><dd>${day(u.created_at)}</dd>
         <dt>Last sign-in</dt><dd>${when(u.last_login)}</dd>
         <dt>Shared decks</dt><dd>${u.shares}</dd>
         ${u.invite_label ? `<dt>Invited as</dt><dd>${esc(u.invite_label)}</dd>` : ''}
-        <dt>Claude plan</dt><dd>${u.is_admin ? 'Admin, no limit' : u.plan_active ? `Until ${day(u.plan_until)}${u.plan_source === 'mercadopago' ? ' · Mercado Pago' + (u.mp_status ? ' (' + esc(u.mp_status) + ')' : '') : ' · switched on by hand'}` : (u.plan_until ? `Ended ${day(u.plan_until)}` : 'No')}</dd>
+        <dt>Claude plan</dt><dd>${u.is_admin ? 'Admin, no limit' : u.plan_free ? 'Free, no end date, no limit' : u.plan_active ? `Until ${day(u.plan_until)}${u.plan_source === 'mercadopago' ? ' · Mercado Pago' + (u.mp_status ? ' (' + esc(u.mp_status) + ')' : '') : ' · switched on by hand'}` : (u.plan_until ? `Ended ${day(u.plan_until)}` : 'No')}</dd>
         <dt>Claude uses</dt><dd>${u.uses_month} this month${u.is_admin ? '' : ` of ${u.plan_uses ?? (data.plan ? data.plan.monthly_uses : 100)}${u.plan_uses != null ? ' (custom)' : ''}`}</dd>
         ${u.mp_email ? `<dt>Mercado Pago email</dt><dd>${esc(u.mp_email)}</dd>` : ''}
       </dl>
       <div class="row-actions">
-        ${u.is_admin ? '' : `<button class="btn" onclick="setPlan(${u.id}, 1)">${u.plan_active ? '+1 month' : 'Give 1 month'}</button>
+        ${u.is_admin ? '' : `<button class="btn${u.plan_free ? ' danger' : ''}" onclick="setFree(${u.id}, ${u.plan_free ? 'false' : 'true'})">${u.plan_free ? 'Remove free plan' : 'Make plan free'}</button>
+        <button class="btn" onclick="setPlan(${u.id}, 1)">${u.plan_active ? '+1 month' : 'Give 1 month'}</button>
         ${u.plan_active ? `<button class="btn danger" onclick="setPlan(${u.id}, 0)">End plan</button>` : ''}
         <button class="btn" onclick="setUses(${u.id}, ${u.plan_uses ?? 'null'})">Monthly limit</button>`}
         <button class="btn${u.is_admin ? ' danger' : ''}" onclick="setAdmin(${u.id}, ${u.is_admin ? 'false' : 'true'})">

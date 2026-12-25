@@ -139,6 +139,29 @@ try:
     st, j = call("gate_probe.php", {"weight": 99}, token=adm_tok)
     ok(st == 200 and j.get("how") == "admin", "admins are never capped")
 
+    # free for one person: unlimited, no end date
+    gift_id, gift_tok = mkuser("giftuser")
+    st, j = call("admin.php", {"action": "set_free", "user_id": gift_id, "on": True}, token=adm_tok)
+    for _ in range(5): call("gate_probe.php", {}, token=gift_tok)
+    st, j = call("gate_probe.php", {"weight": 50}, token=gift_tok)
+    st2, j2 = call("billing.php", token=gift_tok)
+    ok(st == 200 and j2["plan"]["free"] == "gift" and j2["plan"]["cap"] is None, f"free plan for one player: in, no limit ({st} {j2['plan']})")
+    st, j = call("admin.php", {"action": "set_free", "user_id": gift_id, "on": False}, token=adm_tok)
+    st, j = call("gate_probe.php", {}, token=gift_tok)
+    ok(st == 402, "removing the free plan takes access away")
+    st, j = call("admin.php", {"action": "set_free_all", "on": True}, token=free_tok)
+    ok(st == 403, "only admins can flip the everyone switch")
+    # free for everyone
+    st, j = call("admin.php", {"action": "set_free_all", "on": True}, token=adm_tok)
+    st, j = call("gate_probe.php", {"weight": 50}, token=gift_tok)
+    st2, j2 = call("billing.php", token=gift_tok)
+    ok(st == 200 and j2["plan"]["free"] == "everyone", f"free for everyone: any signed-in player gets in with no limit ({st})")
+    st, j = call("gate_probe.php", {})
+    ok(st == 402, "free for everyone still needs signing in")
+    st, j = call("admin.php", {"action": "set_free_all", "on": False}, token=adm_tok)
+    st, j = call("gate_probe.php", {}, token=gift_tok)
+    ok(st == 402, "switching it off ends free access")
+
     # Mercado Pago subscription
     st, j = call("billing.php", {"action": "subscribe", "email": "not-an-email"}, token=free_tok)
     ok(st == 400, "subscribe needs a valid email")

@@ -213,6 +213,11 @@ function ensure_schema(PDO $pdo): void
     ensure_column($pdo, 'users', 'mp_preapproval', 'VARCHAR(64) DEFAULT NULL');
     ensure_column($pdo, 'users', 'mp_status', 'VARCHAR(20) DEFAULT NULL');
     ensure_column($pdo, 'users', 'mp_email', 'VARCHAR(190) DEFAULT NULL');
+    ensure_column($pdo, 'users', 'plan_free', 'TINYINT(1) NOT NULL DEFAULT 0');
+    $pdo->exec('CREATE TABLE IF NOT EXISTS app_settings (
+        k VARCHAR(64)  NOT NULL PRIMARY KEY,
+        v VARCHAR(255) NOT NULL
+    )' . $suffix);
     $pdo->exec('CREATE TABLE IF NOT EXISTS claude_usage (
         user_id INT UNSIGNED NOT NULL,
         month   CHAR(7)      NOT NULL,
@@ -929,7 +934,7 @@ function search_cards(string $query, int $limit = 30): array
 function claude_plan_status(?array $user): array
 {
     $cfg = config();
-    $out = ['signed_in' => (bool) $user, 'paid' => false, 'admin' => false, 'until' => null, 'source' => null,
+    $out = ['signed_in' => (bool) $user, 'paid' => false, 'admin' => false, 'free' => null, 'free_all' => claude_free_for_all(), 'until' => null, 'source' => null,
         'used' => 0, 'cap' => (int) $cfg['claude_plan']['monthly_uses'], 'price_mxn' => (int) $cfg['claude_plan']['price_mxn'],
         'smart_plus_weight' => (int) $cfg['claude_plan']['smart_plus_weight'],
         'mp_enabled' => $cfg['mercadopago']['access_token'] !== '', 'mp_status' => null];
@@ -937,7 +942,7 @@ function claude_plan_status(?array $user): array
     if (!$user || !$pdo) {
         return $out;
     }
-    $st = $pdo->prepare('SELECT is_admin, plan_until, plan_source, plan_uses, mp_status, (plan_until IS NOT NULL AND plan_until > NOW()) AS active FROM users WHERE id = ?');
+    $st = $pdo->prepare('SELECT is_admin, plan_until, plan_source, plan_uses, mp_status, plan_free, (plan_until IS NOT NULL AND plan_until > NOW()) AS active FROM users WHERE id = ?');
     $st->execute([(int) $user['id']]);
     $r = $st->fetch();
     if (!$r) {
@@ -954,10 +959,42 @@ function claude_plan_status(?array $user): array
     $u = $pdo->prepare('SELECT uses FROM claude_usage WHERE user_id = ? AND month = ?');
     $u->execute([(int) $user['id'], gmdate('Y-m')]);
     $out['used'] = (int) ($u->fetchColumn() ?: 0);
+    // Free access from the admin panel: one person (plan_free) or everyone (app setting). No monthly limit.
+    if ((int) $r['plan_free']) {
+        $out['paid'] = true; $out['free'] = 'gift'; $out['cap'] = null;
+    } elseif ($out['free_all']) {
+        $out['paid'] = true; $out['free'] = 'everyone'; $out['cap'] = null;
+    }
     if ($out['admin']) {
         $out['cap'] = null;
     }
     return $out;
+}
+
+function app_setting(string $k, ?string $default = null): ?string
+{
+    $pdo = db();
+    if (!$pdo) {
+        return $default;
+    }
+    $st = $pdo->prepare('SELECT v FROM app_settings WHERE k = ?');
+    $st->execute([$k]);
+    $v = $st->fetchColumn();
+    return $v === false ? $default : (string) $v;
+}
+
+function set_app_setting(string $k, string $v): void
+{
+    $pdo = db();
+    if ($pdo) {
+        $pdo->prepare('INSERT INTO app_settings (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)')->execute([$k, $v]);
+    }
+}
+
+/** The admin's "Claude free for everyone" switch. */
+function claude_free_for_all(): bool
+{
+    return app_setting('claude_free_all', '0') === '1';
 }
 
 /** Count Claude uses for a user this month. */

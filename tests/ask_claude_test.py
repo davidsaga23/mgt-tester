@@ -21,6 +21,8 @@ with sync_playwright() as p:
           const d = activeDeck(); const cut = d.cards.find(c => !c.isCommander && !/Basic/.test(c.type || '')).name;
           return { cut, n: d.cards.length }; }""")
         def handle(route, request=None, info=info):
+            if route.request.headers.get('x-app-key') != 'secret1':
+                route.fulfill(status=401, content_type='application/json', body=json.dumps({"ok": False, "error": "Passcode required"})); return
             sent.append(json.loads(route.request.post_data))
             route.fulfill(status=200, content_type='application/json', body=json.dumps({"ok": True,
               "answer": "You need more ways to close games. Two cheap drain spells help.",
@@ -29,6 +31,8 @@ with sync_playwright() as p:
                 {"add": "Owned Test Ritual", "cut": None, "why": "Fast mana.", "role": "ramp", "type_line": "Instant", "mana_cost": "{B}", "price": 9.0, "over_budget": True}],
               "dropped": ["Fake Card (not found)"]}))
         pg.route("**/deck_advice.php*", handle)
+        prompts = []
+        pg.on("dialog", lambda d: (prompts.append(d.message), d.accept('secret1')))
         pg.evaluate("activateTab('deck'); toggleSuggestPanel()"); pg.wait_for_timeout(500)
         ok(pg.locator("#suggestPanel .suggest-tab.active", has_text="Ask Claude").count() == 1, f"{vp}: Suggest opens on the Ask Claude tab")
         ok(pg.locator("#askQ").is_visible(), f"{vp}: the question box is visible")
@@ -37,6 +41,7 @@ with sync_playwright() as p:
         pg.fill("#askQ", "I lose to flyers, what should I add?"); pg.fill("#askBudget", "5")
         pg.locator(".ask-box button", has_text="Ask Claude").click(); pg.wait_for_timeout(800)
         ok(len(sent) == 1 and sent[0]['question'].startswith('I lose to flyers') and sent[0]['budget'] == 5 and len(sent[0]['deck']['cards']) == info['n'] and any(c['commander'] for c in sent[0]['deck']['cards']), f"{vp}: sends deck, question and budget")
+        ok(len(prompts) == 1 and pg.evaluate("localStorage.getItem('mtg_app_key')") == 'secret1', f"{vp}: asks for the passcode once and remembers it")
         ok(pg.locator(".ask-answer").count() == 1 and pg.locator(".ask-sug").count() == 2, f"{vp}: answer and two suggestions shown")
         own = pg.locator(".ask-sug", has_text="Owned Test Ritual")
         ok(own.locator(".ask-tag.own").count() == 1 and own.locator(".ask-tag.over").count() == 1 and own.locator("button", has_text="Wishlist").count() == 0, f"{vp}: owned card marked, over budget flagged, no wishlist button")

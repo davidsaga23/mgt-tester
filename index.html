@@ -9657,7 +9657,19 @@ async function askClaude() {
   renderSuggestPanel();
   try {
     const cards = (deck.cards || []).map(c => ({ name: c.name, qty: c.qty || 1, commander: !!c.isCommander }));
-    const j = await apiCall('deck_advice.php', { json: { deck: { name: deck.name, cards }, question: q, budget: budget > 0 ? budget : null } });
+    const payload = { deck: { name: deck.name, cards }, question: q, budget: budget > 0 ? budget : null };
+    // Same passcode as Compare: asked once, then remembered on this device
+    const send = () => { const k = localStorage.getItem('mtg_app_key'); return apiCall('deck_advice.php', { json: payload, headers: k ? { 'X-App-Key': k } : {} }); };
+    let j;
+    try { j = await send(); }
+    catch (e) {
+      if (e.status !== 401) throw e;
+      const key = prompt('This server asks for a passcode before using Claude (the same one as Compare):');
+      if (!key) { askState.loading = false; askState.error = 'Claude needs the app passcode to answer.'; renderSuggestPanel(); return; }
+      localStorage.setItem('mtg_app_key', key.trim());
+      try { j = await send(); }
+      catch (e2) { if (e2.status === 401) localStorage.removeItem('mtg_app_key'); throw e2.status === 401 ? Object.assign(new Error('That passcode was not accepted. Try again.'), { status: 401 }) : e2; }
+    }
     askState.result = { answer: j.answer, suggestions: j.suggestions || [], dropped: j.dropped || [] };
     // fetch card data for the suggestions so adding them works with full details
     try { await getCards(askState.result.suggestions.map(s => s.add)); } catch (e) {}

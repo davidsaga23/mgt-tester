@@ -23,8 +23,8 @@ costs, targets and timing, and resolves everything.
 - Slight preference for lands that enter **untapped**.
 
 ### Main phase casting (`aiCastLoop`)
-1. Lists everything it could cast: hand, commander from the command zone, cards playable from exile, and
-   graveyard casts (flashback and similar).
+1. Lists everything it could cast: hand, commander from the command zone, cards playable from exile,
+   graveyard casts (flashback and similar), and copies of the spells of its **prepared** creatures.
 2. Drops anything it **can't pay for**, that has **no legal target**, or whose extra costs it can't meet.
 3. **Board wipes** (`aiWipeImpact`): adds up what each side would lose and only casts the wipe when **you lose more**.
 4. **Holds targeted instants** (removal, counterspells) for your turn, and keeps enough mana open for the cheapest
@@ -38,6 +38,8 @@ Uses its abilities when they're available, with brakes:
 - It only feeds sacrifice costs with **tokens and non-creatures**, unless the ability makes tokens.
 - It won't pay life below **12**, and won't discard with fewer than **4 cards** in hand.
 - It equips Equipment that isn't already on one of its creatures.
+- It also uses abilities that work **from its graveyard** ("return this card from your graveyard to the battlefield",
+  Razorlash Transmogrant) whenever it can pay, including any cost discount the card allows.
 
 ### Attacking (`aiAICombat`)
 - Attacks with **everything** when its total power is lethal.
@@ -71,6 +73,11 @@ For each attacker, strongest first:
 - **"Pay any amount of {R}"** (Leyline Tyrant, `aiOptionalPay`): pays all the red it can make.
 - **Hideaway** (`aiHideaway`): hides its most expensive nonland card among the cards it looks at.
 - **Extra combat costs** ("you may pay {5}{R}{R}", Hellkite Charger): pays whenever it can, like other optional costs.
+- **Modes in triggers** (`aiPickMode`): same scoring as modal spells; a mode that does nothing in a one-on-one game
+  ("4 damage to each other opponent") is picked only when nothing better is left. Modes already chosen this turn
+  ("choose one that hasn't been chosen this turn", Parapet Thrasher) and modes with no legal target are skipped.
+- **Copies** ("become a copy of any creature", Cursed Mirror, `aiCloneOnEntry`): copies the most valuable creature on
+  the battlefield, yours or its own.
 
 ### Known weaknesses
 - No look-ahead: it decides one step at a time.

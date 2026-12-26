@@ -11336,14 +11336,15 @@ const AI_MANA = ['W', 'U', 'B', 'R', 'G', 'C'];
 const AI_BASICS = { plains: 'W', island: 'U', swamp: 'B', mountain: 'R', forest: 'G', wastes: 'C' };
 
 // ---------- Card data helpers ----------
-function aiData(card) { return card.tokenData ? null : cachedCard(card.name); }
+function aiData(card) { return card.tokenData || card.copyTd ? null : cachedCard(card.copyName || card.dataName || card.name); }
 function aiTypeLine(card) {
   if (card.tokenData) return ('token ' + card.tokenData.type).toLowerCase();
+  if (card.copyTd) return (card.copyTd.type || '').toLowerCase() + (card.eotTypes ? ' ' + card.eotTypes : '');
   const d = aiData(card);
   const t = (d && d.type_line) || card.type_line || [card.type, card.subtype].filter(Boolean).join(' — ') || '';
-  return t.split(' // ')[0].toLowerCase() + (card.eotTypes ? ' ' + card.eotTypes : '');
+  return (t.split(' // ')[card.face || 0] || '').toLowerCase() + (card.eotTypes ? ' ' + card.eotTypes : '');
 }
-function aiOracle(card) { if (card.tokenData) return card.tokenData.text || ''; const d = aiData(card); return ((d && d.oracle_text) || '').split('\n//\n')[0]; }
+function aiOracle(card) { if (card.tokenData || card.copyTd) return (card.tokenData || card.copyTd).text || ''; const d = aiData(card); return ((d && d.oracle_text) || '').split('\n//\n')[card.face || 0] || ''; }
 function aiIsLand(c) { return /\bland\b/.test(aiTypeLine(c)); }
 function aiIsCreature(c) { return /\bcreature\b/.test(aiTypeLine(c)); }
 function aiIsInstant(c) { return /\binstant\b/.test(aiTypeLine(c)); }
@@ -11403,9 +11404,9 @@ function aiPlayerPlayFromTop() {
   aiRender();
 }
 function aiHasKw(card, kw) {
-  if ((card.eotKw || []).includes(kw)) return true;
+  if ((card.eotKw || []).includes(kw) || (card.copyKw || []).includes(kw)) return true;
   if (aiStaticBuffs(card).kw.includes(kw)) return true;
-  if (card.tokenData) return (card.tokenData.kw || []).includes(kw);
+  if (card.tokenData || card.copyTd) return ((card.tokenData || card.copyTd).kw || []).includes(kw);
   const d = aiData(card);
   if (d && Array.isArray(d.keywords)) return d.keywords.some(k => k.toLowerCase() === kw);
   const txt = aiOracle(card).toLowerCase().replace(/\([^)]*\)/g, '');
@@ -11434,6 +11435,7 @@ function aiEntryConditionMet(cond, card, side) {
   const count = desc => mine.filter(c => aiMatchesDesc(c, desc, null)).length;
   let m;
   if ((m = cond.match(/^you control (\w+) or more (?:other )?(.+)$/))) return count(m[2]) >= aiNum(m[1]);
+  if ((m = cond.match(/^an opponent controls (\w+) or more (.+)$/))) return aiGame[aiOther(side)].battlefield.filter(c => aiMatchesDesc(c, m[2].replace(/s$/, ''), null)).length >= aiNum(m[1]);
   if ((m = cond.match(/^you control (\w+) or fewer (?:other )?(.+)$/))) return count(m[2]) <= aiNum(m[1]);
   if ((m = cond.match(/^you control an? (.+)$/))) return m[1].split(/,? or an? |, an? /).some(d => count(d.replace(/^other /, '')) > 0);
   if ((m = cond.match(/^you have (\w+) or more opponents$/))) return 1 >= aiNum(m[1]);
@@ -11486,7 +11488,7 @@ function aiBasePT(card) {
   if (card.eotBase) return { power: card.eotBase.p, toughness: card.eotBase.t };
   const self = aiSelfDefinedPT(card);
   if (self) return self;
-  if (card.tokenData) return { power: card.tokenData.p || 0, toughness: card.tokenData.t || 0 };
+  if (card.tokenData || card.copyTd) { const td = card.tokenData || card.copyTd; return { power: td.p || 0, toughness: td.t || 0 }; }
   const d = aiData(card);
   const p = d ? parseInt(d.power, 10) : NaN, t = d ? parseInt(d.toughness, 10) : NaN;
   return { power: isNaN(p) ? 0 : p, toughness: isNaN(t) ? 0 : t };
@@ -11520,7 +11522,7 @@ function aiParseCost(costStr) {
   });
   return r;
 }
-function aiCostOf(card) { const d = aiData(card); return d ? aiParseCost(d.mana_cost || '') : null; }
+function aiCostOf(card) { const d = aiData(card); return d ? aiParseCost((d.mana_cost || '').split(' // ')[card.face || 0] || '') : null; }
 function aiCostValue(cost, x) {
   return cost.generic + x * cost.x + Object.values(cost.colored).reduce((a, b) => a + b, 0) + cost.hybrid.length;
 }
@@ -11849,7 +11851,7 @@ function aiStaticBuffs(card) {
 */
 function aiReEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function aiSelfRe(card) {
-  const n = card.name.split(' // ')[0].toLowerCase();
+  const n = (card.copyName || card.name).split(' // ')[0].toLowerCase();
   const short = n.split(',')[0];
   return `(?:this (?:creature|enchantment|artifact|land|permanent|planeswalker|token)|${aiReEsc(n)}|${aiReEsc(short)})`;
 }
@@ -11940,6 +11942,7 @@ function aiTriggerEffect(event, line, card, ctx) {
     attacks: [new RegExp(`^whenever ${self} attacks, (.+)$`)],
     'you-attack': [/^whenever you attack, (.+)$/, /^whenever one or more creatures you control attack, (.+)$/],
     'combat-damage': [new RegExp(`^whenever ${self} deals combat damage to a player, (.+)$`)],
+    'group-damage': [/^whenever one or more ([a-z ]+?) you control deal combat damage to (?:a player|an opponent|one or more players|one or more opponents), (.+)$/],
     'gain-life': [/^whenever you gain life, (.+)$/],
     'becomes-target': [new RegExp(`^whenever ${self} becomes the target of a spell or ability an opponent controls, (.+)$`), /^whenever (?:a|an|another) ([a-z ]+?) you control becomes the target of a spell or ability an opponent controls, (.+)$/],
     'you-sac': [/^whenever you sacrifice (?:a|an|another) ([a-z ]+?), (.+)$/],
@@ -11963,6 +11966,7 @@ function aiTriggerEffect(event, line, card, ctx) {
     if (event === 'other-etb' && /nontoken/.test(line) && ctx.card && ctx.card.tokenData) return null;
     if (event === 'other-dies' && /nontoken/.test(line) && ctx.card && ctx.card.tokenData) return null;
     if (event === 'you-sac') return ctx.cover || aiMatchesDesc(ctx.card, m[1], null) ? m[2] : null;
+    if (event === 'group-damage') { const desc = m[1].replace(/s$/, ''); return ctx.cover || (ctx.cards || []).some(c => desc === 'creature' ? aiIsCreature(c) : aiMatchesDesc(c, desc, null)) ? m[2] : null; }
     if (event === 'becomes-target') {
       if (m.length === 2) return ctx.cover || ctx.card === card ? m[1] : null;
       if (/^another /.test(line) && ctx.card === card) return null;
@@ -12011,9 +12015,11 @@ function aiNameOf(side) { return side === 'player' ? 'You' : 'AI'; }
 // "...the number of creature cards in your graveyard", "...the number of cards in your hand"
 function aiCountDefinedX(side, t) {
   const S = aiGame[side];
-  let m = t.match(/where x is (half |twice |three times )?the number of ([a-z ]+?) (you control|on the battlefield|cards? in your graveyard|in your graveyard|cards? in your hand)(?:,? rounded (up|down))?/);
+  let m = t.match(/where x is (half |twice |three times )?the number of ([a-z ]+?) (you control|on the battlefield|cards? in your graveyard|in your graveyard|cards? in your hand)( with (?:power|toughness|mana value) \d+ or (?:greater|more|less|fewer))?(?:,? rounded (up|down))?/);
   if (!m) return null;
-  const desc = m[2].replace(/\bcards?\b/g, '').trim();
+  // "creatures you control with power 4 or greater" (Dragonhawk): the filter follows "you control"
+  const desc = m[2].replace(/\bcards?\b/g, '').trim() + (m[4] || '');
+  m = [m[0], m[1], m[2], m[3] + (m[4] || ''), m[5]];
   let pool = /graveyard/.test(m[3]) ? S.graveyard : /hand/.test(m[3]) ? S.hand : /battlefield/.test(m[3]) ? [...S.battlefield, ...aiGame[aiOther(side)].battlefield] : S.battlefield;
   let n = pool.filter(c => !desc || aiMatchesDesc(c, desc.replace(/\bcreatures\b/, 'creature'), null)).length;
   const k = (m[1] || '').trim();
@@ -12030,7 +12036,7 @@ function aiCountDefinedX(side, t) {
   "any target" = creature, planeswalker or player. Hexproof and shroud are respected (702.11, 702.18).
   You pick targets by clicking; the AI picks its own. A spell with no legal target can't be cast (601.2c).
 */
-const AI_TGT_RE = /\b(up to one )?(any target|target ((?:[a-z-]+ )*?)(creature or planeswalker|creature or player|nonland permanent|permanent|creature|artifact|enchantment|planeswalker|land|player or planeswalker|player|opponent)( an opponent controls| you control| you don't control| your opponents control| defending player controls)?)/;
+const AI_TGT_RE = /\b(up to one )?(any target|target ((?:[a-z-]+ )*?)(creature or planeswalker|creature or player|nonland permanent|permanent|creature|artifact|enchantment|planeswalker|land|player or planeswalker|player|opponent)( an opponent controls| you control| you don't control| your opponents control| defending player controls| that opponent controls)?)/;
 function aiParseTarget(str) {
   const m = str.match(AI_TGT_RE);
   if (!m) return null;
@@ -12066,7 +12072,7 @@ function aiTargetTest(caster, spec) {
     if (spec.state.includes('untapped') && c.tapped) return false;
     if (spec.ctrl === 'you control' && t.side !== caster) return false;
     // "defending player controls": with one opponent, that is the opponent of the attacking creature's controller
-    if ((spec.ctrl === 'an opponent controls' || spec.ctrl === "you don't control" || spec.ctrl === 'your opponents control' || spec.ctrl === 'defending player controls') && t.side === caster) return false;
+    if ((spec.ctrl === 'an opponent controls' || spec.ctrl === "you don't control" || spec.ctrl === 'your opponents control' || spec.ctrl === 'defending player controls' || spec.ctrl === 'that opponent controls') && t.side === caster) return false;
     return true;
   };
 }
@@ -12171,11 +12177,15 @@ function aiParseEffect(side, src, text, ctx) {
   // Delayed triggers ("At the beginning of your next end step, ...") are not done now: left for you to handle
   const t = aiExpandSubjects(text.toLowerCase().replace(/\([^)]*\)/g, '').replace(/(?:^|\.\s+)at the beginning of (?:your|the) next [^.]*\./g, '.').replace(/^\.\s*/, '').replace(/^\s*sacrifice (a|an|two|three) /, 'you sacrifice $1 '));
   // "Choose one —" in a trigger: the modes are the "•" lines after it on the card
-  if (/^choose one\b ?—?\.?$/.test(t.trim()) && src) {
-    const lines = aiAbilityLines(src), i = lines.findIndex(l => /\bchoose one\b ?—?$/.test(l));
+  if (/^choose one(?: that hasn't been chosen this turn)? ?—?\.?$/.test(t.trim()) && src) {
+    const lines = aiAbilityLines(src), i = lines.findIndex(l => /\bchoose one(?: that hasn't been chosen this turn)? ?—?$/.test(l));
     const modes = i >= 0 ? lines.slice(i + 1).filter(l => /^•/.test(l)).map(l => l.replace(/^•\s*/, '')) : [];
     const ok = modes.filter(md => aiParseEffect(side, src, md, ctx).length);
-    return ok.length ? [{ desc: `Choose one: ${ok.map(arCap).join(' / ')}`, modal: ok, src, side, ctx: { ...ctx } }] : [];
+    return ok.length ? [{ desc: `Choose one${/hasn't been chosen/.test(t) ? ' (a different one each time this turn)' : ''}: ${ok.map(arCap).join(' / ')}`, modal: ok, once: /hasn't been chosen/.test(t), src, side, ctx: { ...ctx } }] : [];
+  }
+  // "... deals N damage to each other opponent": Commander here is one-on-one, so there is no other opponent
+  if (/^(?:this creature|this permanent|it|[a-z ,'-]+?) deals \d+ damage to each other opponent\.?$/.test(t.trim())) {
+    return [{ desc: 'No other opponent in a one-on-one game, so this does nothing', noop: true, side, src, run() {} }];
   }
   // Discover N (701.57) and "exile cards from the top of your library until you exile a nonland card. You may cast it
   // without paying its mana cost [if that spell's mana value is N or less]. If you don't, put that card into your hand."
@@ -12394,13 +12404,27 @@ function aiParseEffect(side, src, text, ctx) {
     }, l => l.filter(y => y.type === 'perm').sort((a, b) => aiPT(b.card).power - aiPT(a.card).power)[0]));
   }
   // Impulse draw: "exile the top card of your library. You may play that card this turn"
-  if ((m = t.match(/\bexile the top (?:(a|one|two|three|four|x|\d+) )?cards? of your library\. (?:until (end of turn|the end of your next turn), )?you may play (?:that card|those cards|it|them)(?: (this turn|until end of turn|until the end of your next turn|until your next end step))?/))) {
+  if ((m = t.match(/\bexile the top (?:(a|one|two|three|four|x|\d+) )?cards? of your library(?:, where x is [^.]+)?\. (?:until (end of turn|the end of your next turn), )?you may play (?:that card|those cards|it|them)(?: (this turn|until end of turn|until the end of your next turn|until your next end step))?/))) {
     const n = m[1] ? aiNum(m[1], ctx) : 1; const span = m[2] || m[3] || 'this turn';
-    const longer = /next/.test(span);
-    add(`Exile the top ${n === 1 ? 'card' : n + ' cards'} of ${side === 'player' ? 'your' : "the AI's"} library; ${side === 'player' ? 'you' : 'it'} may play ${n === 1 ? 'it' : 'them'} ${longer ? 'until the end of the next turn' : 'this turn'}`, () => {
+    // "until your next end step": this turn when it's your turn, otherwise your next turn
+    const toEnd = /next end step/.test(span), longer = !toEnd && /next/.test(span);
+    // "At the beginning of your next end step, Dragonhawk deals 2 damage to each opponent for each of those cards that are still exiled"
+    const later = text.toLowerCase().match(/at the beginning of your next end step, (?:this creature|[a-z ,'-]+?) deals (\d+) damage to each opponent for each of those cards that are still exiled/);
+    add(`Exile the top ${n === 1 ? 'card' : n + ' cards'} of ${side === 'player' ? 'your' : "the AI's"} library; ${side === 'player' ? 'you' : 'it'} may play ${n === 1 ? 'it' : 'them'} ${toEnd ? 'until your next end step' : longer ? 'until the end of the next turn' : 'this turn'}${later ? `; at that end step, ${later[1]} damage to ${side === 'player' ? 'the AI' : 'you'} for each one still exiled` : ''}`, () => {
       const S = aiGame[side];
-      const until = longer ? aiGame.turn + (aiGame.activePlayer === side ? 2 : 1) : aiGame.turn;
-      S.library.splice(0, n).forEach(c => { S.exile.push(c); c.playable = { side, until }; aiLogEntry(`  → exiled ${c.name} (playable)`); });
+      const until = longer ? aiGame.turn + (aiGame.activePlayer === side ? 2 : 1) : toEnd ? aiGame.turn + (aiGame.activePlayer === side ? 0 : 1) : aiGame.turn;
+      const cards = S.library.splice(0, n);
+      cards.forEach(c => { S.exile.push(c); c.playable = { side, until }; aiLogEntry(`  → exiled ${c.name} (playable)`); });
+      if (later) (aiGame.delayed = aiGame.delayed || []).push({ side, at: 'end', src: src ? src.name : 'It', perCard: +later[1], cards });
+    });
+  }
+  // "Return this card from your graveyard to the battlefield (tapped) (with a +1/+1 counter on it)" (Razorlash Transmogrant)
+  if (src && (m = t.match(/\breturn this card from your graveyard to the battlefield( tapped)?(?: with (a|an|one|two|three) \+1\/\+1 counters? on it)?\.?/))) {
+    const tapped = !!m[1], n = m[2] ? aiNum(m[2]) : 0;
+    add(`Return ${src.name} from the graveyard to the battlefield${tapped ? ' tapped' : ''}${n ? ` with ${n === 1 ? 'a' : n} +1/+1 counter${n === 1 ? '' : 's'}` : ''}`, () => {
+      const S = aiGame[side]; if (!S.graveyard.includes(src)) return;
+      aiRemove(S.graveyard, src); aiReset(src); src.counters = n;
+      aiEnterBattlefield(side, src); if (tapped) src.tapped = true;
     });
   }
   // "Return this card from your graveyard to your hand" (the card triggers from the graveyard)
@@ -12634,9 +12658,18 @@ function aiRunActions(acts, onDone, source) {
     const a = acts[i];
     if (a.modal) {
       const rest = acts.slice(i + 1);
-      const run = md => { aiLogEntry(`  → ${aiNameOf(a.side)} chose: ${md}`); aiRunActions([...aiParseEffect(a.side, a.src, md, a.ctx), ...rest], onDone, source); };
-      if (a.side === 'ai') { run(aiPickMode(a.src, a.modal)); return; }
-      aiGame.modalAsk = { a, run, prevMode: aiGame.mode };
+      // "Choose one that hasn't been chosen this turn" (Parapet Thrasher): modes already picked this turn drop out
+      const used = a.once && a.src && a.src.modesUsed && a.src.modesUsed.turn === aiGame.turn ? a.src.modesUsed.list : [];
+      // A mode that needs a target can't be chosen when there is none (700.2a)
+      const left = a.modal.filter(md => !used.includes(md) && aiParseEffect(a.side, a.src, md, a.ctx).every(x => !x.target || x.target.upTo || aiAllTargets(x.target.test).length));
+      if (!left.length) { aiLogEntry(`  → no mode of ${a.src ? a.src.name : 'it'} can be chosen${used.length ? ' (the others were already chosen this turn)' : ''}, so nothing happens`); continue; }
+      const run = md => {
+        if (a.once && a.src) { if (!a.src.modesUsed || a.src.modesUsed.turn !== aiGame.turn) a.src.modesUsed = { turn: aiGame.turn, list: [] }; a.src.modesUsed.list.push(md); }
+        aiLogEntry(`  → ${aiNameOf(a.side)} chose: ${md}`); aiRunActions([...aiParseEffect(a.side, a.src, md, a.ctx), ...rest], onDone, source);
+      };
+      const am = left.length !== a.modal.length ? { ...a, modal: left } : a;
+      if (a.side === 'ai') { run(aiPickMode(a.src, am.modal)); return; }
+      aiGame.modalAsk = { a: am, run, prevMode: aiGame.mode };
       aiGame.mode = 'modal';
       aiRender(); arShowModal();
       return;
@@ -13011,6 +13044,7 @@ function aiPickMode(card, modes) {
   const score = md => {
     const acts = aiParseEffect('ai', card, md, {});
     if (!acts.length) return -1;
+    if (acts.every(a => a.noop)) return 0;
     let s = 1;
     if (/destroy|damage|exile/.test(md) && acts.some(a => a.aiTarget && a.aiTarget.side === 'player' && a.aiTarget.type === 'perm')) s += 4;
     if (/discards?|loses? \d+ life/.test(md)) s += 2;
@@ -13027,11 +13061,22 @@ function aiFireTriggers(event, side, ctx) {
   if (aiGame.trigDepth > 6) { aiGame.trigDepth--; return; }
   ctx = { ...(ctx || {}), side };
   // The monarch draws a card at the beginning of their end step (724.2)
+  // Delayed triggers made earlier ("at the beginning of your next end step, ..."): they resolve on their own
+  if (event === 'end' && ctx.active === side && (aiGame.delayed || []).some(d => d.side === side && d.at === 'end')) {
+    const due = aiGame.delayed.filter(d => d.side === side && d.at === 'end');
+    aiGame.delayed = aiGame.delayed.filter(d => !due.includes(d));
+    due.forEach(d => {
+      const left = d.cards.filter(c => aiGame[side].exile.includes(c)).length, dmg = d.perCard * left, opp = aiOther(side);
+      aiLogEntry(`${side === 'ai' ? "AI's " : 'Your '}${d.src}: ${left} exiled card${left === 1 ? '' : 's'} left, ${dmg} damage to ${opp === 'ai' ? 'the AI' : 'you'}`);
+      if (dmg > 0) { aiGame[opp].life -= dmg; aiNoteDamage(opp, dmg); aiFx({ from: { side }, to: { side: opp }, amount: -dmg, kind: 'damage' }); }
+    });
+    aiCheckState();
+  }
   if (event === 'end' && ctx.active === side && aiGame.monarch === side) { aiLogEntry(`${aiWho(side)} ${side === 'ai' ? 'is' : 'are'} the monarch: draw a card`); aiDraw(side, 1); }
   let sources = event === 'etb' || event === 'dies' || event === 'attacks' || event === 'combat-damage' ? [ctx.card] : [...aiGame[side].battlefield];
   // Cards that trigger from the graveyard ("return this card from your graveyard to your hand", Spit Flame)
   if (event === 'other-etb') sources = sources.concat(aiGame[side].graveyard.filter(c => aiAbilityLines(c).some(l => /^whenever .*\breturn this card from your graveyard\b/.test(l))));
-  const label = { upkeep: 'Upkeep', end: 'End step', etb: 'Enters', 'other-etb': 'Creature enters', dies: 'Dies', 'other-dies': 'Creature dies', attacks: 'Attacks', 'you-attack': 'Attack', 'combat-damage': 'Combat damage', cast: 'Cast', 'opp-cast': 'Opponent casts', 'other-attacks': 'Attacks', attacked: 'Attacked', 'gain-life': 'Life gained', 'other-gy': 'Goes to graveyard', 'you-sac': 'Sacrifice', 'becomes-target': 'Targeted' }[event];
+  const label = { upkeep: 'Upkeep', end: 'End step', etb: 'Enters', 'other-etb': 'Creature enters', dies: 'Dies', 'other-dies': 'Creature dies', attacks: 'Attacks', 'you-attack': 'Attack', 'combat-damage': 'Combat damage', cast: 'Cast', 'opp-cast': 'Opponent casts', 'other-attacks': 'Attacks', attacked: 'Attacked', 'gain-life': 'Life gained', 'other-gy': 'Goes to graveyard', 'you-sac': 'Sacrifice', 'becomes-target': 'Targeted', 'group-damage': 'Combat damage' }[event];
   for (const src of sources) {
     if (!src) continue;
     for (const line of [...aiAbilityLines(src), ...aiGrantedLines(src)]) {
@@ -13282,7 +13327,10 @@ function aiCheckPermanents(side) {
 }
 // "Until end of turn" effects wear off in the cleanup step (514.2)
 function aiEndOfTurnCleanup() {
-  ['player', 'ai'].forEach(side => aiGame[side].battlefield.forEach(c => { c.eot = null; c.eotKw = null; c.eotBase = null; c.eotTypes = null; }));
+  ['player', 'ai'].forEach(side => aiGame[side].battlefield.forEach(c => {
+    c.eot = null; c.eotKw = null; c.eotBase = null; c.eotTypes = null;
+    if (c.copyEot) { aiLogEntry(`${c.name} is no longer a copy of ${c.copyOf}`); aiClearCopy(c); }
+  }));
 }
 function aiFindPerm(side, u) { return aiGame && aiGame[side].battlefield.find(c => c.uid === u); }
 function aiAdjust(side, u, kind, delta) {
@@ -13384,7 +13432,8 @@ function aiOther(side) { return side === 'player' ? 'ai' : 'player'; }
 function aiWho(side) { return side === 'player' ? 'You' : 'AI'; }
 function aiRemove(arr, card) { const i = arr.findIndex(c => c.uid === card.uid); if (i >= 0) arr.splice(i, 1); }
 function aiReset(card) {
-  card.kicked = false; card.chosenType = null; card.playable = null; card.eotTypes = null; card.gyPlayable = null;
+  aiClearCopy(card);
+  card.kicked = false; card.prepared = false; card.chosenType = null; card.playable = null; card.eotTypes = null; card.gyPlayable = null;
   if (aiGame && card.uid) ['player', 'ai'].forEach(sd => (aiGame[sd].battlefield || []).forEach(e => { if (e.attachedTo === card.uid) e.attachedTo = null; }));
   card.actUsed = null; card.eotBase = null; card.attachedTo = null; card.tapped = false; card.summonSick = false; card.counters = 0; card.minus = 0; card.eot = null; card.eotKw = null; card.mod = null; card.other = {}; card.loyalty = null; card.attacking = false; }
 
@@ -13444,13 +13493,72 @@ function aiChooseTypeOnEntry(side, card) {
   card.chosenType = t.replace(/s$/, '');
   aiLogEntry(`  → ${card.name}: chosen type ${card.chosenType}`);
 }
+// Prepare (Secrets of Strixhaven): a creature with a prepare spell (its second half) that "enters prepared" lets its
+// controller cast a copy of that spell, paying its mana cost with normal timing. Casting the copy unprepares it.
+// Being prepared ends when the creature leaves the battlefield (aiReset).
+function aiHasPrepSpell(card) {
+  const d = aiData(card);
+  if (!d || card.face) return false;
+  const faces = (d.oracle_text || '').split('\n//\n'), types = (d.type_line || '').split(' // ');
+  return faces.length > 1 && /\b(instant|sorcery)\b/i.test(types[1] || '');
+}
+function aiEntersPrepared(card) { return aiAbilityLines(card).some(l => /^(?:this creature|this permanent|[a-z ,'-]+?) enters(?: the battlefield)? prepared\.?$/.test(l)); }
+function aiPrepName(card) { const d = aiData(card); return ((d && d.name) || card.name).split(' // ')[1] || card.name; }
+// The castable copy of a prepared creature's spell (not a card: it never goes to a graveyard)
+function aiPrepCopy(card) {
+  const d = aiData(card);
+  return { name: aiPrepName(card), uid: card.uid + '-prep', dataName: (d && d.name) || card.name, face: 1, prepFrom: card, counters: 0, minus: 0, other: {} };
+}
+function aiPlayerCastPrepared(u) {
+  document.getElementById('aiManaChooser')?.remove();
+  const c = aiGame.player.battlefield.find(x => x.uid === u);
+  if (!c || !c.prepared) return;
+  aiCastSpell('player', aiPrepCopy(c), 'prepared');
+  aiRender();
+}
+// Copies (707): "you may have this creature enter as a copy of any creature on the battlefield", "As this artifact
+// enters, you may have it become a copy of any creature on the battlefield until end of turn, except it has haste"
+// (Cursed Mirror). The copy takes the other card's text, types and printed power/toughness, not its counters.
+const AI_CLONE_RE = /^(?:as (?:this|~|[a-z ,'-]+?) (?:artifact|enchantment|creature|permanent)? ?enters(?: the battlefield)?, )?you may have (?:it|this (?:artifact|enchantment|creature|permanent)|[a-z ,'-]+?) (?:become|enter(?: the battlefield)? as) a copy of (?:any|a|an) (creature|artifact|artifact or creature|creature or artifact|permanent) (?:on the battlefield|you control|an opponent controls)( until end of turn)?(?:, except (?:it has|it's|it is) ([a-z ,]+?))?\.?$/;
+function aiCloneRule(card) {
+  for (const l of aiAbilityLines(card)) { const m = l.match(AI_CLONE_RE); if (m) return { kind: m[1], ctrl: (l.match(/(you control|an opponent controls) (?:until|,|\.|$)/) || [])[1] || '', eot: !!m[2], kw: (m[3] || '').split(/,\s*(?:and\s+)?|\s+and\s+/).map(k => k.trim()).filter(k => AI_SUPPORTED_KW.includes(k)) }; }
+  return null;
+}
+function aiClearCopy(c) { c.copyName = null; c.copyTd = null; c.copyKw = null; c.copyEot = false; c.copyOf = null; }
+function aiCloneOnEntry(side, card) {
+  const rule = aiCloneRule(card);
+  if (!rule) return;
+  const fits = c => c !== card && (rule.kind === 'permanent' || rule.kind.split(' or ').some(k => new RegExp('\\b' + k + '\\b').test(aiTypeLine(c))));
+  const pool = ['player', 'ai'].filter(sd => rule.ctrl === 'you control' ? sd === side : rule.ctrl === 'an opponent controls' ? sd !== side : true)
+    .flatMap(sd => aiGame[sd].battlefield.filter(fits).map(c => ({ c, sd })));
+  if (!pool.length) { aiLogEntry(`  → ${card.name}: nothing to copy`); return; }
+  pool.sort((a, b) => aiPermValue(b.c) - aiPermValue(a.c));
+  let pick = pool[0];
+  if (side === 'player') {
+    if (typeof prompt !== 'function') return;
+    const ans = prompt(`${card.name}: become a copy of which ${rule.kind}${rule.eot ? ' until end of turn' : ''}? Type its number, or leave it empty for no copy.\n` + pool.map((o, i) => `${i + 1}. ${o.c.copyOf || o.c.name}${o.c.tokenData ? ' (token)' : ''}, ${o.sd === 'player' ? 'yours' : "the AI's"}`).join('\n'), '1');
+    const i = parseInt(ans, 10);
+    if (!ans || !(i >= 1 && i <= pool.length)) { aiLogEntry(`  → ${card.name} doesn't copy anything`); return; }
+    pick = pool[i - 1];
+  }
+  const t = pick.c;
+  // Copiable values (707.2): a copy of a copy copies what that one copied
+  if (t.tokenData || t.copyTd) card.copyTd = { ...(t.tokenData || t.copyTd) };
+  else card.copyName = t.copyName || (aiData(t) && aiData(t).name) || t.name;
+  card.copyOf = t.copyOf || t.name;
+  card.copyKw = rule.kw.length ? rule.kw : null;
+  card.copyEot = rule.eot;
+  aiLogEntry(`  → ${card.name} becomes a copy of ${card.copyOf}${rule.eot ? ' until end of turn' : ''}${rule.kw.length ? ', with ' + rule.kw.join(', ') : ''}`);
+}
 function aiEnterBattlefield(side, card) {
   const S = aiGame[side];
+  aiCloneOnEntry(side, card);
   aiChooseTypeOnEntry(side, card);
   card.tapped = aiEntersTapped(card, side);
   card.summonSick = aiIsCreature(card);
   card.counters = card.counters || 0;
   aiApplyEntryCounters(card, side);
+  if (aiEntersPrepared(card) && aiHasPrepSpell(card)) { card.prepared = true; aiLogEntry(`  → ${card.name.split(' // ')[0]} enters prepared: ${side === 'player' ? 'you' : 'the AI'} may cast a copy of ${aiPrepName(card)}`); }
   S.battlefield.push(card);
   if (aiIsLegendary(card)) {
     const older = S.battlefield.filter(c => c !== card && c.name === card.name);
@@ -13915,6 +14023,7 @@ function aiCounterItem(item, unlessPay) {
   aiRemove(st, item);
   const S = aiGame[item.side];
   if (item.card.isCommander) { S.commandZone.push(item.card); aiLogEntry(`  → ${item.card.name} is countered and returns to the command zone`); }
+  else if (item.isCopy) aiLogEntry(`  → the copy of ${item.card.name} is countered and stops existing`);
   else if (item.flashback) { S.exile.push(item.card); aiLogEntry(`  → ${item.card.name} is countered and exiled (flashback)`); }
   else { S.graveyard.push(item.card); aiLogEntry(`  → ${item.card.name} is countered`); }
 }
@@ -14040,6 +14149,7 @@ function aiCastSpell(side, card, from, opts) {
   const flashback = !free && from === 'graveyard' && !aiGraveyardCastOk(side, card) ? aiFlashbackCost(card) : null;
   if (!free && from === 'graveyard' && !flashback && !aiGraveyardCastOk(side, card)) { if (isPlayer) showToast(`${card.name} can't be cast from your graveyard right now`); return false; }
   if (!free && from === 'library' && !aiTopCastRule(side, card)) { if (isPlayer) showToast(`${card.name} can't be cast from your library`); return false; }
+  if (from === 'prepared' && !(card.prepFrom && card.prepFrom.prepared && S.battlefield.includes(card.prepFrom))) { if (isPlayer) showToast(`${card.name}: its creature is no longer prepared`); return false; }
   if (!free && from === 'exile' && !(card.playable && card.playable.side === side && aiGame.turn <= card.playable.until)) { if (isPlayer) showToast(`${card.name} can't be played from exile now`); return false; }
   const baseCost = free ? (aiCostOf(card) ? aiParseCost('') : null) : flashback || aiCostOf(card);
   if (!baseCost) { if (isPlayer) showToast(`Card data for ${card.name} isn't loaded yet`); return false; }
@@ -14109,16 +14219,17 @@ function aiCastSpell(side, card, from, opts) {
     }
     const paid = aiApplyPayment(side, plan);
     const topRule = from === 'library' ? aiTopCastRule(side, card) : null;
-    aiRemove(S[from], card);
+    if (from === 'prepared') card.prepFrom.prepared = false;
+    else aiRemove(S[from], card);
     if (topRule && topRule.haste && aiIsCreature(card)) { card.eotKw = card.eotKw || []; if (!card.eotKw.includes('haste')) card.eotKw.push('haste'); }
     if (from === 'commandZone') card.casts = (card.casts || 0) + 1;
     S.stormCount++;
     const costTxt = free ? 'free (without paying its mana cost)' : aiCostText(cost, x, tax) + (adj.notes.length ? ` (${adj.notes.join(', ')})` : '');
     if (!isPlayer) aiRememberAIPlay(card, `Cast for ${costTxt}`);
-    aiLogEntry(`${aiWho(side)} cast ${card.name}${opts.kicked ? ' (kicked)' : ''}${opts.gift ? ' (gift promised)' : ''}${from === 'exile' ? ' from exile' : from === 'library' ? ' from the top of the library' : ''}${cmdTax ? ' from the command zone' : ''}${from === 'graveyard' ? (flashback ? ' with flashback' : ' from the graveyard') : ''}${opts.mode ? ` (mode: ${opts.mode})` : ''} for ${costTxt}${cmdTax ? ` (includes {${cmdTax}} commander tax)` : ''}${opts.extraNote ? `, ${opts.extraNote}` : ''}${paid ? ' — tapped ' + paid : ''}`);
+    aiLogEntry(`${aiWho(side)} cast ${card.name}${opts.kicked ? ' (kicked)' : ''}${opts.gift ? ' (gift promised)' : ''}${from === 'exile' ? ' from exile' : from === 'library' ? ' from the top of the library' : from === 'prepared' ? ` (a copy, from prepared ${card.prepFrom.name.split(' // ')[0]})` : ''}${cmdTax ? ' from the command zone' : ''}${from === 'graveyard' ? (flashback ? ' with flashback' : ' from the graveyard') : ''}${opts.mode ? ` (mode: ${opts.mode})` : ''} for ${costTxt}${cmdTax ? ` (includes {${cmdTax}} commander tax)` : ''}${opts.extraNote ? `, ${opts.extraNote}` : ''}${paid ? ' — tapped ' + paid : ''}`);
     aiFireTriggers('cast', side, { card, x, acts });
     aiFireTriggers('opp-cast', aiOther(side), { card, x, who: side, acts });
-    aiPushStack({ side, card, x, from, permanent: !spellLike, acts, flashback: !!flashback, mode: opts.mode, kicked: !!opts.kicked });
+    aiPushStack({ side, card, x, from, permanent: !spellLike, acts, flashback: !!flashback, mode: opts.mode, kicked: !!opts.kicked, isCopy: from === 'prepared' });
     // Gravestorm: a copy for each permanent put into a graveyard from the battlefield this turn (same targets)
     if (spellLike && aiAbilityLines(card).includes('gravestorm')) {
       const k = aiGame.leftBf || 0;
@@ -14223,6 +14334,8 @@ function aiPlayerCastFromGraveyard(u) {
   if (!card) return;
   const window_ = aiGame.mode === 'priority';
   if ((aiGame.mode && !window_) || (!window_ && aiGame.activePlayer !== 'player')) { showToast('Not right now'); return; }
+  // Abilities that work from the graveyard (Razorlash Transmogrant): a small menu, with casting too when allowed
+  if (aiActivatedAbilities(card, 'graveyard').length) { aiAbilityChooser(card, 'graveyard'); return; }
   if (aiIsLand(card)) { showToast('Lands are played, not cast'); return; }
   if (window_ && !(aiIsInstant(card) || aiHasKw(card, 'flash'))) { showToast('Right now you can only cast instants and flash cards'); return; }
   aiCastSpell('player', card, 'graveyard');
@@ -14287,9 +14400,9 @@ function aiPlayerCastCommander(u) {
   resolves like a spell, even if its source has left the battlefield (113.7a). Abilities can't be countered by
   "counter target spell". Mana abilities ({T}: Add …) still work by tapping, without the stack (605.3).
 */
-function aiActivatedAbilities(card) {
+function aiActivatedAbilities(card, zone) {
   const out = [];
-  aiAbilityLines(card).forEach((line, idx) => { const ab = aiParseActivated(card, line) || aiParseEquip(card, line); if (ab) { ab.idx = idx; out.push(ab); } });
+  aiAbilityLines(card).forEach((line, idx) => { const ab = aiParseActivated(card, line) || aiParseEquip(card, line); if (ab && !!ab.fromGy === (zone === 'graveyard')) { ab.idx = idx; out.push(ab); } });
   return out;
 }
 // Equip {N} (702.6): attach to target creature you control, only as a sorcery
@@ -14314,7 +14427,7 @@ function aiParseActivated(card, line) {
   if (!/\{[^}]+\}|^(?:sacrifice|tap|untap|pay|discard|remove|exile|put|return|reveal|collect)\b/.test(costText)) return null;
   let effect = line.slice(ci + 2).trim();
   if (/^add\b|\badd (?:\{|one mana|two mana|three mana|x mana|an amount)/.test(effect)) return null; // mana ability (605)
-  const ab = { line, costText, mana: null, tap: false, sacSelf: false, sac: null, discard: 0, life: 0, lifeIdentity: false, removeCounters: null, tapOthers: null, sorcery: false, once: false, yourTurn: false, cond: null, unsupported: [] };
+  const ab = { reduce: null, fromGy: false, line, costText, mana: null, tap: false, sacSelf: false, sac: null, discard: 0, life: 0, lifeIdentity: false, removeCounters: null, tapOthers: null, sorcery: false, once: false, yourTurn: false, cond: null, unsupported: [] };
   const self = aiSelfRe(card);
   costText.split(/,\s*/).forEach(raw => {
     const part = raw.trim();
@@ -14348,12 +14461,15 @@ function aiParseActivated(card, line) {
     if (/^activate (?:this ability )?only as a sorcery\.?$/.test(sn)) ab.sorcery = true;
     else if (/^activate (?:this ability )?only once each turn\.?$/.test(sn)) ab.once = true;
     else if (/^activate (?:this ability )?only during your turn\.?$/.test(sn)) ab.yourTurn = true;
+    else if ((m = sn.match(/^this ability costs \{(\d+)\} less to activate if (an opponent controls \w+ or more [a-z ]+?|you control \w+ or more [a-z ]+?)\.?$/))) ab.reduce = { n: +m[1], cond: m[2] };
     else if ((m = sn.match(/^activate (?:this ability )?only if (.+?)\.?$/))) { if (/^you (?:control|have)\b/.test(m[1])) ab.cond = m[1]; else ab.unsupported.push(`the condition "${m[1]}"`); }
     else if (/^(?:activate|this ability costs|spend this mana)\b/.test(sn)) ab.unsupported.push(`"${sn.replace(/\.$/, '')}"`);
     else keep.push(sn);
   });
   ab.effect = keep.join(' ');
-  if (/\bthis card from your graveyard\b|\bfrom your hand\b/.test(ab.effect) && !/\breturn target\b/.test(ab.effect)) ab.unsupported.push('using it from another zone');
+  // Abilities used from the graveyard: "{4}{B}{B}: Return this card from your graveyard to the battlefield"
+  if (/^return this card from your graveyard to (?:the battlefield|your hand)\b/.test(ab.effect) && !ab.tap && !ab.sacSelf) ab.fromGy = true;
+  else if (/\bthis card from your graveyard\b|\bfrom your hand\b/.test(ab.effect) && !/\breturn target\b/.test(ab.effect)) ab.unsupported.push('using it from another zone');
   if (!ab.effect) ab.unsupported.push('an empty effect');
   return ab;
 }
@@ -14377,18 +14493,24 @@ function aiTapPool(side, card, ab) {
   if (!ab.tapOthers) return [];
   return aiGame[side].battlefield.filter(c => !c.tapped && !(ab.tap && c === card) && aiMatchesDesc(c, ab.tapOthers.desc, null));
 }
+// The mana an ability costs right now: "This ability costs {4} less to activate if ..." (generic mana only, 601.2f)
+function aiAbMana(side, card, ab) {
+  if (!ab.mana || !ab.reduce || !aiGame || !aiEntryConditionMet(ab.reduce.cond, card, side)) return ab.mana;
+  return { ...ab.mana, colored: { ...ab.mana.colored }, hybrid: [...ab.mana.hybrid], generic: Math.max(0, ab.mana.generic - ab.reduce.n) };
+}
 // Mana for the ability, without tapping the source itself when {T} is part of the cost
 function aiPlanAbilityMana(side, card, ab, exclude) {
   if (!ab.mana) return { ok: true, taps: [], pool: { ...aiGame[side].pool } };
+  const mana = aiAbMana(side, card, ab);
   const hide = [...(ab.tap ? [card] : []), ...(exclude || [])].filter(c => !c.tapped);
   hide.forEach(c => { c.tapped = true; });
-  try { return aiPlanPayment(side, ab.mana, 0, 0); } finally { hide.forEach(c => { c.tapped = false; }); }
+  try { return aiPlanPayment(side, mana, 0, 0); } finally { hide.forEach(c => { c.tapped = false; }); }
 }
 function aiCanActivate(side, card, ab) {
   const S = aiGame[side];
   const no = why => ({ ok: false, why });
   if (ab.unsupported.length) return no(`the engine can't pay ${ab.unsupported[0]} yet (do it by hand)`);
-  if (!S.battlefield.includes(card)) return no('it is no longer on the battlefield');
+  if (ab.fromGy ? !S.graveyard.includes(card) : !S.battlefield.includes(card)) return no(ab.fromGy ? 'only from your graveyard' : 'it is no longer on the battlefield');
   if (!aiAbilityActs(side, card, ab).length) return no("the engine can't read this effect yet (do it by hand)");
   const myTurn = aiGame.activePlayer === side;
   if ((ab.sorcery || ab.yourTurn) && !myTurn) return no(ab.sorcery ? 'only as a sorcery: your main phase, empty stack' : 'only during your turn');
@@ -14408,12 +14530,12 @@ function aiCanActivate(side, card, ab) {
   const life = aiAbilityLife(side, ab);
   if (life && S.life < life) return no(`needs ${life} life to pay`);
   if (ab.tapOthers && aiTapPool(side, card, ab).length < ab.tapOthers.n) return no(`needs ${ab.tapOthers.n} untapped ${ab.tapOthers.desc}`);
-  if (ab.mana && !aiPlanAbilityMana(side, card, ab).ok) return no(`not enough mana (${aiCostText(ab.mana, 0, 0)})`);
+  if (ab.mana && !aiPlanAbilityMana(side, card, ab).ok) return no(`not enough mana (${aiCostText(aiAbMana(side, card, ab), 0, 0)})`);
   return { ok: true };
 }
-function aiAbilityCostLabel(side, ab) {
+function aiAbilityCostLabel(side, ab, card) {
   const bits = [];
-  if (ab.mana) bits.push(aiCostText(ab.mana, 0, 0));
+  if (ab.mana) bits.push(aiCostText(card && aiGame ? aiAbMana(side, card, ab) : ab.mana, 0, 0));
   if (ab.tap) bits.push('{T}');
   if (ab.sacSelf) bits.push('sacrifice it');
   if (ab.sac) bits.push(`sacrifice ${ab.sac.other ? 'another ' : ab.sac.n === 1 ? 'a ' : ab.sac.n + ' '}${ab.sac.desc}`);
@@ -14450,7 +14572,7 @@ function aiPayActivation(side, card, ab, onPaid, onCancel) {
     const plan = aiPlanAbilityMana(side, card, ab, chosen.tap);
     if (!plan.ok) { if (side === 'player') showToast(`Not enough mana for ${card.name}'s ability`); onCancel(); return; }
     const bits = [];
-    if (ab.mana) { const paid = aiApplyPayment(side, plan); bits.push(aiCostText(ab.mana, 0, 0) + (paid ? ` (tapped ${paid})` : '')); }
+    if (ab.mana) { const paid = aiApplyPayment(side, plan); bits.push(aiCostText(aiAbMana(side, card, ab), 0, 0) + (ab.reduce && aiAbMana(side, card, ab) !== ab.mana ? ` (${ab.reduce.n} less: ${ab.reduce.cond})` : '') + (paid ? ` (tapped ${paid})` : '')); }
     if (ab.tap) { card.tapped = true; bits.push('{T}'); }
     if (ab.removeCounters) {
       const k = ab.removeCounters.kind, n = ab.removeCounters.n;
@@ -14501,31 +14623,34 @@ function aiActivate(side, card, ab, then) {
   return true;
 }
 // Your permanent was clicked: mana and abilities in one small menu
-function aiAbilityChooser(card) {
+function aiAbilityChooser(card, zone) {
   document.getElementById('aiManaChooser')?.remove();
-  const abs = aiActivatedAbilities(card);
-  const manaOpts = aiCanTapForMana(card, 'player') ? aiManaOptions(card, 'player') : [];
+  const abs = aiActivatedAbilities(card, zone);
+  const manaOpts = !zone && aiCanTapForMana(card, 'player') ? aiManaOptions(card, 'player') : [];
   const ov = document.createElement('div');
   ov.id = 'aiManaChooser';
   ov.className = 'ai-mana-chooser';
   ov.onclick = e => { if (e.target === ov) ov.remove(); };
   const rows = abs.map(ab => {
     const chk = aiCanActivate('player', card, ab);
-    return `<button class="ai-ab-opt" ${chk.ok ? '' : 'disabled'} onclick="aiPlayerActivate('${card.uid}',${ab.idx})">
-      <span class="ai-ab-cost">${manaHtml(aiAbilityCostLabel('player', ab) || 'Free')}</span>
+    return `<button class="ai-ab-opt" ${chk.ok ? '' : 'disabled'} onclick="aiPlayerActivate('${card.uid}',${ab.idx}${zone ? `,'${zone}'` : ''})">
+      <span class="ai-ab-cost">${manaHtml(aiAbilityCostLabel('player', ab, card) || 'Free')}</span>
       <span class="ai-ab-eff">${manaHtml(arCap(ab.effect))}</span>${chk.ok ? '' : `<small>${manaHtml(arCap(chk.why))}</small>`}</button>`;
-  }).join('');
+  }).join('') + (card.prepared ? (() => { const cp = aiPrepCopy(card), cost = aiCostOf(cp); return `<button class="ai-ab-opt" onclick="aiPlayerCastPrepared('${card.uid}')">
+      <span class="ai-ab-cost">${manaHtml(cost ? aiCostText(cost, 0, 0) : '')}</span>
+      <span class="ai-ab-eff">Prepared: cast a copy of ${escapeHtml(cp.name)}. ${manaHtml(arCap(aiOracle(cp).replace(/\([^)]*\)/g, '').trim()))}</span></button>`; })() : '');
   ov.innerHTML = `<div class="ai-mana-sheet"><div class="ai-mana-title">${escapeHtml(card.name)}</div>
     ${manaOpts.length ? `<div class="ai-mana-opts">${manaOpts.map((o, i) => `<button onclick="aiAddMana('${card.uid}',${i})" title="Tap for mana">${o.map(aiManaSym).join('')}</button>`).join('')}</div>` : ''}
     <div class="ai-ab-list">${rows}</div>
-    ${!card.tapped && !manaOpts.length && !(aiIsCreature(card) && card.summonSick && !aiHasKw(card, 'haste')) ? `<button class="ai-btn-secondary" onclick="this.closest('.ai-mana-chooser').remove();aiPlayerJustTap('${card.uid}')">Just tap it (do the effect by hand)</button>` : ''}
+    ${zone === 'graveyard' && aiCanCastFromGraveyard('player', card) ? `<button class="ai-btn-secondary" onclick="this.closest('.ai-mana-chooser').remove();aiCastSpell('player', aiGame.player.graveyard.find(c => c.uid === '${card.uid}'), 'graveyard');aiRender()">Cast it from your graveyard</button>` : ''}
+    ${!zone && !card.tapped && !manaOpts.length && !(aiIsCreature(card) && card.summonSick && !aiHasKw(card, 'haste')) ? `<button class="ai-btn-secondary" onclick="this.closest('.ai-mana-chooser').remove();aiPlayerJustTap('${card.uid}')">Just tap it (do the effect by hand)</button>` : ''}
     <button class="ai-btn-secondary" onclick="this.closest('.ai-mana-chooser').remove()">Cancel</button></div>`;
   document.body.appendChild(ov);
 }
-function aiPlayerActivate(u, idx) {
+function aiPlayerActivate(u, idx, zone) {
   document.getElementById('aiManaChooser')?.remove();
-  const card = aiGame.player.battlefield.find(c => c.uid === u);
-  const ab = card && aiActivatedAbilities(card).find(a => a.idx === idx);
+  const card = aiGame.player[zone === 'graveyard' ? 'graveyard' : 'battlefield'].find(c => c.uid === u);
+  const ab = card && aiActivatedAbilities(card, zone).find(a => a.idx === idx);
   if (!ab) return;
   aiActivate('player', card, ab);
   aiRender();
@@ -14541,8 +14666,8 @@ function aiPlayerJustTap(u) {
 function aiAIUseAbilities(then) {
   if (!aiGame || aiGame.over) { if (then) then(); return; }
   const A = aiGame.ai;
-  for (const card of [...A.battlefield]) {
-    for (const ab of aiActivatedAbilities(card)) {
+  for (const [card, zone] of [...A.battlefield.map(c => [c, null]), ...A.graveyard.filter(c => /\breturn this card from your graveyard\b/.test(aiOracle(c).toLowerCase())).map(c => [c, 'graveyard'])]) {
+    for (const ab of aiActivatedAbilities(card, zone)) {
       if (card.actUsed && card.actUsed['ai' + ab.idx] === aiGame.turn) continue;
       if (!aiCanActivate('ai', card, ab).ok) continue;
       if (ab.sacSelf && !(aiIsArtifact(card) || aiIsEnchantment(card) || aiIsLand(card) || card.tokenData)) continue;
@@ -14560,7 +14685,7 @@ function aiAIUseAbilities(then) {
         aiActivate('ai', card, ab, () => aiAIUseAbilities(then));
         return;
       }
-      const good = /\bdraws?\b|\bcreate\b|\+1\/\+1 counter|\breturn target [a-z ]*card from your graveyard|\bexile target [a-z ]*card from (?:a|an opponent's) graveyard|each opponent loses|deals \w+ damage to (?:any target|target|each opponent)|\bscry\b|\bmill\b|counter on/.test(e);
+      const good = /\breturn this card from your graveyard\b|\bdraws?\b|\bcreate\b|\+1\/\+1 counter|\breturn target [a-z ]*card from your graveyard|\bexile target [a-z ]*card from (?:a|an opponent's) graveyard|each opponent loses|deals \w+ damage to (?:any target|target|each opponent)|\bscry\b|\bmill\b|counter on/.test(e);
       const bad = /until end of turn|you lose (?:\d+|life)|each player|\bdiscard\b/.test(e) && !/\bdraw/.test(e);
       if (!good || bad) continue;
       if (/you lose life equal to the number of cards in your hand/.test(e) && A.hand.length > 3) continue;
@@ -14583,7 +14708,7 @@ function aiPlayerTap(u) {
   if (aiGame.mode === 'attack') { aiToggleAttacker(u); return; }
   // Activated abilities: on your turn with nothing pending, or whenever you hold priority (instant speed)
   const abs = aiActivatedAbilities(card);
-  if (abs.length && !aiGame.over && aiGame.phase === 'playing' && ((aiCanAct() && !aiGame.mode) || aiGame.mode === 'priority')) { aiAbilityChooser(card); return; }
+  if ((abs.length || card.prepared) && !aiGame.over && aiGame.phase === 'playing' && ((aiCanAct() && !aiGame.mode) || aiGame.mode === 'priority')) { aiAbilityChooser(card); return; }
   if (aiGame.mode === 'block' || !aiCanAct()) { showCard(card.name, 'battlefield'); return; }
   if (card.tapped) { showToast('Tapped permanents untap during your next untap step'); return; }
   if (aiCanTapForMana(card, 'player')) {
@@ -14818,10 +14943,11 @@ function aiResolveCombat(attSide, attackers, blocks) {
   const mark = (target, amt, src) => { if (amt > 0) aiFx({ from: { uid: src.uid }, to: { uid: target.uid }, amount: -amt, kind: 'damage' }); marked.set(target.uid, (marked.get(target.uid) || 0) + amt); if (amt > 0 && aiHasKw(src, 'deathtouch')) dt.add(target.uid); };
   const lifelink = (src, side, amt) => { if (amt > 0 && aiHasKw(src, 'lifelink')) { const b = aiGame[side].life; aiGame[side].life += amt; if (aiGame[side].life > b) { aiLogEntry(`  ${src.name} lifelink: +${amt} life`); aiFireTriggers('gain-life', side, { amount: amt }); } } };
 
+  const groups = [];
   for (const step of anyFirst ? ['first', 'regular'] : ['regular']) {
     const strikes = c => step === 'first' ? first(c) : regular(c);
     let toPlayer = 0;
-    const cmdHits = [];
+    const cmdHits = [], stepHits = [];
     for (const atk of attackers) {
       if (dead.has(atk.uid) || !strikes(atk)) continue;
       let power = aiPT(atk).power;
@@ -14841,7 +14967,7 @@ function aiResolveCombat(attSide, attackers, blocks) {
         });
         if (power > 0 && aiHasKw(atk, 'trample')) hit = power;
       }
-      if (hit > 0) { aiFx({ from: { uid: atk.uid }, to: { side: defSide }, amount: -hit, kind: 'damage' }); toPlayer += hit; if (atk.isCommander) cmdHits.push([atk.name, hit]); (aiGame._dmgHits = aiGame._dmgHits || []).push(atk); }
+      if (hit > 0) { aiFx({ from: { uid: atk.uid }, to: { side: defSide }, amount: -hit, kind: 'damage' }); toPlayer += hit; if (atk.isCommander) cmdHits.push([atk.name, hit]); (aiGame._dmgHits = aiGame._dmgHits || []).push(atk); stepHits.push(atk); }
       lifelink(atk, attSide, dealt + hit);
     }
     blocks.forEach((bls, au) => {
@@ -14859,6 +14985,7 @@ function aiResolveCombat(attSide, attackers, blocks) {
       aiLogEntry(`  ${defSide === 'player' ? 'You take' : 'The AI takes'} ${toPlayer} combat damage`);
       cmdHits.forEach(([n, d]) => { D.cmdDamage[n] = (D.cmdDamage[n] || 0) + d; });
     }
+    if (stepHits.length) groups.push(stepHits);
     // State-based actions after each damage step
     for (const [side, list] of [[attSide, attackers], [defSide, [...blocks.values()].flat()]]) {
       list.forEach(c => {
@@ -14873,6 +15000,8 @@ function aiResolveCombat(attSide, attackers, blocks) {
   }
   const hits = aiGame._dmgHits || []; aiGame._dmgHits = [];
   hits.forEach(atk => { if (aiGame[attSide].battlefield.includes(atk)) aiFireTriggers('combat-damage', attSide, { card: atk }); });
+  // "Whenever one or more Dragons you control deal combat damage to an opponent": once per combat damage step
+  groups.forEach(g => aiFireTriggers('group-damage', attSide, { cards: g, defender: defSide }));
   aiCheckState();
 }
 
@@ -15058,6 +15187,7 @@ function aiCastLoop(then) {
     ...A.commandZone.map(c => ({ c, from: 'commandZone' })),
     ...A.exile.filter(c => !aiIsLand(c) && aiPlayableFromExile('ai', c)).map(c => ({ c, from: 'exile' })),
     ...(A.library[0] && !aiIsLand(A.library[0]) && aiTopCastRule('ai', A.library[0]) ? [{ c: A.library[0], from: 'library' }] : []),
+    ...A.battlefield.filter(c => c.prepared).map(c => ({ c: aiPrepCopy(c), from: 'prepared' })),
     ...A.graveyard.filter(c => !aiIsLand(c) && aiCanCastFromGraveyard('ai', c) && !(aiIsInstant(c) && /\btarget\b/.test(aiOracle(c).toLowerCase()))).map(c => ({ c, from: 'graveyard' }))
   ].map(o => {
     const cost = o.from === 'graveyard' && !aiGraveyardCastOk('ai', o.c) ? aiFlashbackCost(o.c) : aiCostOf(o.c);
@@ -15170,12 +15300,12 @@ const AI_OTHER_KW = ['ward', 'equip', 'flashback', 'cycling', 'kicker', 'multiki
   'bestow', 'mutate', 'changeling', 'afterlife', 'amass', 'fabricate', 'mentor', 'training', 'exalted', 'extort', 'battle cry', 'bushido', 'flanking', 'rampage', 'provoke', 'champion',
   'replicate', 'splice', 'buyback', 'retrace', 'jump-start', 'surge', 'spectacle', 'emerge', 'improvise', 'affinity', 'scavenge', 'dredge', 'transmute', 'channel', 'aftermath',
   'backup', 'bargain', 'casualty', 'craft', 'discover', 'enlist', 'for mirrodin!', 'living weapon', 'reconfigure', 'squad', 'ravenous', 'read ahead', 'offspring', 'impending', 'gift'];
-const AI_TRIGGER_EVENTS = ['etb', 'attacks', 'dies', 'other-etb', 'other-dies', 'upkeep', 'end', 'you-attack', 'combat-damage', 'cast', 'opp-cast', 'other-attacks', 'attacked', 'gain-life', 'other-gy', 'you-sac', 'becomes-target'];
+const AI_TRIGGER_EVENTS = ['etb', 'attacks', 'dies', 'other-etb', 'other-dies', 'upkeep', 'end', 'you-attack', 'combat-damage', 'group-damage', 'cast', 'opp-cast', 'other-attacks', 'attacked', 'gain-life', 'other-gy', 'you-sac', 'becomes-target'];
 // Effect text → which sentences the engine turns into actions
 function aiCoverEffect(side, card, eff) {
   const sentences = aiExpandSubjects(eff).split(/(?<=\.)\s+/).map(x => x.trim()).filter(Boolean)
     .reduce((out, sn) => {
-      const glue = out.length && ((/^(?:if|when) you do,/.test(sn) && /\byou may /.test(out[out.length - 1])) || /^if it's |^you may play |^until (?:end of turn|the end of your next turn), you may play |^you may cast (?:it|that card|that spell) without paying |^if you don't, |^if the discovered card's /.test(sn));
+      const glue = out.length && ((/^(?:if|when) you do,/.test(sn) && /\byou may /.test(out[out.length - 1])) || /^if it's |^you may play |^until (?:end of turn|the end of your next turn), you may play |^you may cast (?:it|that card|that spell) without paying |^if you don't, |^if the discovered card's |^at the beginning of your next end step, .+ for each of those cards that are still exiled/.test(sn));
       if (glue) out[out.length - 1] += ' ' + sn; else out.push(sn); return out;
     }, []);
   const got = [], missed = [];
@@ -15201,7 +15331,13 @@ function aiCoverLine(card, line) {
   if (/^if you cast a creature spell this way, it gains haste until end of turn\.?$/.test(line)) return { status: 'auto', what: 'Haste for creatures cast from the top' };
   if (/^gift an? (card|treasure|food|extra card)$/.test(line)) return { status: 'auto', what: 'Gift (you choose whether to promise it as you cast)' };
   if (/^(?:your opponents|players|you|each opponent) can't gain life\.?$/.test(line)) return { status: 'auto', what: "Blocks life gain" };
+  if (AI_CLONE_RE.test(line)) return { status: 'auto', what: 'Becomes a copy as it enters (you pick the creature)' };
   if (line === 'myriad') return { status: 'auto', what: 'Myriad does nothing with a single opponent' };
+  if (/^(?:this creature|this permanent|[a-z ,'-]+?) enters(?: the battlefield)? prepared\.?$/.test(line)) {
+    if (!aiHasPrepSpell(card)) return { status: 'manual', what: 'Prepared, but its spell half was not found' };
+    const cp = aiPrepCopy(card), { got, missed } = aiCoverEffect('player', cp, aiSpellText(cp));
+    return got.length ? { status: missed.length ? 'partial' : 'auto', what: `Prepared: click the creature to cast a copy of ${arCap(cp.name)} (${got.join('; ')})`, missed } : { status: 'manual', what: `Prepared: casting ${cp.name} works, its effect must be done by hand` };
+  }
   if (/^you don't lose unspent (?:(?:white|blue|black|red|green|colorless) )?mana as steps and phases end\.?$/.test(line)) return { status: 'auto', what: 'Keeps that mana between steps' };
   if (/^ward(?:—|\s+)(?:(?:\{[^}]+\})+|pay \d+ life|discard (?:a|an|one|two) cards?)\.?$/.test(line)) return { status: 'auto', what: 'Ward (spells and abilities the opponent aims at it are countered unless they pay)' };
   if (/^hideaway \d+$/.test(line)) return { status: 'auto', what: 'Hideaway (you pick the card to hide as it enters)' };
@@ -15240,7 +15376,7 @@ function aiCoverLine(card, line) {
   if (/^(when|whenever|at)\b/.test(line)) {
     const ctx = { card, side: 'player', active: 'player', who: 'player' };
     let eff = null;
-    for (const ev of AI_TRIGGER_EVENTS) { try { eff = aiTriggerEffect(ev, line, card, ev === 'other-etb' || ev === 'other-dies' || ev === 'other-attacks' || ev === 'attacked' || ev === 'other-gy' || ev === 'you-sac' ? { ...ctx, cover: true, card: { name: '~other~', uid: 'x', tokenData: null, type_line: 'Creature' } } : ev === 'cast' || ev === 'opp-cast' ? { ...ctx, cover: true, card } : ctx); } catch (e) { eff = null; } if (eff) break; }
+    for (const ev of AI_TRIGGER_EVENTS) { try { eff = aiTriggerEffect(ev, line, card, ev === 'other-etb' || ev === 'other-dies' || ev === 'other-attacks' || ev === 'attacked' || ev === 'other-gy' || ev === 'you-sac' || ev === 'group-damage' ? { ...ctx, cover: true, card: { name: '~other~', uid: 'x', tokenData: null, type_line: 'Creature' } } : ev === 'cast' || ev === 'opp-cast' ? { ...ctx, cover: true, card } : ctx); } catch (e) { eff = null; } if (eff) break; }
     if (!eff && /enters (un)?tapped,/.test(line)) eff = line.replace(/^[^,]+,\s*/, '');
     if (!eff) return { status: 'manual', what: 'Trigger condition not recognised (resolve by hand)' };
     const { got, missed } = aiCoverEffect('player', card, eff);
@@ -15253,7 +15389,7 @@ function aiCoverLine(card, line) {
     if (act.unsupported.length) return { status: 'manual', what: `Activated ability: the engine can't pay ${act.unsupported[0]} yet` };
     const { got, missed } = aiCoverEffect('player', card, act.effect);
     if (!got.length) return { status: 'manual', what: 'Activated ability: the effect must be done by hand' };
-    return { status: missed.length ? 'partial' : 'auto', what: `Activated ability (${aiAbilityCostLabel('player', act) || 'no cost'}): ${got.join('; ')}`, missed };
+    return { status: missed.length ? 'partial' : 'auto', what: `Activated ability${act.fromGy ? ' from your graveyard' : ''} (${aiAbilityCostLabel('player', act) || 'no cost'}): ${got.join('; ')}`, missed };
   }
   if (/^(?:this creature|it|[a-z ,'-]+?) enters(?: the battlefield)? with (?:(?:a|an|one) \+1\/\+1 counter on it for each (?:other )?[a-z ]+? (?:card )?(?:you control|in your graveyard)|(?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|x|\d+) (?:\+1\/\+1|-1\/-1|[a-z]+) counters? on it)\.?$/.test(line)) return { status: 'auto', what: 'Enters with counters' };
   if (/^each (?:other )?[a-z ]+? you control enters(?: the battlefield)? with an additional (?:a|an|one|two|three|\d+)? ?\+1\/\+1 counters? on it\.?$/.test(line)) return { status: 'auto', what: 'Extra +1/+1 counters as they enter' };
@@ -15909,6 +16045,8 @@ function arChips(c) {
   if (c.minus) chips.push(`<span class="ai-chip minus">−${c.minus}</span>`);
   if (c.loyalty !== null && c.loyalty !== undefined && (aiIsPlaneswalker(c) || c.loyalty)) chips.push(`<span class="ai-chip loyalty">${c.loyalty}</span>`);
   Object.entries(c.other || {}).forEach(([k, v]) => chips.push(`<span class="ai-chip other">${escapeHtml(k.slice(0, 3))} ${v}</span>`));
+  if (c.copyOf) chips.push(`<span class="ai-chip other" title="A copy of ${escapeHtml(c.copyOf)}${c.copyEot ? ' until end of turn' : ''}">≈ ${escapeHtml(c.copyOf.split(/[ ,]/)[0])}</span>`);
+  if (c.prepared) chips.push(`<span class="ai-chip other" title="Prepared: click it to cast a copy of ${escapeHtml(aiPrepName(c))}">Prep</span>`);
   if (c.eot || (c.eotKw || []).length) chips.push(`<span class="ai-chip eot" title="${escapeHtml((c.eotKw || []).join(', '))}">EOT</span>`);
   if (c.attachedTo && aiGame) { const on = [...aiGame.player.battlefield, ...aiGame.ai.battlefield].find(x => x.uid === c.attachedTo); if (on) chips.push(`<span class="ai-chip other" title="Attached to ${escapeHtml(on.name)}">→ ${escapeHtml(on.name.split(/[ ,]/)[0])}</span>`); }
   if (aiIsCreature(c)) { const eqs = aiEquipmentOn(c); if (eqs.length) chips.push(`<span class="ai-chip other" title="Equipped: ${escapeHtml(eqs.map(e => e.name).join(', '))}">⚔${eqs.length}</span>`); }
@@ -16034,7 +16172,7 @@ function aiSmartSay(why) {
 }
 // Main phase: Claude picks which spell to cast next (or to stop)
 function aiSmartMain(options, then) {
-  const opts = options.map((o, i) => ({ id: 'o' + i, action: o.from === 'commandZone' ? 'cast your commander' : o.from === 'graveyard' ? 'cast from your graveyard' : 'cast', card: aiCardBrief(o.c) }));
+  const opts = options.map((o, i) => ({ id: 'o' + i, action: o.from === 'commandZone' ? 'cast your commander' : o.from === 'graveyard' ? 'cast from your graveyard' : o.from === 'prepared' ? 'cast a copy of a prepared creature\'s spell' : 'cast', card: aiCardBrief(o.c) }));
   opts.push({ id: 'pass', action: 'stop casting for this phase (keep mana and cards)' });
   aiSmartAsk('main', opts).then(r => {
     if (!aiGame || aiGame.over) return;
@@ -16587,7 +16725,9 @@ function arZoneActions(side, zone, c) {
   if (side === 'player' && zone === 'exile' && aiPlayableFromExile('player', c)) return `<div class="ar-zone-acts"><button class="ar-zone-cast" onclick="event.stopPropagation();aiPlayerPlayFromExile('${c.uid}')">${aiIsLand(c) ? 'Play' : 'Cast'}</button></div>` + arZoneActionsMoves(side, zone, c);
   const cast = side === 'player' && zone === 'graveyard' && aiCanCastFromGraveyard('player', c)
     ? `<button class="ar-zone-cast" onclick="event.stopPropagation();aiPlayerCastFromGraveyard('${c.uid}')">${aiFlashbackCost(c) && !aiGraveyardCastOk('player', c) ? 'Flashback ' + manaHtml(aiCostText(aiFlashbackCost(c), 0, 0)) : 'Cast'}</button>` : '';
-  if (cast) return `<div class="ar-zone-acts">${cast}</div>` + arZoneActionsMoves(side, zone, c);
+  const gyAb = side === 'player' && zone === 'graveyard' && aiActivatedAbilities(c, 'graveyard').length
+    ? `<button class="ar-zone-cast" onclick="event.stopPropagation();aiPlayerCastFromGraveyard('${c.uid}')">Ability</button>` : '';
+  if (cast || gyAb) return `<div class="ar-zone-acts">${gyAb || cast}</div>` + arZoneActionsMoves(side, zone, c);
   return arZoneActionsMoves(side, zone, c);
 }
 function arZoneActionsMoves(side, zone, c) {

@@ -78,6 +78,12 @@ For each attacker, strongest first:
   ("choose one that hasn't been chosen this turn", Parapet Thrasher) and modes with no legal target are skipped.
 - **Copies** ("become a copy of any creature", Cursed Mirror, `aiCloneOnEntry`): copies the most valuable creature on
   the battlefield, yours or its own.
+- **"Any number" choices** (`aiAnyNumberPick`, The Elder Dragon War chapter II, God-Eternal Bontu): discards spare
+  lands once it has 7 out (counting the lands it keeps in hand) and spells costing more than its lands + 3; sacrifices
+  lands beyond 8, noncreature tokens other than Treasures, and token creatures with power 1 or less. Then draws that many.
+- **Sagas with read ahead** (`aiSagaEnter`): always starts at chapter I.
+- **"Choose X or Y" as it enters** (Outpost Siege, `aiChooseModeOnEntry`): picks the first option (Khans).
+- **"You may put it into its owner's library third from the top"** (God-Eternals): always does.
 
 ### Known weaknesses
 - No look-ahead: it decides one step at a time.

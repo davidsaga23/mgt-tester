@@ -1675,14 +1675,23 @@ body::before{background:
 body.arena-open{overflow:hidden}
 .arena{position:fixed;inset:0;z-index:180;color:#fff;user-select:none;-webkit-user-select:none;overflow:hidden;
   --cw:clamp(62px,5.4vw,104px);--lw:calc(var(--cw)*.78);--hw:clamp(92px,7.6vw,138px);
+  /* Playmat: indigo cloth (code-made weave in --ar-weave), your side glows violet, the AI's red, a dark vignette and a
+     stitched edge. The summoning circle is .arena::after. A cloth photo can replace --ar-weave later. */
   background:
-    radial-gradient(1200px 420px at 50% 100%,rgba(124,92,255,.16),transparent 70%),
-    radial-gradient(1200px 420px at 50% 0%,rgba(255,80,70,.10),transparent 70%),
-    radial-gradient(900px 600px at 50% 50%,#1b1b26,#0b0b10 75%);
+    radial-gradient(1100px 380px at 50% 104%,rgba(140,100,255,.24),transparent 70%),
+    radial-gradient(1100px 380px at 50% -4%,rgba(255,70,60,.15),transparent 70%),
+    radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(0,0,0,.6) 100%),
+    var(--ar-weave,none) 0 0/260px 260px,
+    radial-gradient(1000px 700px at 50% 50%,#2a2152,#15112c 58%,#08070f 100%);
+  outline:2px dashed rgba(196,176,255,.17);outline-offset:-11px;
+  box-shadow:inset 0 0 0 22px rgba(0,0,0,.16),inset 0 0 140px rgba(0,0,0,.55);
   display:grid;grid-template-columns:230px 1fr 200px;
   grid-template-rows:44px minmax(0,1fr) auto minmax(0,1fr) calc(var(--hw)*1.06);
   grid-template-areas:"top top top" "ohud obf phase" "mid mid phase" "yhud ybf act" "yhud hand act"}
 .arena[hidden]{display:none}
+.arena::after{content:'';position:absolute;left:50%;top:50%;width:min(88vh,92vw);aspect-ratio:1;translate:-50% -50%;background:var(--ar-circle,none) center/contain no-repeat;opacity:.42;pointer-events:none;z-index:-1;animation:arMatSpin 360s linear infinite}
+@keyframes arMatSpin{to{rotate:360deg}}
+@media (prefers-reduced-motion:reduce){.arena::after{animation:none}}
 .arena::before{content:'';position:absolute;left:230px;right:200px;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12),transparent);pointer-events:none}
 .ar-top{grid-area:top;display:flex;align-items:center;justify-content:space-between;padding:6px 12px;z-index:3}
 .ar-title{font-size:.82rem;font-weight:700;color:rgba(255,255,255,.75);letter-spacing:.02em}
@@ -1792,12 +1801,60 @@ body.arena-open{overflow:hidden}
 @keyframes wfRays{0%{transform:rotate(0) scale(.3);opacity:0}15%{opacity:1}100%{transform:rotate(70deg) scale(1);opacity:.9}}
 @keyframes wfWord{0%{transform:scale(3.2);opacity:0;filter:blur(10px)}55%{transform:scale(.92);opacity:1;filter:none}75%{transform:scale(1.05)}100%{transform:scale(1)}}
 @keyframes wfLose{0%{transform:translateY(-40px);opacity:0}100%{transform:none;opacity:1}}
-.ar-over.win{animation:arOverIn .8s 1.4s both cubic-bezier(.2,1.3,.3,1);border-color:rgba(255,210,122,.6);box-shadow:0 0 0 1px rgba(255,210,122,.3),0 0 60px rgba(255,190,70,.35),0 20px 60px rgba(0,0,0,.7)}
-@keyframes arOverIn{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
-.ar-over{text-align:center;padding:22px 34px;border-radius:20px;background:rgba(10,10,16,.92);border:1px solid rgba(255,255,255,.18);box-shadow:0 20px 60px rgba(0,0,0,.7)}
-.ar-over h2{font-size:2.4rem;letter-spacing:-.03em;margin-bottom:4px}
-.ar-over.win h2{color:#ffd27a}.ar-over.lose h2{color:#ff6a5e}
-.ar-over p{color:rgba(255,255,255,.7);margin-bottom:12px}
+/* End screen: a crest over a panel, stats, MVP card, Rematch. .intro plays the entrance once. */
+.ar-over-wrap{position:absolute;inset:0;z-index:70;display:grid;place-items:center;padding:90px 14px 14px;overflow-y:auto;background:radial-gradient(circle at 50% 45%,rgba(0,0,0,.3),rgba(0,0,0,.8));-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.ar-over-wrap.lose{background:radial-gradient(circle at 50% 45%,rgba(40,0,0,.35),rgba(10,0,0,.85))}
+.ar-over{position:relative;width:min(460px,100%);text-align:center;padding:92px 24px 20px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(34,26,64,.97),rgba(12,10,22,.98));border:1px solid rgba(255,214,130,.45);
+  box-shadow:0 0 0 1px rgba(255,214,130,.15),0 0 70px rgba(255,190,70,.22),0 24px 70px rgba(0,0,0,.75)}
+.ar-over::before{content:'';position:absolute;inset:7px;border-radius:16px;border:1px solid rgba(255,214,130,.18);pointer-events:none}
+.ar-over.lose{background:linear-gradient(180deg,rgba(48,16,18,.97),rgba(14,7,9,.98));border-color:rgba(255,110,90,.4);box-shadow:0 0 0 1px rgba(255,110,90,.12),0 0 70px rgba(255,50,30,.2),0 24px 70px rgba(0,0,0,.8)}
+.ar-over.lose::before{border-color:rgba(255,120,100,.14)}
+.ov-crest{position:absolute;left:50%;top:-86px;width:176px;height:176px;translate:-50% 0}
+.ov-crest svg{position:relative;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 10px 18px rgba(0,0,0,.6))}
+.ov-crest::before{content:'';position:absolute;inset:-70%;background:repeating-conic-gradient(rgba(255,215,110,.26) 0 6deg,transparent 6deg 18deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 60%);mask:radial-gradient(circle,#000 18%,transparent 60%);animation:ovRays 24s linear infinite}
+.lose .ov-crest::before{inset:-40%;background:radial-gradient(circle,rgba(255,45,30,.42),transparent 62%);-webkit-mask:none;mask:none;animation:ovPulse 2.6s ease-in-out infinite}
+.ov-title{font-family:"Trajan Pro","Cinzel",Georgia,"Times New Roman",serif;font-size:clamp(2.3rem,9vw,3.4rem);font-weight:700;letter-spacing:.16em;text-transform:uppercase;line-height:1.05;margin:0 0 4px;
+  background:linear-gradient(180deg,#fff6d2,#ffd56e 45%,#b8801f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #4e3206) drop-shadow(0 0 16px rgba(255,190,70,.45))}
+.lose .ov-title{background:linear-gradient(180deg,#ffd9d2,#ff6450 50%,#861409);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #3a0705) drop-shadow(0 0 16px rgba(255,60,40,.45))}
+.ov-reason{color:rgba(255,255,255,.72);margin:0 0 14px;font-size:.95rem}
+.ov-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
+.ov-stat{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:9px 4px 8px}
+.ov-stat b{display:block;font-size:1.45rem;line-height:1.1;font-variant-numeric:tabular-nums;color:#fff}
+.ov-stat span{display:block;margin-top:3px;font-size:.66rem;line-height:1.2;color:rgba(255,255,255,.6)}
+.ov-mvp{display:flex;align-items:center;gap:14px;text-align:left;padding:10px 12px;border-radius:14px;background:linear-gradient(90deg,rgba(255,214,130,.12),rgba(255,255,255,.03));border:1px solid rgba(255,214,130,.2)}
+.lose .ov-mvp{background:linear-gradient(90deg,rgba(255,120,100,.1),rgba(255,255,255,.03));border-color:rgba(255,120,100,.18)}
+.ov-mvp-card{width:58px;flex:none;border-radius:4px;overflow:hidden;rotate:-5deg;box-shadow:0 6px 16px rgba(0,0,0,.6);cursor:pointer}
+.ov-mvp-card img{display:block;width:100%}
+.ov-mvp-card .tk-face{aspect-ratio:63/88;font-size:.55rem}
+.ov-mvp small{display:block;font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:#ffd56e}
+.lose .ov-mvp small{color:#ff9a88}
+.ov-mvp b{display:block;font-size:1rem;color:#fff}
+.ov-mvp span{display:block;font-size:.8rem;color:rgba(255,255,255,.62)}
+.ov-btns{display:flex;gap:10px;justify-content:center;margin-top:16px}
+.ov-btn{flex:1;max-width:190px;padding:12px 14px;border-radius:12px;font-weight:700;font-size:.95rem;cursor:pointer;color:#fff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);transition:transform .15s,filter .15s}
+.ov-btn:hover{transform:translateY(-1px);filter:brightness(1.12)}
+.ov-btn.primary{background:linear-gradient(180deg,#ffdb7e,#dfa22e);color:#2a1900;border-color:#ffe6a8;box-shadow:0 6px 22px rgba(255,180,60,.35)}
+.lose .ov-btn.primary{background:linear-gradient(180deg,#ff8c76,#c9341f);color:#fff;border-color:#ffb6a8;box-shadow:0 6px 22px rgba(255,70,40,.3)}
+.ov-crack{stroke-dasharray:130;stroke-dashoffset:0}
+.ar-over-wrap.intro{animation:ovFade .5s 1s both}
+.intro .ar-over{animation:ovIn .9s 1.2s both cubic-bezier(.2,1.3,.3,1)}
+.intro.lose .ar-over{animation:ovDrop .8s 1.2s both cubic-bezier(.3,1.5,.5,1)}
+.intro .ov-crest svg{animation:ovCrest 1s 1.6s both cubic-bezier(.2,1.4,.3,1)}
+.intro .ov-crack{stroke-dashoffset:130;animation:ovCrack .6s 2.3s forwards}
+.intro .ov-stat{animation:ovUp .45s calc(2s + var(--i) * .12s) both}
+.intro .ov-mvp{animation:ovUp .5s 2.55s both}
+.intro .ov-btns{animation:ovUp .5s 2.75s both}
+@keyframes ovFade{from{opacity:0}}
+@keyframes ovIn{0%{transform:scale(.7);opacity:0}100%{transform:none;opacity:1}}
+@keyframes ovDrop{0%{transform:translateY(-60px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes ovCrest{0%{transform:scale(2.2) rotate(-12deg);opacity:0;filter:blur(6px)}60%{transform:scale(.94);opacity:1;filter:none}100%{transform:none}}
+@keyframes ovCrack{to{stroke-dashoffset:0}}
+@keyframes ovUp{from{transform:translateY(12px);opacity:0}}
+@keyframes ovRays{to{rotate:360deg}}
+@keyframes ovPulse{50%{opacity:.55;transform:scale(.92)}}
+@media (max-width:440px){.ov-stats{grid-template-columns:repeat(2,1fr)}.ar-over{padding:86px 16px 16px}.ov-crest{width:150px;height:150px;top:-74px}}
+@media (prefers-reduced-motion:reduce){.ar-over-wrap *,.ar-over-wrap{animation:none!important}.ov-crack{stroke-dashoffset:0!important}}
 
 /* Hand */
 .ar-hand{grid-area:hand;display:flex;justify-content:center;align-items:flex-end;padding-bottom:0;z-index:5;min-width:0}
@@ -12977,7 +13034,7 @@ function aiLifeHook(side) {
     nv = Number(nv);
     if (isNaN(nv)) return;
     if (nv > v && aiCantGainLife(side)) { aiLogEntry(`  → ${aiNameOf(side)} can't gain life`); return; }
-    if (nv < v && aiGame) { if (S.lostAt !== aiGame.turn) { S.lostAt = aiGame.turn; S.lostTurn = 0; } S.lostTurn += v - nv; }
+    if (nv < v && aiGame) { if (S.lostAt !== aiGame.turn) { S.lostAt = aiGame.turn; S.lostTurn = 0; } S.lostTurn += v - nv; S.lostTotal = (S.lostTotal || 0) + v - nv; }
     v = nv;
   } });
 }
@@ -14431,7 +14488,7 @@ function aiCastSpell(side, card, from, opts) {
     else aiRemove(S[from], card);
     if (topRule && topRule.haste && aiIsCreature(card)) { card.eotKw = card.eotKw || []; if (!card.eotKw.includes('haste')) card.eotKw.push('haste'); }
     if (from === 'commandZone') card.casts = (card.casts || 0) + 1;
-    S.stormCount++;
+    S.stormCount++; S.castTotal = (S.castTotal || 0) + 1;
     const costTxt = free ? 'free (without paying its mana cost)' : aiCostText(cost, x, tax) + (adj.notes.length ? ` (${adj.notes.join(', ')})` : '');
     if (!isPlayer) aiRememberAIPlay(card, `Cast for ${costTxt}`);
     aiLogEntry(`${aiWho(side)} cast ${card.name}${opts.kicked ? ' (kicked)' : ''}${opts.gift ? ' (gift promised)' : ''}${from === 'exile' ? ' from exile' : from === 'library' ? ' from the top of the library' : from === 'prepared' ? ` (a copy, from prepared ${card.prepFrom.name.split(' // ')[0]})` : ''}${cmdTax ? ' from the command zone' : ''}${from === 'graveyard' ? (flashback ? ' with flashback' : ' from the graveyard') : ''}${opts.mode ? ` (mode: ${opts.mode})` : ''} for ${costTxt}${cmdTax ? ` (includes {${cmdTax}} commander tax)` : ''}${opts.extraNote ? `, ${opts.extraNote}` : ''}${paid ? ' — tapped ' + paid : ''}`);
@@ -15177,6 +15234,7 @@ function aiResolveCombat(attSide, attackers, blocks) {
       }
       if (hit > 0) { aiFx({ from: { uid: atk.uid }, to: { side: defSide }, amount: -hit, kind: 'damage' }); toPlayer += hit; if (atk.isCommander) cmdHits.push([atk.name, hit]); (aiGame._dmgHits = aiGame._dmgHits || []).push(atk); stepHits.push(atk); }
       lifelink(atk, attSide, dealt + hit);
+      aiNoteMvp(attSide, atk, dealt + hit);
     }
     blocks.forEach((bls, au) => {
       const atk = attackers.find(a => a.uid === au);
@@ -15184,7 +15242,7 @@ function aiResolveCombat(attSide, attackers, blocks) {
       bls.forEach(b => {
         if (dead.has(b.uid) || !strikes(b)) return;
         const p = aiPT(b).power;
-        if (p > 0) { mark(atk, p, b); lifelink(b, defSide, p); }
+        if (p > 0) { mark(atk, p, b); lifelink(b, defSide, p); aiNoteMvp(defSide, b, p); }
       });
     });
     if (toPlayer > 0) {
@@ -16071,6 +16129,8 @@ function arSparks(layer, x, y, n, spread) {
 function arArriveNext() {
   if (arArrive.busy || !arArrive.q.length) return;
   const u = arArrive.q.shift();
+  // Game over: no more cards flying in over the end screen, just show them in place
+  if (aiGame && aiGame.over) { arArriveShow(u); arArrive.q.forEach(arArriveShow); arArrive.q = []; return; }
   const card = aiGame && aiGame.ai.battlefield.find(c => c.uid === u);
   const dest = document.querySelector(`.arena .ar-card:not(.ar-pile)[data-uid="${u}"]`) || document.querySelector(`.arena .ar-pile[data-uids*="${u}"]`);
   if (!card || !dest || document.hidden || AR_RM) { arArriveShow(u); arArriveNext(); return; }
@@ -16113,7 +16173,7 @@ function arGameOverFx(winner) {
   const win = winner === 'player';
   const fx = document.createElement('div');
   fx.id = 'arWinFx'; fx.className = win ? 'win' : 'lose';
-  fx.innerHTML = win ? `<div class="wf-flash"></div><div class="wf-rays"></div><div class="wf-word">VICTORY</div>` : `<div class="wf-dark"></div><div class="wf-word">DEFEAT</div>`;
+  fx.innerHTML = win ? `<div class="wf-flash"></div><div class="wf-rays"></div>` : `<div class="wf-dark"></div>`;
   document.body.appendChild(fx);
   const board = document.querySelector('.arena');
   if (AR_RM) { setTimeout(() => fx.remove(), 2500); return; }
@@ -16223,6 +16283,96 @@ function arShow(show) {
   if (pc && aiGame) pc.innerHTML = `<div class="ar-resume"><p>A match against the AI is in progress.</p><button class="ai-btn-primary" onclick="arShow(true);aiRender()">Return to match</button> <button class="ai-btn-secondary" onclick="aiEndGame()">End match</button></div>`;
 }
 function arCap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+
+// ---------- Playmat: code-drawn cloth weave and summoning circle (set once as CSS variables on the page) ----------
+(function arMatInit() {
+  const url = svg => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  const weave = `<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'>
+    <filter id='n' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .78  0 0 0 0 .72  0 0 0 0 1  .2 0 0 0 -.04'/></filter>
+    <filter id='w' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.01 .7' numOctaves='2' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .6  0 0 0 0 .55  0 0 0 0 .95  .14 0 0 0 -.03'/></filter>
+    <filter id='h' x='0' y='0'><feTurbulence type='fractalNoise' baseFrequency='.7 .01' numOctaves='2' seed='9' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .6  0 0 0 0 .55  0 0 0 0 .95  .1 0 0 0 -.03'/></filter>
+    <rect width='100%' height='100%' filter='url(#n)'/><rect width='100%' height='100%' filter='url(#w)'/><rect width='100%' height='100%' filter='url(#h)'/></svg>`;
+  // Rune-like marks (straight strokes in a 6 by 10 box), set around the circle
+  const G = ['M0 10V0M0 2L5 0M0 5L5 3', 'M0 10V0L4 2.5L0 5L4 10', 'M3 10V0M3 4L0 0M3 4L6 0', 'M3 10V0M0 3L3 0L6 3', 'M0 10L5 4L2.5 0L0 4L5 10',
+    'M0 10V0L5 3M0 4L5 7', 'M0 10V0L6 5M6 10V0L0 5', 'M0 0V10L6 0V10L0 0', 'M0 0L6 10M6 0L0 10', 'M1 10V0M5 10V0M1 5L5 5', 'M0 0L5 5L0 10', 'M3 0V10M0 5L3 2L6 5'];
+  const ring = (r, n, sc) => Array.from({ length: n }, (_, i) => `<path transform='rotate(${(360 / n * i).toFixed(2)}) translate(0 ${-r}) scale(${sc}) translate(-3 -5)' d='${G[(i * 7) % G.length]}'/>`).join('');
+  const star = (r, n, k) => { const pts = Array.from({ length: n }, (_, i) => { const a = (i * k % n) / n * 2 * Math.PI - Math.PI / 2; return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`; }); return `M${pts.join('L')}Z`; };
+  const dots = (r, n, d) => Array.from({ length: n }, (_, i) => { const a = i / n * 2 * Math.PI - Math.PI / 2; return `<circle cx='${(r * Math.cos(a)).toFixed(2)}' cy='${(r * Math.sin(a)).toFixed(2)}' r='${d}'/>`; }).join('');
+  const circle = `<svg xmlns='http://www.w3.org/2000/svg' width='800' height='800' viewBox='-100 -100 200 200'>
+    <defs><filter id='g' x='-10%' y='-10%' width='120%' height='120%'><feGaussianBlur stdDeviation='1.4' result='b'/><feMerge><feMergeNode in='b'/><feMergeNode in='b'/><feMergeNode in='SourceGraphic'/></feMerge></filter></defs>
+    <g filter='url(#g)' fill='none' stroke='#c9b8ff' stroke-linecap='round' stroke-linejoin='round'>
+      <circle r='97' stroke-width='.5' opacity='.7'/><circle r='93' stroke-width='1.6'/><circle r='88.5' stroke-width='.6' stroke-dasharray='1 3'/>
+      <g stroke-width='.9' stroke='#e6d9ff'>${ring(79.5, 30, .85)}</g>
+      <circle r='71' stroke-width='1.2'/><circle r='68' stroke-width='.4'/>
+      <path d='${star(68, 7, 3)}' stroke-width='.9'/><path d='${star(68, 7, 2)}' stroke-width='.45' opacity='.7'/>
+      <g fill='#ffd98a' stroke='none'>${dots(68, 7, 2.2)}</g>
+      <circle r='34' stroke-width='1'/><circle r='30.5' stroke-width='.5' stroke-dasharray='.6 2.4'/>
+      <g stroke-width='.7' opacity='.85'>${ring(24, 12, .55)}</g>
+      <circle r='14' stroke-width='.8'/><path d='${star(11, 8, 3)}' stroke-width='.6' stroke='#ffd98a'/>
+    </g></svg>`;
+  try { document.documentElement.style.setProperty('--ar-weave', url(weave)); document.documentElement.style.setProperty('--ar-circle', url(circle)); } catch (e) {}
+})();
+
+// ---------- End screen: crest, stats, MVP, Rematch ----------
+// Damage each card dealt in combat this game (for the MVP)
+function aiNoteMvp(side, card, n) {
+  if (!aiGame || !(n > 0)) return;
+  aiGame.mvp = aiGame.mvp || { player: {}, ai: {} };
+  const e = aiGame.mvp[side][card.uid] = aiGame.mvp[side][card.uid] || { name: card.name, tokenData: card.tokenData || null, dmg: 0 };
+  e.dmg += n;
+}
+function arMvp(side) {
+  const g = aiGame, list = Object.values((g.mvp || {})[side] || {}).sort((a, b) => b.dmg - a.dmg);
+  if (list.length) return { card: { name: list[0].name, tokenData: list[0].tokenData }, why: `${list[0].dmg} combat damage this game` };
+  const best = g[side].battlefield.filter(aiIsCreature).sort((a, b) => aiPermValue(b) - aiPermValue(a))[0];
+  return best ? { card: best, why: 'Strongest creature on your board' } : null;
+}
+function arCrestSvg(win) {
+  const shield = 'M0 -40L32 -29C32 6 23 26 0 41C-23 26 -32 6 -32 -29Z';
+  const leaf = (i, flip) => { const a = (122 + i * 17) * Math.PI / 180, x = 46 * Math.cos(a), y = 6 + 46 * Math.sin(a) * -1, rot = (122 + i * 17) - 90; return `<ellipse cx='${(flip ? -x : x).toFixed(1)}' cy='${(-y + 12).toFixed(1)}' rx='7' ry='2.8' transform='rotate(${flip ? -rot : rot} ${(flip ? -x : x).toFixed(1)} ${(-y + 12).toFixed(1)})'/>`; };
+  if (win) return `<svg viewBox='-60 -60 120 120' aria-hidden='true'><defs>
+      <linearGradient id='ovG' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#fff1b8'/><stop offset='.45' stop-color='#f2bd4a'/><stop offset='1' stop-color='#8a5a12'/></linearGradient>
+      <linearGradient id='ovB' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#3b2c78'/><stop offset='1' stop-color='#160f33'/></linearGradient></defs>
+    <g fill='#e7b444' stroke='#7a4f0e' stroke-width='.5'>${Array.from({ length: 7 }, (_, i) => leaf(i, false) + leaf(i, true)).join('')}</g>
+    <path d='${shield}' fill='url(#ovG)' stroke='#5c3a08' stroke-width='1.2'/>
+    <path d='M0 -33L26 -24C26 4 19 21 0 34C-19 21 -26 4 -26 -24Z' fill='url(#ovB)'/>
+    <path d='M0 -18L4.5 -4.5L18 0L4.5 4.5L0 18L-4.5 4.5L-18 0L-4.5 -4.5Z' fill='url(#ovG)'/><circle r='3.2' fill='#fff6d6'/>
+    <path d='M-14 -50L-8 -42L0 -52L8 -42L14 -50L12 -38H-12Z' fill='url(#ovG)' stroke='#5c3a08' stroke-width='.8'/></svg>`;
+  return `<svg viewBox='-60 -60 120 120' aria-hidden='true'><defs>
+      <linearGradient id='ovI' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#6d6470'/><stop offset='.5' stop-color='#3a3340'/><stop offset='1' stop-color='#1a161d'/></linearGradient>
+      <radialGradient id='ovR'><stop offset='0' stop-color='#ff5a3c'/><stop offset='1' stop-color='#5a0a04'/></radialGradient></defs>
+    <path d='M-40 34L38 -36' stroke='#2a2328' stroke-width='5' stroke-linecap='round'/><path d='M-40 34L-30 25M-36 38L-44 30' stroke='#8a7f88' stroke-width='3' stroke-linecap='round'/>
+    <path d='${shield}' fill='url(#ovI)' stroke='#120d12' stroke-width='1.4'/>
+    <path d='M0 -33L26 -24C26 4 19 21 0 34C-19 21 -26 4 -26 -24Z' fill='url(#ovR)' opacity='.55'/>
+    <path class='ov-crack' d='M-3 -40L4 -22L-6 -8L5 6L-4 20L2 41' fill='none' stroke='#ff8a6a' stroke-width='2.4' stroke-linejoin='round'/>
+    <path class='ov-crack' d='M-6 -8L-18 -2M5 6L17 12' fill='none' stroke='#ff8a6a' stroke-width='1.4'/>
+    <path d='M38 -36L46 -46' stroke='#8a7f88' stroke-width='3' stroke-linecap='round'/></svg>`;
+}
+function arOverHtml() {
+  const g = aiGame, win = g.over.winner === 'player', k = win ? 'win' : 'lose', intro = !g.overShown;
+  g.overShown = true;
+  // Cards still flying in (the animation layer sits above the board) would cover the end screen: clear them as it appears
+  if (intro) setTimeout(() => { const l = document.getElementById('arFxLayer'); if (l && aiGame && aiGame.over) l.replaceChildren(); }, 1100);
+  const stats = [[g.turn || 0, 'Turns'], [g.ai.lostTotal || 0, 'Life taken from the AI'], [g.player.lostTotal || 0, 'Life you lost'], [g.player.castTotal || 0, 'Spells you cast']];
+  const mvp = arMvp('player');
+  return `<div class="ar-over-wrap ${k}${intro ? ' intro' : ''}">
+    <div class="ar-over ${k}" role="dialog" aria-label="${win ? 'Victory' : 'Defeat'}">
+      <div class="ov-crest">${arCrestSvg(win)}</div>
+      <h2 class="ov-title">${win ? 'Victory' : 'Defeat'}</h2>
+      <p class="ov-reason">${escapeHtml(g.over.reason)}</p>
+      <div class="ov-stats">${stats.map(([n, l], i) => `<div class="ov-stat" style="--i:${i}"><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+      ${mvp ? `<div class="ov-mvp"><div class="ov-mvp-card"${mvp.card.tokenData ? '' : ` onclick="showCard('${escapeStr(mvp.card.name)}','ai-preview')"`}>${arFace(mvp.card, 'normal')}</div>
+        <div><small>${win ? 'Match MVP' : 'Your best card'}</small><b>${escapeHtml(mvp.card.name)}</b><span>${escapeHtml(mvp.why)}</span></div></div>` : ''}
+      <div class="ov-btns"><button class="ov-btn primary" onclick="aiRematch()">Rematch</button><button class="ov-btn" onclick="aiEndGame()">New game</button></div>
+    </div></div>`;
+}
+// Play again with the same two decks
+function aiRematch() {
+  const ref = aiGame && aiGame.aiDeckRef;
+  aiEndGame();
+  if (ref) aiSelectedDeckId = ref;
+  aiStartGame();
+}
 
 // Can this hand card be played right now? (used for Arena's "playable" glow)
 function arCanPlay(c) {
@@ -16644,7 +16794,6 @@ function arCenter() {
   const parts = [arStackPanel()];
   if (g.thinking) parts.push(`<div class="ar-ai-think"><span class="dot"></span><span class="dot"></span><span class="dot"></span> The AI is thinking…</div>`);
   else if (g.aiSay && Date.now() - g.aiSay.t < 20000 && !g.over) parts.push(`<div class="ar-ai-say" title="Tap to read all, tap again to hide" onclick="if(matchMedia('(max-width:760px)').matches && !this.classList.contains('open')){this.classList.add('open')}else{aiGame.aiSay=null;aiRender()}"><b>AI</b> ${escapeHtml(g.aiSay.text)}</div>`);
-  if (g.over) parts.push(`<div class="ar-over ${g.over.winner === 'player' ? 'win' : 'lose'}"><h2>${g.over.winner === 'player' ? 'Victory' : 'Defeat'}</h2><p>${escapeHtml(g.over.reason)}</p><button class="ai-btn-primary" onclick="aiEndGame()">New game</button></div>`);
   if ((g.aiPlays || []).length && !g.playsSeen && g.activePlayer === 'player' && !g.over) {
     parts.push(`<div class="ar-reveal"><div class="ar-reveal-head">Opponent's turn <button onclick="aiGame.playsSeen=true;aiRender()">OK</button></div>
       <div class="ar-reveal-cards">${g.aiPlays.slice(-8).map(p => `<div class="ar-reveal-card" ${p.token ? '' : `data-card-name="${escapeHtml(p.name)}" onclick="showCard('${escapeStr(p.name)}','ai-preview')"`}>
@@ -16718,6 +16867,7 @@ function aiRender() {
     </div>
     <svg class="ar-arrows" id="arArrows"></svg>
     ${arFocusView()}
+    ${aiGame.over ? arOverHtml() : ''}
     ${arLogOpen ? `<aside class="ar-log"><div class="ar-log-head">Game log <button onclick="arLogOpen=false;aiRender()">✕</button></div>
       <div class="ar-log-body" id="aiLogBox">${aiGame.log.slice(-120).map(l => {
         const cls = /^(AI|  →)/.test(l.msg) ? 'log-ai' : /^You/.test(l.msg) ? 'log-you' : /^Turn/.test(l.msg) ? 'log-turn' : '';

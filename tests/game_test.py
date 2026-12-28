@@ -26,6 +26,7 @@ SEED_JS = r"""
   });
   localStorage.setItem('mtg_card_cache_v1', JSON.stringify(recs));
   localStorage.setItem('mtg_ftu_done', '1');
+  localStorage.setItem('mtg_mtu_seen', '1');  // match tour and coach tips already seen (tests/mtu_test.py covers them)
   return names.length;
 }
 """

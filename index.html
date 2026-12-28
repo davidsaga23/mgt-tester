@@ -918,6 +918,39 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 .mana-sym{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:.66rem;font-weight:800;color:#111;box-shadow:inset 0 -1px 0 rgba(0,0,0,.25)}
 .mana-sym.m-W{background:#f8f3d6}.mana-sym.m-U{background:#a9d3ef}.mana-sym.m-B{background:#b9aea9}.mana-sym.m-R{background:#f2a68a}.mana-sym.m-G{background:#9fcfa3}.mana-sym.m-C{background:#d3d0cc}
 .ai-mana-chooser{position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+#mtuTour{position:fixed;inset:0;z-index:9550}
+.mtu-dim{position:absolute;inset:0;background:rgba(5,4,14,.78)}
+.mtu-hole{position:absolute;border-radius:16px;box-shadow:0 0 0 9999px rgba(5,4,14,.74),0 0 0 2px #ffd56e,0 0 28px rgba(255,213,110,.55);transition:all .3s cubic-bezier(.3,.8,.3,1);pointer-events:none}
+.mtu-bubble{position:absolute;padding:14px 16px;border-radius:16px;background:linear-gradient(180deg,#2c2456,#17122e);border:1px solid rgba(255,213,110,.55);box-shadow:0 18px 50px rgba(0,0,0,.6);color:#fff}
+.mtu-bubble.center{left:50%;top:50%;translate:-50% -50%;width:min(380px,90vw);text-align:center}
+.mtu-bubble b{display:block;font-size:1.05rem;color:#ffd56e;margin-bottom:4px}
+.mtu-bubble p{font-size:.88rem;line-height:1.5;color:rgba(255,255,255,.86);margin:0 0 12px}
+.mtu-count{font-size:.66rem;letter-spacing:.12em;color:rgba(255,255,255,.5);margin-bottom:4px}
+.mtu-btns{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.mtu-bubble.center .mtu-btns{justify-content:center}
+.mtu-btns button{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#fff;font-weight:700;cursor:pointer}
+.mtu-btns button.go{background:linear-gradient(180deg,#ffdb7e,#dfa22e);color:#2a1900;border-color:#ffe6a8}
+.mtu-btns .mtu-skip{margin-right:auto;border:none;background:none;color:rgba(255,255,255,.55);text-decoration:underline;padding-left:0}
+#mtuTip{position:fixed;z-index:9540;padding:12px 14px 10px;border-radius:14px;background:#2c2456;border:1px solid rgba(255,213,110,.6);box-shadow:0 12px 34px rgba(0,0,0,.55);color:#fff;animation:mtuPop .35s cubic-bezier(.2,1.3,.3,1)}
+#mtuTip::after{content:'';position:absolute;left:var(--ax,50%);bottom:-7px;width:12px;height:12px;background:#2c2456;border-right:1px solid rgba(255,213,110,.6);border-bottom:1px solid rgba(255,213,110,.6);transform:translateX(-50%) rotate(45deg)}
+#mtuTip.below::after{bottom:auto;top:-7px;transform:translateX(-50%) rotate(225deg)}
+#mtuTip p{margin:0 0 8px;font-size:.84rem;line-height:1.45}
+#mtuTip button{float:right;padding:5px 14px;border-radius:999px;border:none;background:#ffd56e;color:#2a1900;font-weight:800;cursor:pointer}
+@keyframes mtuPop{from{transform:scale(.85);opacity:0}}
+/* Text you may want to copy stays selectable inside the match (the board itself isn't) */
+.ar-log-body,.ar-log-body *,.rv-panel .rv-line,.rv-panel .rv-explain,.rv-panel .rv-answer,.rv-spot-text,.ar-ai-say.open,.ar-trig-text,.ar-trig-will{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+/* The stack: a compact list, top item first */
+.ar-stack{width:min(440px,96%);margin:0 auto;background:rgba(14,12,26,.95);border:1px solid rgba(124,92,255,.45);border-radius:14px;padding:8px;box-shadow:0 12px 34px rgba(0,0,0,.55);max-height:40vh;overflow-y:auto}
+.ar-stack-head{font-size:.66rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.55);margin:0 4px 4px}
+.ar-stack-item{display:flex;gap:10px;align-items:center;padding:6px 8px;margin-top:4px;border-radius:10px;background:rgba(255,255,255,.04);border-left:3px solid #9a84ff;cursor:pointer;text-align:left}
+.ar-stack-item.ai{border-left-color:#ff6a50}
+.ar-stack-item.top{background:rgba(124,92,255,.16)}
+.ar-stack-item.targetable{box-shadow:0 0 0 2px #ff4fd8,0 0 16px rgba(255,79,216,.6)}
+.ar-stack-item img{width:42px;aspect-ratio:63/88;border-radius:4px;object-fit:cover;flex:none;background:#24242e}
+.ar-stack-item > div{min-width:0}
+.ar-stack-item b{display:block;font-size:.84rem;line-height:1.25}
+.ar-stack-item small{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:.72rem;line-height:1.35;color:rgba(255,255,255,.68)}
+@media(max-width:760px){.ar-stack{max-height:30vh;padding:6px}.ar-stack-item img{width:34px}.ar-stack-item b{font-size:.78rem}.ar-stack-item small{font-size:.68rem;-webkit-line-clamp:2}}
 .ar-ask{z-index:9600;align-items:center}
 .ask-sheet{display:flex;flex-direction:column;gap:10px}
 .ask-sheet.wide{max-width:min(640px,96vw)}
@@ -1785,6 +1818,15 @@ body.arena-open{overflow:hidden}
   .rv-card{width:44px}.rv-row{min-height:64px;gap:6px}.rv-spot-card{width:64px}.rv-line{font-size:.92rem}.rv-explain{font-size:.82rem}
   .rv-top{padding:calc(8px + var(--sat,0px)) 10px 8px;flex-wrap:wrap}.rv-turns{order:3;flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){.rv-card.new,.rv-card.gone,.rv-life i{animation:none}.rv-card.gone{opacity:.3}}
+.arena.cast-cmd.cast-player::after,.arena.cast-cmd.cast-ai::after{animation-duration:360s,2.2s}
+.ar-cast-ring{position:absolute;border-radius:50%;border:3px solid #ffd56e;box-shadow:0 0 24px rgba(255,213,110,.7),inset 0 0 24px rgba(255,213,110,.5);pointer-events:none}
+.ar-cast-flash{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen}
+.ar-cast-banner{position:absolute;transform:translateX(-50%);text-align:center;pointer-events:none;white-space:nowrap}
+.ar-cast-banner small{display:block;font-size:.72rem;font-weight:800;letter-spacing:.3em;text-transform:uppercase;color:#ffd56e;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+.ar-cast-banner b{display:block;font-family:"Trajan Pro","Cinzel",Georgia,"Times New Roman",serif;font-size:clamp(1.3rem,4vw,2.2rem);letter-spacing:.12em;text-transform:uppercase;
+  background:linear-gradient(180deg,#fff6d2,#ffd56e 50%,#b8801f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #4e3206) drop-shadow(0 0 14px rgba(255,190,70,.6))}
+.ar-cast-banner.ai b{background:linear-gradient(180deg,#ffd9d2,#ff6450 50%,#861409);-webkit-background-clip:text;background-clip:text}
+.ar-arrive.ar-cast-card.cmd .ar-card-in{box-shadow:0 0 0 3px #ffd56e,0 0 60px rgba(255,213,110,.85),0 0 120px rgba(255,190,70,.5)!important}
 .ar-cast-glow{position:absolute;border-radius:50%;pointer-events:none;mix-blend-mode:screen}
 .ar-cast-ghost{position:absolute;border-radius:6px;overflow:hidden;pointer-events:none}
 .ar-cast-ghost .ar-card-in{width:100%;height:100%}
@@ -2130,7 +2172,7 @@ body.arena-open{overflow:hidden}
   .ar-mid{position:absolute;left:8px;right:8px;top:36%;max-height:52vh;pointer-events:none;z-index:9;grid-area:auto}
   .ar-mid > *{pointer-events:auto}
   .ar-reveal{max-width:100%}
-  .ar-hint{font-size:.68rem}
+  .ar-hint{font-size:.68rem;background:rgba(8,6,16,.88);border-radius:12px;max-width:94vw;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
   .ar-hcard.selected{transform:translateY(calc(var(--hw)*-.2)) rotate(0)}
   .ar-mull-card{width:28vw}
 }
@@ -2259,7 +2301,7 @@ body.arena-open .modal-overlay{z-index:9600}
 .ar-trigger-btns button.rep{opacity:.75}
 
 .ar-top .ar-music-btn{margin-left:auto;font-size:1.05rem}
-.ar-top .ar-music-btn + .ar-icon-btn{margin-left:0}
+.ar-top .ar-music-btn ~ .ar-icon-btn{margin-left:0}
 .ar-music-btn.off{opacity:.45}
 
 .cs-report{width:100%;margin:2px 0 8px;padding:9px;border-radius:12px;border:1px dashed rgba(255,255,255,.3);background:transparent;color:var(--text);font-weight:600;font-size:.8rem;cursor:pointer}
@@ -3233,6 +3275,8 @@ function normalizeState(s) {
   out.inventory = Array.isArray(s.inventory) ? s.inventory.filter(c => c && c.name) : [];
   out.wishlist = Array.isArray(s.wishlist) ? s.wishlist.filter(c => c && c.name) : [];
   out.activeDeckId = out.decks.find(d => d.id === s.activeDeckId) ? s.activeDeckId : out.decks[0].id;
+  // First time in Play vs AI: tour seen, first opponent set, coach tips already shown
+  if (s.mtu && typeof s.mtu === 'object') out.mtu = { tour: !!s.mtu.tour, foe: !!s.mtu.foe, tips: Object.fromEntries(Object.keys(s.mtu.tips || {}).filter(k => mtuTipNames().includes(k)).map(k => [k, true])) };
   // Profile picture: a card's art from Scryfall's image server (nothing else is accepted)
   const pr = s.profile;
   if (pr && typeof pr.avatarArt === 'string' && /^https:\/\/cards\.scryfall\.io\/[\w\/.\-?=&]+$/.test(pr.avatarArt))
@@ -6472,7 +6516,9 @@ function isPristineState() {
 }
 
 function adoptServerState(s, version) {
+  const keepMtu = state && state.mtu;
   state = normalizeState(s);
+  if (keepMtu) state.mtu = { tour: keepMtu.tour || !!(state.mtu && state.mtu.tour), foe: keepMtu.foe || !!(state.mtu && state.mtu.foe), tips: { ...(keepMtu.tips || {}), ...((state.mtu && state.mtu.tips) || {}) } };
   bindActive();
   sync.version = version;
   sync.lastJson = JSON.stringify(state);
@@ -14219,6 +14265,7 @@ function aiDeckById(id) {
 }
 function aiPickOpponentDeck() {
   if (!state.decks || state.decks.length === 0) { showToast('Create at least one deck first'); return; }
+  if (!mtuDone('foe') && !aiFriendDeck) setTimeout(mtuFirstFoe, 0);
   const el = document.getElementById('ptContent');
   if (!el) return;
   if (!aiSelectedDeckId) { const first = aiFriendDeck || state.decks.find(aiDeckPlayable); if (first) aiSelectedDeckId = first.id; }
@@ -16532,6 +16579,131 @@ function aiSendGame() {
   };
 }
 
+
+// ---------- First time in Play vs AI: a friendly first opponent, a short tour of the board, then coach tips ----------
+// Saved with the player's data (state.mtu, synced when signed in). 'mtg_mtu_seen' on this device also counts as seen.
+function mtuTipNames() { return ['land', 'cast', 'stack', 'trigger', 'target', 'attack', 'attackPick', 'block', 'endturn', 'rewind']; }
+function mtuState() { state.mtu = state.mtu || { tour: false, foe: false, tips: {} }; state.mtu.tips = state.mtu.tips || {}; return state.mtu; }
+function mtuDevice() { try { return localStorage.getItem('mtg_mtu_seen') === '1'; } catch (e) { return false; } }
+function mtuDone(k) { if (mtuDevice()) return true; const m = mtuState(); return k === 'tour' || k === 'foe' ? m[k] : !!m.tips[k]; }
+function mtuMark(k) { const m = mtuState(); if (k === 'tour' || k === 'foe') m[k] = true; else m.tips[k] = true; persist(); }
+function mtuReplay() {
+  state.mtu = { tour: false, foe: true, tips: {} };
+  try { localStorage.removeItem('mtg_mtu_seen'); } catch (e) {}
+  persist(); mtuHideTip(); mtuTourStart();
+}
+// The first opponent: a beginner precon (the 2022 Starter Commander Decks were made for new players), not a mirror match
+async function mtuFirstFoe() {
+  if (mtuDone('foe') || aiFriendDeck) return;
+  mtuMark('foe');
+  try { await loadPreconList(); } catch (e) { return; }
+  const want = ['first flight', 'token triumph', 'draconic destruction', 'chaos incarnate', 'grave danger', 'elven empire', 'animated army', 'squirreled away', 'draconic dissent'];
+  const pick = want.map(w => (preconList || []).find(d => d.name.toLowerCase() === w) || (preconList || []).find(d => d.name.toLowerCase().includes(w))).find(Boolean);
+  if (!pick || aiFriendDeck) return;
+  await aiLoadPrecon(pick.fileName);
+  const info = document.getElementById('aiPreconInfo');
+  if (info && aiFriendDeck) info.innerHTML = `<b>First game tip:</b> the AI will play <b>${escapeHtml(aiFriendDeck.name)}</b>, a straightforward precon, so the game is easy to follow. Pick any other deck if you like.`;
+}
+// The tour: a spotlight on each part of the board with a short explanation
+const MTU_STEPS = [
+  { title: 'Welcome to your first match', text: "This is Commander, one on one against the AI. You both start at 40 life. Bring the AI to 0 to win. Here's a quick look around the board." },
+  { sel: '#arena .ar-hud.you .ar-avatar', title: 'Your life', text: 'Your life total. Use − and + to change it by hand, or tap the number to type it. It turns red at 10 or less.' },
+  { sel: '#arena .ar-hud.opp .ar-avatar', title: 'The AI', text: "The AI's life. Its ring shows how strong it is: silver Classic, blue Smart, gold Smart+." },
+  { sel: '#arena .ar-hud.you .ar-zones', title: 'Your piles', text: 'Library (your deck), graveyard (used and destroyed cards) and exile (cards removed from the game). Tap a pile to look inside.' },
+  { sel: '#arena .ar-hud.you .ar-cz', title: 'Your commander', text: 'Your commander waits in the command zone. Tap it to cast it when you have the mana. Each time it comes back here, it costs {2} more.' },
+  { sel: '#arena .ar-hand', title: 'Your hand', text: 'Cards that glow can be played right now. Tap one to play it; the app taps your lands to pay. Hold a card (or hover it) to see it big.' },
+  { sel: '#arena .ar-phases', title: 'The turn', text: 'Each turn goes untap, upkeep, draw, main phase, combat, a second main phase and the end. This shows where you are.' },
+  { sel: '#arPrimary', title: 'The big button', text: 'It always says what comes next: Attack, End turn, Resolve, Block... When you are unsure, look here.' },
+  { sel: '#arena .ar-rewind-btn', alt: '#arena .ar-top .ar-icon-btn', title: 'Rewind and the menu', text: 'Missed something? Rewind replays the game step by step and explains each one. The ☰ menu also has learning mode, the game log and "Send this game to Claude".' },
+  { title: "You're ready", text: 'Little tips will pop up the first time something happens, like playing a land or blocking. You can replay this tour from the ☰ menu. Have fun!' }
+];
+let mtuTour = null;
+function mtuTourStart() {
+  if (!aiGame || document.getElementById('mtuTour')) return;
+  mtuTour = { i: 0 };
+  mtuTourDraw();
+}
+function mtuTarget(st) {
+  for (const sel of [st.sel, st.alt].filter(Boolean)) {
+    const el = document.querySelector(sel);
+    if (el) { const r = el.getBoundingClientRect(); if (r.width > 2 && r.height > 2 && getComputedStyle(el).visibility !== 'hidden') return r; }
+  }
+  return null;
+}
+function mtuTourDraw() {
+  if (!mtuTour) return;
+  let st = MTU_STEPS[mtuTour.i], r = st.sel ? mtuTarget(st) : null;
+  // A part that isn't on this screen (for example the phone layout) is skipped
+  while (st.sel && !r && mtuTour.i < MTU_STEPS.length - 1) { mtuTour.i += mtuTour.dir || 1; st = MTU_STEPS[mtuTour.i]; r = st.sel ? mtuTarget(st) : null; }
+  let ov = document.getElementById('mtuTour');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'mtuTour'; document.body.appendChild(ov); }
+  const last = mtuTour.i === MTU_STEPS.length - 1, pad = 8;
+  ov.innerHTML = `${r ? `<div class="mtu-hole" style="left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px"></div>` : '<div class="mtu-dim"></div>'}
+    <div class="mtu-bubble${r ? '' : ' center'}" role="dialog" aria-label="${escapeHtml(st.title)}">
+      <div class="mtu-count">${mtuTour.i + 1} / ${MTU_STEPS.length}</div><b>${escapeHtml(st.title)}</b><p>${manaHtml(st.text)}</p>
+      <div class="mtu-btns">${last ? '' : '<button class="mtu-skip" onclick="mtuTourEnd()">Skip tour</button>'}${mtuTour.i ? '<button onclick="mtuTourGo(-1)">Back</button>' : ''}<button class="go" onclick="${last ? 'mtuTourEnd()' : 'mtuTourGo(1)'}">${last ? 'Start playing' : 'Next'}</button></div></div>`;
+  const b = ov.querySelector('.mtu-bubble');
+  if (r) {
+    const bw = Math.min(320, innerWidth - 24), bh = b.offsetHeight;
+    let top = r.bottom + pad + 12 + bh < innerHeight - 8 ? r.bottom + pad + 12 : r.top - pad - 12 - bh;
+    if (top < 8) top = Math.max(8, Math.min(innerHeight - bh - 8, r.top + r.height / 2 - bh / 2)), b.classList.add('side');
+    let left = Math.max(12, Math.min(innerWidth - bw - 12, r.left + r.width / 2 - bw / 2));
+    if (b.classList.contains('side')) left = r.right + pad + 12 + bw < innerWidth - 8 ? r.right + pad + 12 : Math.max(12, r.left - pad - 12 - bw);
+    b.style.cssText = `left:${left}px;top:${top}px;width:${bw}px`;
+  }
+}
+function mtuTourGo(d) { if (!mtuTour) return; mtuTour.dir = d; mtuTour.i = Math.max(0, Math.min(MTU_STEPS.length - 1, mtuTour.i + d)); mtuTourDraw(); }
+function mtuTourEnd() { mtuTour = null; document.getElementById('mtuTour')?.remove(); mtuMark('tour'); if (aiGame) aiRender(); }
+window.addEventListener('resize', () => { if (mtuTour) mtuTourDraw(); });
+// Coach tips: once each, the first time the moment comes up; they point at the thing to use and never block the board
+function mtuTips() {
+  const g = aiGame, P = g.player, mine = g.activePlayer === 'player' && !g.over;
+  const handCard = test => { const c = P.hand.find(test); return c ? `#arena .ar-hcard[data-uid="${c.uid}"]` : null; };
+  const label = ((document.getElementById('arPrimary') || {}).textContent || '').trim();
+  return [
+    { k: 'block', on: g.mode === 'block', sel: '#arena .ar-bf.you', text: 'The AI is attacking! To block, tap one of your untapped creatures, then the attacker it should block. Unblocked attackers deal their damage to you.' },
+    { k: 'target', on: g.mode === 'target', sel: '#arena .ar-hint', text: 'Choose a target. Everything you can pick glows.' },
+    { k: 'trigger', on: (g.reminders || []).length > 0 && !g.trigMin && !g.mode, sel: '#arena .ar-trig-float', text: 'One of your cards triggered. Press Resolve and the app does it, or Skip. When several trigger, swipe to choose which goes first.' },
+    { k: 'stack', on: (g.stack || []).length > 0, sel: '#arena .ar-stack', text: 'Spells and abilities wait on the stack first, so the other player can respond. The top one resolves first.' },
+    { k: 'attackPick', on: g.mode === 'attack', sel: '#arena .ar-bf.you', text: 'Tap the creatures you want to attack with, then confirm. Attacking taps them, so they can\'t block on the AI\'s turn.' },
+    { k: 'land', on: mine && aiInMain() && !g.mode && !P.landPlayed && P.hand.some(aiIsLand), sel: handCard(aiIsLand), text: 'You can play one land each turn. Tap a land in your hand to put it onto the battlefield. Lands make the mana you pay for spells.' },
+    { k: 'cast', on: mine && aiInMain() && !g.mode && P.hand.some(c => !aiIsLand(c) && arCanPlay(c)), sel: handCard(c => !aiIsLand(c) && arCanPlay(c)), text: 'Glowing cards can be cast now. Tap one to cast it; the app taps your lands to pay.' },
+    { k: 'attack', on: mine && g.step === 'main1' && !g.mode && /attack/i.test(label) && P.battlefield.some(c => aiCanAttack(c)), sel: '#arPrimary', text: 'You have a creature that can attack. Press this, then tap the creatures to send.' },
+    { k: 'rewind', on: mine && g.turn >= 3 && !g.mode, sel: '#arena .ar-rewind-btn', alt: '#arena .ar-top .ar-icon-btn', text: 'Missed what the AI did on its turn? Rewind replays it step by step (on phones it\'s in the ☰ menu).' },
+    { k: 'endturn', on: mine && !g.mode && /end turn/i.test(label) && !P.hand.some(c => arCanPlay(c)), sel: '#arPrimary', text: 'Nothing left to do? Press End turn. The AI then takes its turn.' }
+  ];
+}
+let mtuTipNow = null;
+function mtuHideTip(markSeen) { if (mtuTipNow && markSeen) mtuMark(mtuTipNow); mtuTipNow = null; document.getElementById('mtuTip')?.remove(); }
+function mtuAfterRender() {
+  if (!aiGame || aiGame.sandbox) return;
+  if (mtuTour) { setTimeout(mtuTourDraw, 30); return; }
+  if (aiGame.phase !== 'playing') return;
+  if (!mtuDone('tour') && !mtuDevice() && !rv && !arAskOpen()) { setTimeout(() => { if (aiGame && !mtuTour && !mtuDone('tour') && !arAskOpen()) mtuTourStart(); }, 700); return; }
+  if (rv || arAskOpen() || aiGame.over || document.getElementById('mtuTour')) { if (mtuTipNow) mtuHideTip(false); return; }
+  const tips = mtuTips();
+  if (mtuTipNow) { const cur = tips.find(t => t.k === mtuTipNow); if (cur && cur.on) { mtuPlaceTip(cur); return; } mtuHideTip(true); }
+  const t = tips.find(x => x.on && !mtuDone(x.k) && mtuTarget(x));
+  if (!t) return;
+  mtuTipNow = t.k;
+  mtuPlaceTip(t);
+}
+function mtuPlaceTip(t) {
+  const r = mtuTarget(t);
+  let el = document.getElementById('mtuTip');
+  if (!r) { el?.remove(); return; }
+  if (!el || el.dataset.k !== t.k) {
+    el?.remove(); el = document.createElement('div'); el.id = 'mtuTip'; el.dataset.k = t.k;
+    el.innerHTML = `<p>${manaHtml(t.text)}</p><button onclick="mtuHideTip(true)">Got it</button>`;
+    document.body.appendChild(el);
+  }
+  const w = Math.min(290, innerWidth - 24), h = el.offsetHeight;
+  const above = r.top - h - 14 > 8;
+  const top = above ? r.top - h - 14 : Math.min(innerHeight - h - 8, r.bottom + 14);
+  const left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
+  el.style.cssText = `left:${left}px;top:${top}px;width:${w}px;--ax:${Math.max(16, Math.min(w - 16, r.left + r.width / 2 - left))}px`;
+  el.classList.toggle('below', !above);
+}
 // ---------- Rewind and learning mode: step through the game log one event at a time ----------
 // Every log line has a light copy of the board (aiSnapNow). The viewer shows that board, plays what changed since the
 // step before (cards arriving, cards leaving, life moving), names the card involved and explains the step in plain
@@ -16608,6 +16780,8 @@ function rvExplain(line, idx) {
   if (/^(?:You played|AI plays) /.test(L)) return ['Playing a land', 'Each player may play one land per turn, during their own main phase, when nothing is waiting on the stack. Playing a land is not a spell, so nobody can respond to it.'];
   if (/^(?:You|AI) cast .+? \(a copy\) for /.test(L)) return ['Casting a copy', "A copy of a card is cast like a spell, here without paying its mana cost. It isn't a card: a copied instant or sorcery just stops existing after it resolves, and a copied permanent becomes a token (rule 707.10)."];
   if (/\(cost: boast/.test(L)) return ['Boast', 'A boast ability can be used only if the creature attacked this turn, and only once each turn (rule 702.142). Its cost is paid first, then it goes on the stack like any ability.'];
+  if (/enters prepared/.test(L)) return ['Prepared', 'This creature has a spell printed on the bottom half of its card. While it is "prepared", its controller may cast a copy of that spell, paying its cost. Casting it uses up the preparation.'];
+  if ((m = L.match(/^(You|AI) cast (.+?) \(a copy, from prepared (.+?)\) for/))) return [`${m[1] === 'You' ? 'You cast' : 'The AI casts'} ${m[2]}`, `This is the spell half of ${m[3]}, cast as a copy because the creature was prepared. "You" on that spell means whoever cast it${m[1] === 'AI' ? ', here the AI' : ''}. A copy isn't a card, so it doesn't go to the graveyard afterwards.`];
   if ((m = L.match(/^(You|AI) cast (.+?) for (.+?)(?: — tapped (.+))?$/))) {
     const t = typeOf(m[2]);
     const kind = /instant/.test(t) ? 'An instant can be cast at almost any time, even during the opponent\'s turn.' : /sorcery/.test(t) ? 'A sorcery can only be cast in its owner\'s main phase, when the stack is empty.' : /creature/.test(t) ? 'A creature can\'t attack or use tap abilities the turn it arrives (summoning sickness), unless it has haste.' : 'A permanent stays on the battlefield after it resolves.';
@@ -17024,7 +17198,9 @@ function arCastNext() {
   const root = document.getElementById('arena');
   if (!root || root.hidden || document.hidden || !aiGame) { arArriveShow(ev.uid); arCastNext(); return; }
   arCast.busy = true;
-  const gen = arCast.gen, T = arCast.q.length >= 2 ? 0.55 : 1, you = ev.side === 'player';
+  // Casting a commander from the command zone gets a bigger show: longer swell, gold shockwaves, a banner
+  const cmd = ev.from === 'commandZone';
+  const gen = arCast.gen, T = cmd ? 1.45 : arCast.q.length >= 2 ? 0.55 : 1, you = ev.side === 'player';
   const layer = arFxLayer(), ar = arRectOf(root);
   const cx = ar.x + ar.w / 2, cy = ar.y + ar.h / 2;
   const tone = you ? { glow: 'rgba(150,120,255,', solid: '#b49cff', cls: 'cast-player' } : { glow: 'rgba(255,70,50,', solid: '#ff6a50', cls: 'cast-ai' };
@@ -17040,8 +17216,33 @@ function arCastNext() {
     setTimeout(() => gh.remove(), 1500);
   }
   // 2) the circle swells and glows
-  root.classList.remove('cast-player', 'cast-ai'); void root.offsetWidth; root.classList.add(tone.cls);
-  setTimeout(() => root.classList.remove(tone.cls), 1500 * T);
+  root.classList.remove('cast-player', 'cast-ai', 'cast-cmd'); void root.offsetWidth; root.classList.add(tone.cls); if (cmd) root.classList.add('cast-cmd');
+  setTimeout(() => root.classList.remove(tone.cls, 'cast-cmd'), 1500 * T);
+  if (cmd) {
+    for (let k = 0; k < 3; k++) {
+      const ring = document.createElement('div');
+      ring.className = 'ar-cast-ring';
+      const rs = Math.min(ar.w, ar.h) * 0.5;
+      ring.style.cssText = `left:${cx - rs / 2}px;top:${cy - rs / 2}px;width:${rs}px;height:${rs}px;border-color:${k === 1 ? tone.solid : '#ffd56e'}`;
+      layer.appendChild(ring);
+      ring.animate([{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(.6)', opacity: 1, offset: .2 }, { transform: 'scale(2.6)', opacity: 0 }], { duration: 1500, delay: 250 + k * 260, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' }).onfinish = () => ring.remove();
+      setTimeout(() => ring.remove(), 3500);
+    }
+    const flash = document.createElement('div');
+    flash.className = 'ar-cast-flash';
+    flash.style.background = `radial-gradient(circle at 50% 50%,rgba(255,236,170,.55),${tone.glow}.25) 35%,transparent 70%)`;
+    layer.appendChild(flash);
+    flash.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 0 }], { duration: 1400, delay: 300, fill: 'both' }).onfinish = () => flash.remove();
+    setTimeout(() => flash.remove(), 3000);
+    const ban = document.createElement('div');
+    ban.className = 'ar-cast-banner ' + (you ? 'you' : 'ai');
+    ban.innerHTML = `<small>${you ? 'Your commander' : "The AI's commander"}</small><b>${escapeHtml(ev.name)}</b>`;
+    ban.style.cssText = `left:${cx}px;top:${Math.min(ar.y + ar.h - 70, cy + ar.h * 0.24)}px`;
+    layer.appendChild(ban);
+    ban.animate([{ transform: 'translate(-50%,10px) scale(.8)', opacity: 0, letterSpacing: '.6em' }, { transform: 'translate(-50%,0) scale(1)', opacity: 1, letterSpacing: '.12em', offset: .3 }, { opacity: 1, offset: .8 }, { transform: 'translate(-50%,-6px)', opacity: 0 }],
+      { duration: 2300, delay: 600, easing: 'ease-out', fill: 'both' }).onfinish = () => ban.remove();
+    setTimeout(() => ban.remove(), 4000);
+  }
   const glow = document.createElement('div');
   glow.className = 'ar-cast-glow';
   const gs = Math.min(ar.w, ar.h) * 0.9;
@@ -17053,9 +17254,9 @@ function arCastNext() {
   const dest0 = root.querySelector(`.ar-card[data-uid="${ev.uid}"]`);
   const r0 = dest0 ? arRectOf(dest0) : null;
   const w = r0 ? r0.w : Math.min(110, ar.w * 0.14), hgt = r0 ? r0.h : w * 1.396;
-  const big = Math.min(2.4, (ar.h * 0.42) / hgt, (ar.w * 0.5) / w);
+  const big = Math.min(cmd ? 3 : 2.4, (ar.h * (cmd ? 0.52 : 0.42)) / hgt, (ar.w * (cmd ? 0.6 : 0.5)) / w);
   const el = document.createElement('div');
-  el.className = 'ar-arrive glow ar-cast-card ' + (you ? 'you' : 'ai');
+  el.className = 'ar-arrive glow ar-cast-card ' + (you ? 'you' : 'ai') + (cmd ? ' cmd' : '');
   el.style.cssText = `left:0;top:0;width:${w}px;height:${hgt}px`;
   el.innerHTML = `<div class="ar-card-in">${arFace({ name: ev.name }, 'normal')}</div>`;
   layer.appendChild(el);
@@ -17070,11 +17271,11 @@ function arCastNext() {
     arCast.busy = false;
     setTimeout(arCastNext, 80 * T);
   };
-  setTimeout(land, 4000);
+  setTimeout(land, cmd ? 6000 : 4000);
   el.animate([at(x0, y0, 0.15, 75, { opacity: 0, filter: 'brightness(3) blur(6px)' }), at(x0, y0, big, 0, { opacity: 1, filter: 'brightness(1.1)' })],
     { duration: 560 * T, delay: 260 * T, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'both' }).onfinish = () => {
     if (landed) return;
-    arSparks(layer, cx, cy, T < 1 ? 10 : 22, w * big * 0.7);
+    arSparks(layer, cx, cy, cmd ? 46 : T < 1 ? 10 : 22, w * big * (cmd ? 1 : 0.7));
     setTimeout(() => {
       if (landed || !el.isConnected) return;
       // 4) onto its spot on the board (a permanent that already resolved) or onto the stack
@@ -17746,6 +17947,7 @@ function aiRender() {
   arSyncGyPicker();
   requestAnimationFrame(arDrawArrows);
   rvAfterRender();
+  mtuAfterRender();
 }
 
 // ---------- Interactions ----------
@@ -18089,6 +18291,7 @@ function arMenu(e) {
     item(rvPrefs().learn ? 'Learning mode: on (tap to turn off)' : 'Learning mode: off (tap to turn on)', 'rvToggleLearn()'),
     item(`Steps to show: ${rvPrefs().every ? 'every event' : 'key moments'} (tap to change)`, 'rvToggleEvery()'),
     item('Send this game to Claude', 'aiSendGame()'),
+    item('Replay the tutorial', 'mtuReplay()'),
     item(arMusic.isOn() ? 'Music: on (tap to mute)' : 'Music: off (tap to play)', 'arMusic.toggle()'),
     item(`Music volume: ${Math.round(arMusic.vol() * 100)}% (tap to change)`, `arMusic.setVol(${[0.25, 0.5, 0.75, 1][([0.25, 0.5, 0.75, 1].indexOf(arMusic.vol()) + 1) % 4] ?? 0.5});aiRender()`),
     ...(aiGame && aiGame.activePlayer === 'ai' && !aiGame.over ? [item('AI stuck? Skip to my turn', "aiUnstick('manual')")] : []),

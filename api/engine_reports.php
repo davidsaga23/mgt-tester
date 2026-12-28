@@ -7,6 +7,8 @@
  *   POST api/engine_reports.php  {cards: [{card, type_line, oracle, did}], context}
  *        -> {ok, sent, skipped, issues: [{number, url}]}   (whole-collection scan; 2 per user per day, up to 400 cards;
  *           cards already sent in the last 14 days are skipped; new ones are grouped into batch issues of 40)
+ *   POST api/engine_reports.php  {game: {title, note, summary, board, log: [lines]}}
+ *        -> {ok, issue_number?, issue_url?}   (a whole AI match sent for review; 6 per user per day; labels engine-gap + game-review)
  *   GET  api/engine_reports.php?list=1                -> {ok, cards: [...]}   (admin only)
  *
  * Each card gets one GitHub issue labelled "engine-gap" (repeat reports add a comment).
@@ -53,7 +55,8 @@ function gh(string $method, string $path, ?array $body = null): array
     if ($token === '' || !function_exists('curl_init')) {
         return [0, null];
     }
-    $ch = curl_init('https://api.github.com/repos/' . $repo . $path);
+    $base = rtrim((string) ($cfg['api_base'] ?? 'https://api.github.com'), '/'); // tests point this at a stand-in
+    $ch = curl_init($base . '/repos/' . $repo . $path);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_CUSTOMREQUEST => $method,
@@ -204,6 +207,66 @@ if (isset($in['cards']) && is_array($in['cards'])) {
         usleep(400000); // stay well under GitHub's rate limit for creating issues
     }
     json_out(['ok' => true, 'sent' => $total, 'skipped' => $skipped, 'issues' => $issues, 'github' => !empty(config()['github']['token'])]);
+}
+
+// ---- A whole game sent for review: the player's note, the board and the full log, as one issue ----
+if (isset($in['game']) && is_array($in['game'])) {
+    if (!rate_limit_allow('engine_game:' . $user['id'], 6, 86400)) {
+        fail('You can send 6 games a day. Thanks, try again tomorrow.', 429);
+    }
+    $g = $in['game'];
+    $title = mb_substr(trim((string) ($g['title'] ?? 'AI match')), 0, 120);
+    $note = mb_substr(trim((string) ($g['note'] ?? '')), 0, 1500);
+    $summary = mb_substr(trim((string) ($g['summary'] ?? '')), 0, 1500);
+    $board = mb_substr(trim((string) ($g['board'] ?? '')), 0, 8000);
+    $lines = [];
+    foreach (array_slice(is_array($g['log'] ?? null) ? $g['log'] : [], -2000) as $l) {
+        $l = mb_substr(trim((string) $l), 0, 400);
+        if ($l !== '') {
+            $lines[] = $l;
+        }
+    }
+    // A GitHub issue holds 65,536 characters: keep the newest log lines that fit
+    $kept = [];
+    $budget = 42000;
+    for ($i = count($lines) - 1; $i >= 0; $i--) {
+        $len = mb_strlen($lines[$i]) + 1;
+        if ($budget - $len < 0) {
+            break;
+        }
+        $budget -= $len;
+        array_unshift($kept, $lines[$i]);
+    }
+    $cut = count($lines) - count($kept);
+    $body = ['A player sent this AI match for review. Check the log against the Comprehensive Rules (Commander, 1v1, 40 life).',
+        'Fix any rules mistake in the engine with a test, or explain in a comment, in plain words, why each questioned play was legal.', ''];
+    if ($note !== '') {
+        $body[] = '**Player note:**';
+        $body[] = '> ' . str_replace("\n", "\n> ", gh_safe($note, 1500));
+        $body[] = '';
+    }
+    if ($summary !== '') {
+        $body[] = '**Match:** ' . gh_safe($summary, 1500);
+        $body[] = '';
+    }
+    $body[] = '### Board when sent';
+    $body[] = '```';
+    $body[] = gh_safe($board, 8000);
+    $body[] = '```';
+    $body[] = '### Game log' . ($cut > 0 ? " (last " . count($kept) . " lines; $cut earlier lines left out)" : '');
+    $body[] = '```';
+    $body[] = gh_safe(implode("\n", $kept), 45000);
+    $body[] = '```';
+    $pdo->prepare('INSERT INTO engine_reports (user_id, card_name, oracle, did, note, context, created_at) VALUES (?, ?, NULL, ?, ?, ?, NOW())')
+        ->execute([$user['id'], '(game review)', mb_substr($summary, 0, 1000), mb_substr($note, 0, 600), 'game review']);
+    [$s, $issue] = gh('POST', '/issues', [
+        'title' => 'Game review: ' . $title,
+        'body' => implode("\n", $body),
+        'labels' => ['engine-gap', 'game-review'],
+    ]);
+    $ok = $s === 201 && isset($issue['number']);
+    json_out(['ok' => true, 'issue_number' => $ok ? (int) $issue['number'] : null, 'issue_url' => $ok ? ($issue['html_url'] ?? null) : null,
+        'github' => !empty(config()['github']['token'])]);
 }
 
 if (!rate_limit_allow('engine_report:' . $user['id'], REPORTS_PER_DAY, 86400)) {

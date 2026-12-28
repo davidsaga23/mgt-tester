@@ -1861,6 +1861,9 @@ body.arena-open{overflow:hidden}
 .ov-btns{display:flex;gap:10px;justify-content:center;margin-top:16px}
 .ov-btn{flex:1;max-width:190px;padding:12px 14px;border-radius:12px;font-weight:700;font-size:.95rem;cursor:pointer;color:#fff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);transition:transform .15s,filter .15s}
 .ov-btn:hover{transform:translateY(-1px);filter:brightness(1.12)}
+.ov-send{display:block;margin:12px auto 0;background:none;border:none;color:rgba(255,255,255,.6);font-size:.8rem;text-decoration:underline;cursor:pointer}
+.ov-send:hover{color:#fff}
+.intro .ov-send{animation:ovUp .5s 2.9s both}
 .ov-btn.primary{background:linear-gradient(180deg,#ffdb7e,#dfa22e);color:#2a1900;border-color:#ffe6a8;box-shadow:0 6px 22px rgba(255,180,60,.35)}
 .lose .ov-btn.primary{background:linear-gradient(180deg,#ff8c76,#c9341f);color:#fff;border-color:#ffb6a8;box-shadow:0 6px 22px rgba(255,70,40,.3)}
 .ov-crack{stroke-dasharray:130;stroke-dashoffset:0}
@@ -12877,8 +12880,9 @@ function aiSacrificeAction(caster, who, n, desc, what, tally, powerRank) {
   const best = () => { const ps = aiGame[who].battlefield.filter(base).map(c => aiPT(c).power); return powerRank === 'least' ? Math.min(...ps) : Math.max(...ps); };
   const test = powerRank ? c => base(c) && aiPT(c).power === best() : base;
   const sac = cards => cards.forEach(c => { if (tally) tally.n++; aiLogEntry(`  → ${aiNameOf(who)} sacrifice${who === 'ai' ? 's' : ''} ${c.name}`); aiSacrifice(who, c); });
-  if (who === 'player' && caster === 'player') {
-    return { desc: `You sacrifice ${what} (you choose)`, choose: { n, test, what }, runChosen: sac };
+  // The player who sacrifices chooses what (701.21a), also when the AI's card makes you sacrifice
+  if (who === 'player') {
+    return { desc: `You sacrifice ${what} (you choose)`, choose: { n, test, what, forced: caster !== 'player' }, runChosen: sac };
   }
   return {
     desc: `${aiNameOf(who)} sacrifice${who === 'ai' ? 's' : ''} ${what}${who === 'ai' ? '' : ' (weakest chosen for you)'}`,
@@ -12964,6 +12968,24 @@ function aiRunActions(acts, onDone, source) {
       const zone = a.choose.zone || 'battlefield';
       const pool = aiGame.player[zone].filter(a.choose.test);
       const need = Math.min(a.choose.n, pool.length);
+      // The AI's card makes you choose, but nothing waits for your answer (an AI trigger during its turn):
+      // ask right away with a numbered list instead of pausing the board
+      if (a.choose.forced && pool.length > a.choose.n && !(onDone && onDone.waits)) {
+        const picks = [];
+        for (let k = 0; k < need; k++) {
+          const left = pool.filter(c => !picks.includes(c)).sort((x, y) => (x.tokenData ? -5 : 0) - (y.tokenData ? -5 : 0) || aiPermValue(x) - aiPermValue(y));
+          let i = 0;
+          if (typeof prompt === 'function') {
+            const ans = prompt(`${source ? source + ': ' : ''}choose ${a.choose.what.replace(/^\d+ |^(?:a|an) /, '')} to sacrifice${need > 1 ? ` (${k + 1} of ${need})` : ''}. Type its number:\n` +
+              left.map((c, j) => `${j + 1}. ${c.name}${c.tokenData ? ' (token)' : ''}${aiIsCreature(c) ? ` ${aiPT(c).power}/${aiPT(c).toughness}` : ''}`).join('\n'), '1');
+            const v = parseInt(ans, 10);
+            if (v >= 1 && v <= left.length) i = v - 1;
+          }
+          picks.push(left[i]);
+        }
+        a.runChosen(picks);
+        continue;
+      }
       // "Any number" (God-Eternal Bontu, The Elder Dragon War): you may pick none, some or all of them
       if (a.choose.any && pool.length) { aiGame.choosing = { action: a, need, any: true, sel: [], rest: acts.slice(i + 1), onDone, source, prevMode: aiGame.mode, zone }; aiGame.mode = 'choose'; if (typeof aiRender === 'function') aiRender(); return; }
       if (pool.length <= a.choose.n) { a.runChosen(pool); aiLogEntry(`  → ${a.desc.replace(' (you choose)', '')}${pool.length ? '' : ': nothing to sacrifice'}`); continue; }
@@ -14314,7 +14336,9 @@ function aiResolveTop(done) {
     const acts = item.acts || [];
     const tg = acts.filter(a => a.target);
     if (tg.length && tg.every(a => !a.chosen || !a.target.test(a.chosen))) { aiLogEntry('  → its targets are gone, so it does nothing'); aiCheckState(); done(); return; }
-    aiRunActions(acts, () => { aiCheckState(); done(); }, card.name);
+    const fin = () => { aiCheckState(); done(); };
+    fin.waits = true; // the stack waits for this, so a choice can pause here
+    aiRunActions(acts, fin, card.name);
     return;
   }
   aiLogEntry(`${card.name} resolves`);
@@ -14342,6 +14366,7 @@ function aiResolveTop(done) {
   }
   if (!acts.length && item.side === 'player') { aiOfferSpellEffect(card, item.mode); finish(); return; }
   if (!acts.length) { aiLogEntry('  → effect not simulated by the engine'); finish(); return; }
+  finish.waits = true;
   aiRunActions(acts, finish, card.name);
 }
 // Counter a spell on the stack (701.5)
@@ -16075,6 +16100,56 @@ function aiReportCard(name, did, context) {
   };
 }
 
+// ---------- "Send this game to Claude": the whole match (note, board, full log) as one review issue ----------
+function aiGameSnapshot() {
+  const g = aiGame, lvl = arLevel().name;
+  const perm = c => `${c.copyOf ? c.name + ' (copy of ' + c.copyOf + ')' : c.name}${c.tokenData ? ' [token]' : ''}${aiIsCreature(c) ? ' ' + aiPT(c).power + '/' + aiPT(c).toughness : ''}${c.tapped ? ' tapped' : ''}${c.counters ? ' +' + c.counters + '/+' + c.counters + ' counters' : ''}${c.minus ? ' -' + c.minus + '/-' + c.minus + ' counters' : ''}${Object.entries(c.other || {}).map(([k, v]) => ` ${v} ${k}`).join('')}${c.attachedTo ? ' (attached)' : ''}`;
+  const group = list => { const n = {}; list.forEach(x => { n[x] = (n[x] || 0) + 1; }); return Object.entries(n).map(([k, v]) => v > 1 ? `${k} ×${v}` : k).join(', ') || 'none'; };
+  const side = sd => { const S = g[sd], who = sd === 'player' ? 'You' : `AI (${lvl})`;
+    return [`${who}: deck ${S.deckName}, commander ${(g.cmdNames || {})[sd] || 'none'}, life ${S.life}, hand ${S.hand.length}, library ${S.library.length}${Object.keys(S.cmdDamage || {}).length ? ', commander damage taken ' + JSON.stringify(S.cmdDamage) : ''}`,
+      `  Battlefield: ${group(S.battlefield.map(perm))}`, `  Graveyard: ${group(S.graveyard.map(c => c.name))}`, `  Exile: ${group(S.exile.map(c => c.name))}`,
+      `  Command zone: ${group(S.commandZone.map(c => c.name))}`, ...(sd === 'player' ? [`  Hand: ${group(S.hand.map(c => c.name))}`] : [])].join('\n'); };
+  return {
+    title: `${(g.cmdNames || {}).player || g.player.deckName} vs ${(g.cmdNames || {}).ai || g.ai.deckName}, turn ${g.turn}`,
+    summary: `${lvl} AI, turn ${g.turn}, ${g.over ? (g.over.winner === 'player' ? 'you won' : 'the AI won') + ' (' + g.over.reason + ')' : (g.activePlayer === 'player' ? 'your' : "the AI's") + ' turn, step ' + g.step}. Life: you ${g.player.life}, AI ${g.ai.life}.`,
+    board: [side('player'), side('ai'), `Stack: ${(g.stack || []).map(it => it.card.name + ' (' + it.side + ')').join(', ') || 'empty'}`].join('\n'),
+    log: (g.log || []).map(l => String(l.msg || '').replace(/<[^>]+>/g, '').trim()).filter(Boolean)
+  };
+}
+function aiSendGame() {
+  if (!aiGame) return;
+  if (!auth || !auth.token) { showToast('Sign in first (More → Sign in) to send a game to Claude'); return; }
+  document.getElementById('aiReport')?.remove();
+  const snap = aiGameSnapshot();
+  const ov = document.createElement('div');
+  ov.id = 'aiReport';
+  ov.className = 'ai-mana-chooser';
+  ov.style.zIndex = 400;
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div class="ai-mana-sheet ai-card-sheet rep-sheet">
+    <div class="cs-name">Send this game to Claude</div>
+    <p class="cs-hint" style="margin:4px 0 10px">Claude gets the whole game log (${snap.log.length} lines) and the board as it is now, checks the plays against the rules overnight, and fixes or explains anything that looks wrong.</p>
+    <label class="rep-label" for="aiRepNote">What looked wrong? (optional, but it helps)</label>
+    <textarea id="aiRepNote" maxlength="1500" rows="4" placeholder="e.g. On turn 9 the AI destroyed my Lathliss and I don't see why"></textarea>
+    <div class="ai-btn-row" style="justify-content:center;margin-top:10px">
+      <button class="ai-btn-danger" id="aiRepSend">Send</button>
+      <button class="ai-btn-secondary" onclick="document.getElementById('aiReport')?.remove()">Cancel</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+  ov.querySelector('#aiRepSend').onclick = async () => {
+    const btn = ov.querySelector('#aiRepSend');
+    btn.disabled = true; btn.textContent = 'Sending…';
+    try {
+      await apiCall('engine_reports.php', { json: { game: { ...snap, note: ov.querySelector('#aiRepNote').value } } });
+      ov.remove();
+      showToast("Game sent to Claude. You'll find the answer on the report tomorrow.");
+    } catch (e) {
+      btn.disabled = false; btn.textContent = 'Send';
+      showToast(e.status === 401 ? 'Please sign in again' : e.message);
+    }
+  };
+}
+
 // ---------- Visual effects: who hit what, what died, life changes ----------
 const AR_RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let arFxState = null;
@@ -16459,6 +16534,7 @@ function arOverHtml() {
       ${mvp ? `<div class="ov-mvp"><div class="ov-mvp-card"${mvp.card.tokenData ? '' : ` onclick="showCard('${escapeStr(mvp.card.name)}','ai-preview')"`}>${arFace(mvp.card, 'normal')}</div>
         <div><small>${win ? 'Match MVP' : 'Your best card'}</small><b>${escapeHtml(mvp.card.name)}</b><span>${escapeHtml(mvp.why)}</span></div></div>` : ''}
       <div class="ov-btns"><button class="ov-btn primary" onclick="aiRematch()">Rematch</button><button class="ov-btn" onclick="aiEndGame()">New game</button></div>
+      <button class="ov-send" onclick="aiSendGame()">Something looked wrong? Send this game to Claude</button>
     </div></div>`;
 }
 // Play again with the same two decks
@@ -17313,6 +17389,7 @@ function arMenu(e) {
     aiCanAct() ? item('Draw a card (effect)', 'aiPlayerDrawCard()') : '',
     aiCanAct() ? item('Scan a physical card', 'aiScanCard()') : '',
     item('Game log', 'arLogOpen=true;aiRender()'),
+    item('Send this game to Claude', 'aiSendGame()'),
     item(arMusic.isOn() ? 'Music: on (tap to mute)' : 'Music: off (tap to play)', 'arMusic.toggle()'),
     item(`Music volume: ${Math.round(arMusic.vol() * 100)}% (tap to change)`, `arMusic.setVol(${[0.25, 0.5, 0.75, 1][([0.25, 0.5, 0.75, 1].indexOf(arMusic.vol()) + 1) % 4] ?? 0.5});aiRender()`),
     ...(aiGame && aiGame.activePlayer === 'ai' && !aiGame.over ? [item('AI stuck? Skip to my turn', "aiUnstick('manual')")] : []),

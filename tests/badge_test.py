@@ -37,7 +37,7 @@ with sync_playwright() as p:
     ok(r['you'] == 'https://cards.scryfall.io/art_crop/front/1/1/lathliss.jpg', f"your badge shows your profile art: {r['you']}")
     ok('art_crop' in (r['ai'] or '') and 'Gisa' in (r['ai'] or ''), f"the AI's badge shows its commander's art: {r['ai']}")
     ok('lvl-smart' in r['lvl'] and r['who'] == 'AI · Smart', f"the AI ring and label follow its level: {r['lvl']} / {r['who']}")
-    ok(r['life'] == '40' and r['h'] == 84, f"life sits in the shield and the portrait keeps its size: {r}")
+    ok(r['life'] == '40' and r['h'] in (58, 84), f"life sits in the shield and the portrait keeps its size (84, or 58 on shorter screens): {r}")
     pg.evaluate("ppClear()"); pg.evaluate("aiRender()"); pg.wait_for_timeout(200)
     ok('Gisa' in (pg.evaluate("document.querySelector('.ar-hud.you .ar-portrait img')?.getAttribute('src')") or ''), "with no profile picture your badge shows your commander's art")
     pg.evaluate("aiGame.ai.life = 6; aiRender()")

@@ -33,12 +33,15 @@ with sync_playwright() as p:
     r = pg.evaluate("({ bf: names(), gy: aiGame.player.graveyard.map(c => c.name), done: window._done })")
     ok(r == {'bf': ['Grey Bear'], 'gy': ['Big Ogre'], 'done': True}, f"you sacrificed the one you picked (not the weakest), then the spell finished: {r}")
     # 2) an AI trigger: asked right away with a numbered list (weakest first)
-    pg.evaluate("fresh(['Grey Bear', 'Big Ogre']); window._asked = ''; window.prompt = (m, d) => { window._asked = m; return '2'; }; aiEnterBattlefield('ai', mk('Edict Beast'))"); pg.wait_for_timeout(200)
-    r = pg.evaluate("({ bf: names(), asked: window._asked, mode: aiGame.mode })")
-    ok(r['bf'] == ['Grey Bear'] and '1. Grey Bear' in r['asked'] and '2. Big Ogre' in r['asked'] and r['mode'] is None, f"an AI trigger asks you by number and sacrifices your pick: {r}")
+    pg.evaluate("fresh(['Grey Bear', 'Big Ogre']); aiEnterBattlefield('ai', mk('Edict Beast'))"); pg.wait_for_timeout(200)
+    r = pg.evaluate("({ open: arAskOpen(), cards: [...document.querySelectorAll('#arAsk .ask-card b')].map(e => e.textContent), bf: names() })")
+    ok(r['open'] and r['cards'] == ['Grey Bear', 'Big Ogre'] and len(r['bf']) == 2, f"an AI trigger shows your creatures to pick from (weakest first): {r}")
+    pg.click("#arAsk .ask-card:has-text('Big Ogre')"); pg.wait_for_timeout(200)
+    r = pg.evaluate("({ bf: names(), open: arAskOpen(), mode: aiGame.mode })")
+    ok(r == {'bf': ['Grey Bear'], 'open': False, 'mode': None}, f"tapping a card sacrifices your pick: {r}")
     # 3) only one candidate: nothing to choose, no question
-    pg.evaluate("fresh(['Grey Bear']); window._asked = ''; aiEnterBattlefield('ai', mk('Edict Beast'))"); pg.wait_for_timeout(200)
-    ok(pg.evaluate("names().length === 0 && window._asked === ''"), "with a single creature it just goes, no question")
+    pg.evaluate("fresh(['Grey Bear']); aiEnterBattlefield('ai', mk('Edict Beast'))"); pg.wait_for_timeout(200)
+    ok(pg.evaluate("names().length === 0 && !arAskOpen()"), "with a single creature it just goes, no question")
     # 4) the AI still picks its own sacrifices itself
     pg.evaluate("""() => { fresh([]); aiGame.ai.battlefield = [mk('Grey Bear'), mk('Big Ogre')]; const c = mk('Edict Test');
       aiRunActions(aiParseEffect('player', c, 'Each opponent sacrifices a creature.', {})); }""")

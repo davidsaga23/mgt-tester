@@ -40,12 +40,12 @@ with sync_playwright() as p:
       window.bf = n => aiGame.player.battlefield.find(c => c.name === n);
       window.abf = n => aiGame.ai.battlefield.find(c => c.name === n);
       window.hand = n => aiGame.player.hand.find(c => c.name === n);
-      window.enter = (side, n) => { const c = mk(n); aiEnterBattlefield(side, c); aiRender(); return c; };
-      window.answer = v => { window.prompt = () => v; };
+      window.enter = (side, n) => { const c = mk(n); aiEnterBattlefield(side, c); if (arAskOpen() && window._ans != null) arAskPick(window._ans); aiRender(); return c; };
+      window.answer = v => { window._ans = v; };
       window.rems = () => aiGame.reminders.map(r => r.label + ': ' + r.name); }""")
 
     # ---------- The Elder Dragon War: a Saga with read ahead ----------
-    pg.evaluate("fresh(['Grey Bear'], ['Grey Bear', 'Big Ogre'], ['Swamp', 'Mountain', 'Gold Idol']); answer('1'); window.saga = enter('player', 'The Elder Dragon War')")
+    pg.evaluate("fresh(['Grey Bear'], ['Grey Bear', 'Big Ogre'], ['Swamp', 'Mountain', 'Gold Idol']); answer(1); window.saga = enter('player', 'The Elder Dragon War')")
     r = pg.evaluate("({ lore: saga.other.lore, rems: rems() })")
     ok(r == {'lore': 1, 'rems': ['Chapter I: The Elder Dragon War']}, f"the Saga enters with 1 lore counter and chapter I triggers: {r}")
     pg.evaluate("aiApplyReminder(0)"); pg.wait_for_timeout(300)
@@ -68,7 +68,7 @@ with sync_playwright() as p:
     ok(r == {'bf': ['Dragon 4/4 flying'], 'gy': True}, f"chapter III makes a 4/4 flying Dragon, then the Saga is sacrificed: {r}")
 
     # read ahead: start at chapter III, chapters I and II don't trigger
-    pg.evaluate("fresh(['Grey Bear'], ['Grey Bear']); answer('3'); window.saga = enter('player', 'The Elder Dragon War')")
+    pg.evaluate("fresh(['Grey Bear'], ['Grey Bear']); answer(3); window.saga = enter('player', 'The Elder Dragon War')")
     r = pg.evaluate("({ lore: saga.other.lore, rems: rems() })")
     ok(r == {'lore': 3, 'rems': ['Chapter III: The Elder Dragon War']}, f"read ahead to chapter III: only chapter III triggers: {r}")
     pg.evaluate("aiDismissReminder(0)"); pg.wait_for_timeout(200)
@@ -123,7 +123,7 @@ with sync_playwright() as p:
     ok(r == {'third': 'God-Eternal Bontu', 'exile': 0, 'idol': True}, f"the AI's Bontu: keeps its Idol, and goes third from the top when exiled: {r}")
 
     # ---------- Outpost Siege ----------
-    pg.evaluate("fresh(['Grey Bear', 'Grey Bear'], ['Big Ogre']); answer('Dragons'); window.siege = enter('player', 'Outpost Siege')")
+    pg.evaluate("fresh(['Grey Bear', 'Grey Bear'], ['Big Ogre']); answer('dragons'); window.siege = enter('player', 'Outpost Siege')")
     r = pg.evaluate("({ mode: siege.chosenMode, lines: aiAbilityLines(siege) })")
     ok(r['mode'] == 'dragons' and r['lines'][-1].startswith('whenever a creature you control leaves the battlefield') and len(r['lines']) == 2, f"choosing Dragons keeps only the Dragons ability: {r}")
     pg.evaluate("aiDestroyT({ type: 'perm', side: 'player', card: bf('Grey Bear') })"); pg.wait_for_timeout(200)
@@ -135,7 +135,7 @@ with sync_playwright() as p:
     ok(pg.evaluate("rems()") == ['Leaves the battlefield: Outpost Siege'], "returning your creature to your hand triggers it too")
     pg.evaluate("aiGame.reminders = []; aiDestroyT({ type: 'perm', side: 'ai', card: abf('Big Ogre') })"); pg.wait_for_timeout(200)
     ok(pg.evaluate("rems()") == [], "the AI's creature dying does not trigger your Siege")
-    pg.evaluate("fresh([], []); answer('Khans'); window.siege = enter('player', 'Outpost Siege'); aiFireTriggers('upkeep', 'player', { active: 'player' })"); pg.wait_for_timeout(200)
+    pg.evaluate("fresh([], []); answer('khans'); window.siege = enter('player', 'Outpost Siege'); aiFireTriggers('upkeep', 'player', { active: 'player' })"); pg.wait_for_timeout(200)
     r = pg.evaluate("({ mode: siege.chosenMode, rems: aiGame.reminders.map(r => r.actions.map(a => a.desc).join('; ')) })")
     ok(r['mode'] == 'khans' and len(r['rems']) == 1 and 'Exile the top card' in r['rems'][0], f"Khans: your upkeep exiles the top card to play this turn: {r}")
     pg.evaluate("fresh(['Grey Bear'], []); window.as = enter('ai', 'Outpost Siege')")

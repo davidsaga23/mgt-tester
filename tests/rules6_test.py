@@ -117,6 +117,8 @@ with sync_playwright() as p:
 
     # Cursed Mirror: becomes a copy of the AI's Big Ogre with haste until end of turn, then is a mana rock again
     pg.evaluate("fresh(lands('Mountain', 3), ['Big Ogre'], ['Cursed Mirror']); aiPlayerPlayCard(hand('Cursed Mirror').uid)"); pg.wait_for_timeout(400)
+    ok(pg.evaluate("arAskOpen() && [...document.querySelectorAll('#arAsk .ask-card b')].map(e => e.textContent).join() === 'Big Ogre'"), "Cursed Mirror shows the creatures it can copy, as pictures")
+    pg.click("#arAsk .ask-card"); pg.wait_for_timeout(300)
     r = pg.evaluate("(() => { const m = bf('Cursed Mirror'); return { creature: aiIsCreature(m), pt: aiPT(m), haste: aiHasKw(m, 'haste'), canAttack: aiCanAttack(m), mana: aiManaOptions(m, 'player').length, chip: !!document.querySelector('.ai-chip[title^=\"A copy of Big Ogre\"]') }; })()")
     ok(r == {'creature': True, 'pt': {'power': 5, 'toughness': 5}, 'haste': True, 'canAttack': True, 'mana': 0, 'chip': True}, f"Cursed Mirror is a 5/5 Big Ogre with haste this turn: {r}")
     pg.evaluate("abf('Big Ogre').tapped = true; aiGoToCombat(); aiToggleAttacker(bf('Cursed Mirror').uid); aiConfirmAttack()"); pg.wait_for_timeout(400)
@@ -125,7 +127,7 @@ with sync_playwright() as p:
     r = pg.evaluate("(() => { const m = bf('Cursed Mirror'); return { creature: aiIsCreature(m), mana: aiManaOptions(m, 'player').map(o => o.join('')) }; })()")
     ok(r == {'creature': False, 'mana': ['R']}, f"at end of turn it is Cursed Mirror again: {r}")
     # Copying a creature with an enters ability gives that ability (it enters as that creature)
-    pg.evaluate("fresh(lands('Mountain', 3), ['Hasty Ogre Maker'], ['Cursed Mirror']); aiPlayerPlayCard(hand('Cursed Mirror').uid); aiApplyAllReminders()"); pg.wait_for_timeout(400)
+    pg.evaluate("fresh(lands('Mountain', 3), ['Hasty Ogre Maker'], ['Cursed Mirror']); aiPlayerPlayCard(hand('Cursed Mirror').uid); arAskPick(0); aiApplyAllReminders()"); pg.wait_for_timeout(400)
     ok(pg.evaluate("aiGame.player.battlefield.filter(c => c.tokenData).length") == 1, "copying a creature with an enters trigger makes its Goblin for you")
     # The AI's Mirror copies the best creature
     pg.evaluate("fresh(['Grey Bear', 'Big Ogre'], lands('Mountain', 3)); aiGame.activePlayer = 'ai'; aiGame.ai.hand = [mk('Cursed Mirror')]; aiCastLoop(() => {})"); pg.wait_for_timeout(600)

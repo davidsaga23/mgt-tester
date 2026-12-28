@@ -11713,6 +11713,7 @@ function aiEntryConditionMet(cond, card, side) {
   if ((m = cond.match(/^you have (\w+) or more opponents$/))) return 1 >= aiNum(m[1]);
   if ((m = cond.match(/^you have (\w+) or (?:more|greater) life$/))) return aiGame[side].life >= aiNum(m[1]);
   if (/^you(?:'re| are) the monarch$/.test(cond)) return aiGame.monarch === side;
+  if ((m = cond.match(/^you attacked with creatures with total power (\w+) or greater this combat$/))) return aiAttackedPower(side) >= aiNum(m[1]);
   return true;
 }
 // Whose card is this (battlefield first, then other zones)?
@@ -12287,7 +12288,7 @@ function aiTriggerEffect(event, line, card, ctx) {
     'becomes-target': [new RegExp(`^whenever ${self} becomes the target of a spell or ability an opponent controls, (.+)$`), /^whenever (?:a|an|another) ([a-z ]+?) you control becomes the target of a spell or ability an opponent controls, (.+)$/],
     'you-sac': [/^whenever you sacrifice (?:a|an|another) ([a-z ]+?), (.+)$/],
     attacked: [/^whenever a creature attacks you(?: or a planeswalker you control)?, (.+)$/, /^whenever a creature an opponent controls attacks(?: you)?, (.+)$/],
-    cast: [/^whenever you cast (?:a|an) ([a-z ,-]*?)spell(?: that targets (?:a|an|one or more) ([a-z ]+?))?, (.+)$/],
+    cast: [/^whenever you cast (?:a|an) ([a-z ,-]*?)spell(?: that targets (?:a|an|one or more) ([a-z ]+?))?(?: from your hand)?, (.+)$/],
     'opp-cast': [/^whenever an opponent casts (?:a|an) ([a-z ,-]*?)spell(?: that targets (?:a|an|one or more) ([a-z ]+?))?, (.+)$/]
   }[event] || [];
   if (event === 'etb') {
@@ -12314,6 +12315,8 @@ function aiTriggerEffect(event, line, card, ctx) {
     }
     if (event === 'cast' || event === 'opp-cast') {
       if (ctx.cover) return m[3];
+      // "Whenever you cast a black spell from your hand" (Baron Helmut Zemo): not from the graveyard, exile, command zone or a copy
+      if (/\bspell(?: that targets [a-z ]+?)? from your hand, /.test(line) && ctx.from !== 'hand') return null;
       // "a spell that targets a creature" (Forum Necroscribe): checked against the targets chosen as it was cast
       if (m[2]) {
         const want = m[2].replace(/s$/, '');
@@ -12519,6 +12522,63 @@ function aiExpandSubjects(t) {
     return parts.map((p, i) => `${m[1]} ${p.replace(/[.,]\s*$/, '')}.`).join(' ');
   }).join(' ');
 }
+// Put a card that fits from your hand onto the battlefield (tapped, attacking): you pick it (or none, when it says "may")
+function aiPutFromHand(side, fits, desc, how, may, src, next) {
+  const S = aiGame[side], pool = S.hand.filter(fits);
+  if (!pool.length) { aiLogEntry(`  → ${aiNameOf(side)} ha${side === 'ai' ? 's' : 've'} no ${desc || ''} card in hand`.replace(/  +/g, ' ')); next(); return; }
+  const put = c => {
+    if (!c || !S.hand.includes(c)) { aiLogEntry(`  → ${aiNameOf(side)} chose not to put a card onto the battlefield`); next(); return; }
+    aiRemove(S.hand, c);
+    aiLogEntry(`  → ${aiNameOf(side)} put${side === 'ai' ? 's' : ''} ${c.name} onto the battlefield${how ? ' ' + how : ''}`);
+    aiEnterBattlefield(side, c);
+    if (/tapped/.test(how)) c.tapped = true;
+    const lc = aiGame.lastCombat;
+    if (/attacking/.test(how) && aiIsCreature(c) && aiGame.inCombat && lc && lc.side === side && lc.turn === aiGame.turn) c.attacking = true;
+    next();
+  };
+  if (side === 'ai') { put([...pool].sort((a, b) => aiPermValue(b) - aiPermValue(a))[0]); return; }
+  arAsk({ title: src ? src.name : 'Put a card onto the battlefield', text: `Pick a ${desc ? desc + ' ' : ''}card from your hand to put onto the battlefield${how ? ' ' + how : ''}.`, cards: true,
+    options: pool.map(c => ({ value: c.uid, label: c.name, card: c })), cancel: may ? "Don't put one" : null }, v => put(pool.find(c => c.uid === v)));
+}
+// Cast up to n copies of these cards free, one at a time (each resolves before the next is cast). Copies of lands can't be cast.
+function aiCastCopies(side, cards, n, next) {
+  const left = cards.filter(c => !aiIsLand(c));
+  let cast = 0;
+  const step = () => {
+    if (cast >= n || !left.length || aiGame.over) { next(); return; }
+    const go = c => {
+      if (!c) { next(); return; }
+      aiRemove(left, c);
+      aiGame.copySeq = (aiGame.copySeq || 0) + 1;
+      const copy = { name: c.name, uid: `${c.uid}-copy${aiGame.copySeq}`, counters: 0, minus: 0, other: {}, cardCopy: true };
+      aiFreeCast(side, copy, 'copy', ok => { if (ok) cast++; step(); }, false);
+    };
+    if (side === 'ai') { go([...left].sort((a, b) => aiMV(b) - aiMV(a))[0]); return; }
+    arAsk({ title: 'Cast copies free', text: `Pick a copy to cast without paying its mana cost (${n - cast} left).`, cards: true, options: left.map(c => ({ value: c.uid, label: c.name, card: c })), cancel: 'Stop' }, v => go(left.find(c => c.uid === v)));
+  };
+  step();
+}
+// A copy of a permanent card resolves into a token (707.10, 111.1)
+function aiCardToToken(card) {
+  const d = aiData(card) || {};
+  card.tokenData = { name: card.name, type: (d.type_line || '').split(' // ')[0], p: parseInt(d.power, 10) || 0, t: parseInt(d.toughness, 10) || 0,
+    color: (d.colors || [])[0] || 'C', kw: (d.keywords || []).map(k => k.toLowerCase()), text: (d.oracle_text || '').split('\n//\n')[0] };
+}
+// Connive (701.50): draw, then discard a card (you pick it); a nonland card discarded puts a +1/+1 counter on the creature
+function aiConnive(side, card, next) {
+  const S = aiGame[side];
+  aiDraw(side, 1);
+  if (!S.hand.length) { next(); return; }
+  aiChooseForCost(side, 'hand', [...S.hand], 1, '1 card', 'Discard', cs => {
+    const c = cs[0];
+    if (c && S.hand.includes(c)) { aiRemove(S.hand, c); S.graveyard.push(c); aiLogEntry(`  → ${aiNameOf(side)} discard${side === 'ai' ? 's' : ''} ${c.name}`); }
+    if (c && !aiIsLand(c)) {
+      if (S.battlefield.includes(card)) { card.counters = (card.counters || 0) + 1; aiLogEntry(`  → a nonland card was discarded, so ${card.name} gets a +1/+1 counter`); }
+      else aiLogEntry(`  → ${card.name} is no longer on the battlefield, so it gets no counter`);
+    }
+    next();
+  });
+}
 function aiParseEffect(side, src, text, ctx) {
   ctx = ctx || {};
   const opp = aiOther(side);
@@ -12565,6 +12625,27 @@ function aiParseEffect(side, src, text, ctx) {
       aiRemove(S.graveyard, src); aiRemove(S.exile, src);
       S.library.splice(Math.min(pos - 1, S.library.length), 0, src);
     } }];
+  }
+  // "You may put a Dragon creature card from your hand onto the battlefield tapped and attacking" (Minion of the Mighty):
+  // you pick the card (or none); the AI puts in its best one
+  const fromHand = t.trim().match(/^(you may )?put (?:a|an|one) ((?:[a-z-]+ )*?)card from your hand onto the battlefield( tapped and attacking| tapped| attacking)?\.?$/);
+  if (fromHand) {
+    const may = !!fromHand[1], desc = fromHand[2].trim(), how = (fromHand[3] || '').trim();
+    const fits = c => !desc || aiMatchesDesc(c, desc, null);
+    return [{ desc: `${may ? `${aiNameOf(side)} may put` : `${aiNameOf(side)} put${side === 'ai' ? 's' : ''}`} a ${desc ? desc + ' ' : ''}card from ${side === 'player' ? 'your' : 'its'} hand onto the battlefield${how ? ' ' + how : ''}`, src, side,
+      runAsync: next => aiPutFromHand(side, fits, desc, how, may, src, next) }];
+  }
+  // "Copy those exiled cards. You may cast up to three of the copies without paying their mana costs" (Baron Helmut Zemo's boast)
+  const cpy = t.trim().match(/^copy those exiled cards\. you may cast up to (\w+) of the copies without paying their mana costs\.?$/);
+  if (cpy) {
+    const n = aiNum(cpy[1]), ex = ctx.exiled || [];
+    return [{ desc: `Copy the exiled cards${ex.length ? ` (${ex.map(c => c.name).join(', ')})` : ''}; ${side === 'player' ? 'you' : 'the AI'} may cast up to ${n} of the copies without paying their mana costs`, src, side,
+      runAsync: next => aiCastCopies(side, ex, n, next) }];
+  }
+  // Connive (701.50): draw a card, then discard a card; if a nonland card is discarded, a +1/+1 counter goes on the conniver
+  if (src && new RegExp(`^(?:it|he|she|${aiSelfRe(src)}) connives\\.?$`).test(t.trim())) {
+    return [{ desc: `${src.name} connives: ${side === 'player' ? 'you draw a card, then discard a card' : 'the AI draws a card, then discards a card'}; discarding a nonland card puts a +1/+1 counter on it`, src, side,
+      runAsync: next => aiConnive(side, src, next) }];
   }
   // Discover N (701.57) and "exile cards from the top of your library until you exile a nonland card. You may cast it
   // without paying its mana cost [if that spell's mana value is N or less]. If you don't, put that card into your hand."
@@ -13292,7 +13373,7 @@ function aiFreeCast(side, card, zone, done, question) {
     const r = aiCastSpell(side, card, zone, { free: true, onCast: ok => { called = true; after(ok); } });
     if (r === false && !called) done(false);
   };
-  if (side === 'ai') { go(true); return; }
+  if (side === 'ai' || question === false) { go(true); return; }
   aiAskYesNo(card, question || `cast ${card.name} without paying its mana cost`, 'Cast it free', go);
 }
 // Discover N / "exile until a nonland card": exile from the top until a nonland card (with mana value up to maxMv),
@@ -13509,7 +13590,7 @@ function aiFireTriggers(event, side, ctx) {
       const ia = eff.match(/^if (it's attacking the player with the most life or tied for most life), (.+)$/);
       if (ia) { if (!aiAttackCondition(ia[1], side)) { aiLogEntry(`${side === 'ai' ? "AI's " : 'Your '}${src.name} doesn't trigger: it isn't attacking the player with the most life`); continue; } eff = ia[2]; }
       // "Intervening if" (rule 603.4): checked when it would trigger, and again when it resolves
-      const iff = eff.match(/^if (you (?:control|have) .+?|you're the monarch|you are the monarch), (.+)$/);
+      const iff = eff.match(/^if (you (?:control|have) .+?|you're the monarch|you are the monarch|you attacked with creatures with total power \w+ or greater this combat), (.+)$/);
       if (iff && !aiEntryConditionMet(iff[1], null, side)) { aiLogEntry(`${side === 'ai' ? "AI's " : 'Your '}${src.name} doesn't trigger: ${iff[1]} is not true`); continue; }
       const kk = eff.match(/^if (?:it|he|she|they|this creature|this permanent) was kicked, (.+)$/);
       if (kk && !src.kicked) { aiLogEntry(`${side === 'ai' ? "AI's " : 'Your '}${src.name} wasn't kicked, so it does nothing`); continue; }
@@ -13543,7 +13624,7 @@ function aiOfferSpellEffect(card, mode) {
 function aiReminderFresh(r) {
   let eff = r.text || '';
   const iff = eff.match(/^if (.+?), (.+)$/);
-  if (iff && /^you (control|have)\b|^you(?:'re| are) the monarch$/.test(iff[1])) {
+  if (iff && /^you (control|have)\b|^you(?:'re| are) the monarch$|^you attacked with creatures with total power/.test(iff[1])) {
     if (!aiEntryConditionMet(iff[1], null, 'player')) return { acts: [], dead: true, status: 'auto', why: `Its condition ("if ${iff[1]}") is no longer true, so it does nothing.` };
     eff = iff[2];
   }
@@ -14520,6 +14601,7 @@ function aiResolveTop(done) {
   }
   aiLogEntry(`${card.name} resolves`);
   if (item.permanent) {
+    if (item.isCopy && !card.tokenData) aiCardToToken(card);
     card.xPaid = item.x;
     card.kicked = !!item.kicked;
     aiEnterBattlefield(item.side, card);
@@ -14763,17 +14845,17 @@ function aiCastSpell(side, card, from, opts) {
     const paid = aiApplyPayment(side, plan);
     const topRule = from === 'library' ? aiTopCastRule(side, card) : null;
     if (from === 'prepared') card.prepFrom.prepared = false;
-    else aiRemove(S[from], card);
+    else if (from !== 'copy') aiRemove(S[from], card);
     if (topRule && topRule.haste && aiIsCreature(card)) { card.eotKw = card.eotKw || []; if (!card.eotKw.includes('haste')) card.eotKw.push('haste'); }
     if (from === 'commandZone') card.casts = (card.casts || 0) + 1;
     S.stormCount++; S.castTotal = (S.castTotal || 0) + 1;
     aiFx({ kind: 'cast', side, uid: card.uid, name: card.name, from });
     const costTxt = free ? 'free (without paying its mana cost)' : aiCostText(cost, x, tax) + (adj.notes.length ? ` (${adj.notes.join(', ')})` : '');
     if (!isPlayer) aiRememberAIPlay(card, `Cast for ${costTxt}`);
-    aiLogEntry(`${aiWho(side)} cast ${card.name}${opts.kicked ? ' (kicked)' : ''}${opts.gift ? ' (gift promised)' : ''}${from === 'exile' ? ' from exile' : from === 'library' ? ' from the top of the library' : from === 'prepared' ? ` (a copy, from prepared ${card.prepFrom.name.split(' // ')[0]})` : ''}${cmdTax ? ' from the command zone' : ''}${from === 'graveyard' ? (flashback ? ' with flashback' : ' from the graveyard') : ''}${opts.mode ? ` (mode: ${opts.mode})` : ''} for ${costTxt}${cmdTax ? ` (includes {${cmdTax}} commander tax)` : ''}${opts.extraNote ? `, ${opts.extraNote}` : ''}${paid ? ' — tapped ' + paid : ''}`);
-    aiFireTriggers('cast', side, { card, x, acts });
+    aiLogEntry(`${aiWho(side)} cast ${card.name}${opts.kicked ? ' (kicked)' : ''}${opts.gift ? ' (gift promised)' : ''}${from === 'exile' ? ' from exile' : from === 'library' ? ' from the top of the library' : from === 'prepared' ? ` (a copy, from prepared ${card.prepFrom.name.split(' // ')[0]})` : from === 'copy' ? ' (a copy)' : ''}${cmdTax ? ' from the command zone' : ''}${from === 'graveyard' ? (flashback ? ' with flashback' : ' from the graveyard') : ''}${opts.mode ? ` (mode: ${opts.mode})` : ''} for ${costTxt}${cmdTax ? ` (includes {${cmdTax}} commander tax)` : ''}${opts.extraNote ? `, ${opts.extraNote}` : ''}${paid ? ' — tapped ' + paid : ''}`);
+    aiFireTriggers('cast', side, { card, x, acts, from });
     aiFireTriggers('opp-cast', aiOther(side), { card, x, who: side, acts });
-    aiPushStack({ side, card, x, from, permanent: !spellLike, acts, flashback: !!flashback, mode: opts.mode, kicked: !!opts.kicked, isCopy: from === 'prepared' });
+    aiPushStack({ side, card, x, from, permanent: !spellLike, acts, flashback: !!flashback, mode: opts.mode, kicked: !!opts.kicked, isCopy: from === 'prepared' || from === 'copy' });
     // Gravestorm: a copy for each permanent put into a graveyard from the battlefield this turn (same targets)
     if (spellLike && aiAbilityLines(card).includes('gravestorm')) {
       const k = aiGame.leftBf || 0;
@@ -15010,14 +15092,18 @@ function aiEquipmentOn(creature) {
 }
 function aiParseActivated(card, line) {
   if (/^(when|whenever|at|as|if)\b/.test(line) || /^[+−-]?\d+:|^[+−-]x:/.test(line)) return null;
-  const ci = line.indexOf(': ');
-  if (ci < 0 || ci > 110) return null;
-  const costText = line.slice(0, ci);
+  // Boast (702.142): "Activate only if this creature attacked this turn and only once each turn"
+  const boast = /^boast — /.test(line);
+  const body = boast ? line.replace(/^boast — /, '') : line;
+  const ci = body.indexOf(': ');
+  if (ci < 0 || ci > (boast ? 170 : 110)) return null;
+  const costText = body.slice(0, ci);
   if (/"/.test(costText) || /\b(?:gets?|has|have|gains?)\b/.test(costText)) return null;
   if (!/\{[^}]+\}|^(?:sacrifice|tap|untap|pay|discard|remove|exile|put|return|reveal|collect)\b/.test(costText)) return null;
-  let effect = line.slice(ci + 2).trim();
+  let effect = body.slice(ci + 2).trim();
   if (/^add\b|\badd (?:\{|one mana|two mana|three mana|x mana|an amount)/.test(effect)) return null; // mana ability (605)
-  const ab = { reduce: null, fromGy: false, line, costText, mana: null, tap: false, sacSelf: false, sac: null, discard: 0, life: 0, lifeIdentity: false, removeCounters: null, tapOthers: null, sorcery: false, once: false, yourTurn: false, cond: null, unsupported: [] };
+  const ab = { reduce: null, fromGy: false, line, costText, mana: null, tap: false, sacSelf: false, sac: null, discard: 0, life: 0, lifeIdentity: false, removeCounters: null, tapOthers: null, sorcery: false, once: false, yourTurn: false, cond: null, unsupported: [], boast, exileGy: null };
+  if (boast) ab.once = true;
   const self = aiSelfRe(card);
   costText.split(/,\s*/).forEach(raw => {
     const part = raw.trim();
@@ -15038,6 +15124,8 @@ function aiParseActivated(card, line) {
       const other = m[1] === 'another' || /^other /.test(m[2]);
       ab.sac = { n: m[1] === 'another' ? 1 : aiNum(m[1]), desc: m[2].replace(/^other /, '').trim(), other };
     } else if ((m = part.match(/^discard (a|an|one|two|three) cards?$/))) ab.discard = aiNum(m[1]);
+    // "Exile any number of black cards from your graveyard with fifteen or more black mana symbols among their mana costs"
+    else if ((m = part.match(/^exile any number of (white|blue|black|red|green) cards from your graveyard with (\w+) or more (white|blue|black|red|green) mana symbols among their mana costs$/)) && m[1] === m[3] && aiNum(m[2])) ab.exileGy = { word: m[1], k: AI_COLOR_LETTER[m[1]], min: aiNum(m[2]) };
     else if ((m = part.match(/^pay (\w+) life$/)) && aiNum(m[1])) ab.life = aiNum(m[1]);
     else if (/^pay life equal to the number of colors in your commanders?'? color identity$/.test(part)) ab.lifeIdentity = true;
     else if ((m = part.match(new RegExp(`^remove (a|an|one|two|three|four|five|six|seven|eight|\\d+) ([a-z]+|\\+1\\/\\+1|-1\\/-1) counters? from ${self}$`)))) ab.removeCounters = { n: aiNum(m[1]), kind: m[2] };
@@ -15106,6 +15194,8 @@ function aiCanActivate(side, card, ab) {
   if ((ab.sorcery || ab.yourTurn) && !myTurn) return no(ab.sorcery ? 'only as a sorcery: your main phase, empty stack' : 'only during your turn');
   if (ab.sorcery && (!aiInMain() || (aiGame.stack || []).length || (side === 'player' && aiGame.mode))) return no('only as a sorcery: your main phase, empty stack');
   if (ab.once && card.actUsed && card.actUsed[ab.idx] === aiGame.turn) return no('only once each turn');
+  if (ab.boast && card.attackTurn !== aiGame.turn) return no('boast: only if it attacked this turn');
+  if (ab.exileGy && aiGySymbols(side, ab.exileGy) < ab.exileGy.min) return no(`needs ${ab.exileGy.min} ${ab.exileGy.word} mana symbols among ${ab.exileGy.word} cards in your graveyard (you have ${aiGySymbols(side, ab.exileGy)})`);
   if (ab.cond && !aiEntryConditionMet(ab.cond, card, side)) return no(`only if ${ab.cond}`);
   if (ab.tap) {
     if (card.tapped) return no('it is tapped');
@@ -15133,6 +15223,8 @@ function aiAbilityCostLabel(side, ab, card) {
   if (ab.life || ab.lifeIdentity) bits.push(`pay ${aiAbilityLife(side, ab)} life`);
   if (ab.removeCounters) bits.push(`remove ${ab.removeCounters.n} ${ab.removeCounters.kind} counter${ab.removeCounters.n === 1 ? '' : 's'}`);
   if (ab.tapOthers) bits.push(`tap ${ab.tapOthers.n} untapped ${ab.tapOthers.desc}`);
+  if (ab.exileGy) bits.push(`exile ${ab.exileGy.word} cards from your graveyard with ${ab.exileGy.min}+ ${ab.exileGy.word} symbols`);
+  if (ab.boast) bits.unshift('Boast');
   return bits.join(', ');
 }
 // Choose the cards a cost needs: you click them (or the only choice is taken); the AI picks its least valuable
@@ -15154,7 +15246,7 @@ function aiChooseForCost(side, kind, pool, n, what, verb, done, cancel) {
 // Pay every cost (choices first, then all at once), then call onPaid({sacrificed}) or onCancel()
 function aiPayActivation(side, card, ab, onPaid, onCancel) {
   const S = aiGame[side];
-  const chosen = { sac: [], discard: [], tap: [] };
+  const chosen = { sac: [], discard: [], tap: [], exiled: [] };
   const stepTap = () => aiChooseForCost(side, 'battlefield', aiTapPool(side, card, ab), ab.tapOthers ? ab.tapOthers.n : 0, `${ab.tapOthers ? ab.tapOthers.n + ' untapped ' + ab.tapOthers.desc : ''}`, 'Tap', cs => { chosen.tap = cs; payAll(); }, onCancel);
   const stepDiscard = () => aiChooseForCost(side, 'hand', [...S.hand], ab.discard, `${ab.discard} card${ab.discard === 1 ? '' : 's'}`, 'Discard', cs => { chosen.discard = cs; stepTap(); }, onCancel);
   const stepSac = () => aiChooseForCost(side, 'battlefield', aiSacPool(side, card, ab), ab.sac ? ab.sac.n : 0, ab.sac ? `${ab.sac.n} ${ab.sac.other ? 'other ' : ''}${ab.sac.desc}` : '', 'Sacrifice', cs => { chosen.sac = cs; stepDiscard(); }, onCancel);
@@ -15174,6 +15266,9 @@ function aiPayActivation(side, card, ab, onPaid, onCancel) {
     if (life) { S.life -= life; bits.push(`paid ${life} life`); }
     chosen.tap.forEach(c => { c.tapped = true; });
     if (chosen.tap.length) bits.push(`tapped ${chosen.tap.map(c => c.name).join(', ')}`);
+    chosen.exiled.forEach(c => { aiRemove(S.graveyard, c); S.exile.push(c); });
+    if (ab.boast) bits.unshift('boast');
+    if (chosen.exiled.length) bits.push(`exiled ${chosen.exiled.map(c => c.name).join(', ')} from the graveyard (${chosen.exiled.reduce((n, c) => n + aiColorSymbols(c, ab.exileGy.k), 0)} ${ab.exileGy.word} mana symbols)`);
     chosen.discard.forEach(c => { aiRemove(S.hand, c); S.graveyard.push(c); });
     if (chosen.discard.length) bits.push(`discarded ${chosen.discard.map(c => c.name).join(', ')}`);
     let sacrificed = null;
@@ -15183,9 +15278,36 @@ function aiPayActivation(side, card, ab, onPaid, onCancel) {
     aiLogEntry(`${aiWho(side)} activate${side === 'ai' ? 's' : ''} ${card.name}: ${arCap(ab.effect)}${bits.length ? ' (cost: ' + bits.join('; ') + ')' : ''}`);
     sacs.forEach(c => { if (S.battlefield.includes(c)) aiSacrifice(side, c); });
     card.actUsed = card.actUsed || {}; card.actUsed[ab.idx] = aiGame.turn;
-    onPaid({ sacrificed });
+    onPaid({ sacrificed, exiled: chosen.exiled });
   };
-  stepSac();
+  if (ab.exileGy) aiChooseGyExile(side, ab.exileGy, cs => { chosen.exiled = cs; stepSac(); }, onCancel);
+  else stepSac();
+}
+// Mana symbols of one colour in a card's mana cost; hybrid symbols count for each of their colours (like devotion)
+function aiColorSymbols(c, k) { const d = aiData(c); return (((d && d.mana_cost) || '').match(/\{[^}]+\}/g) || []).filter(y => y.toUpperCase().slice(1, -1).split('/').includes(k)).length; }
+function aiGyExilePool(side, ex) { return aiGame[side].graveyard.filter(c => aiMatchesDesc(c, ex.word, null) && aiColorSymbols(c, ex.k) > 0); }
+function aiGySymbols(side, ex) { return aiGyExilePool(side, ex).reduce((s, c) => s + aiColorSymbols(c, ex.k), 0); }
+// Exile cards from your graveyard until their mana costs hold enough symbols: you pick them one by one; the AI takes the richest first
+function aiChooseGyExile(side, ex, done, cancel) {
+  const pool = aiGyExilePool(side, ex), picked = [];
+  const have = () => picked.reduce((s, c) => s + aiColorSymbols(c, ex.k), 0);
+  if (side === 'ai') {
+    for (const c of [...pool].sort((a, b) => aiColorSymbols(b, ex.k) - aiColorSymbols(a, ex.k) || aiMV(b) - aiMV(a))) { if (have() >= ex.min) break; picked.push(c); }
+    done(picked); return;
+  }
+  const ask = () => {
+    const left = pool.filter(c => !picked.includes(c)), n = have();
+    const opts = left.map(c => ({ value: c.uid, label: c.name, sub: `${aiColorSymbols(c, ex.k)} ${ex.word}`, card: c }));
+    if (n >= ex.min) opts.unshift({ value: '__done', label: `Done: exile ${picked.length}`, sub: `${n} ${ex.word} symbols` });
+    arAsk({ title: 'Exile from your graveyard', text: `Pick ${ex.word} cards with ${ex.min} or more ${ex.word} mana symbols in their mana costs. So far: ${n}${picked.length ? ` (${picked.map(c => c.name).join(', ')})` : ''}.`, cards: true, options: opts, cancel: 'Cancel' }, v => {
+      if (v === null || v === undefined) { cancel(); return; }
+      if (v === '__done') { done(picked); return; }
+      const c = left.find(x => x.uid === v);
+      if (c) picked.push(c);
+      ask();
+    });
+  };
+  ask();
 }
 // Activate: targets, costs, then the stack
 function aiActivate(side, card, ab, then) {
@@ -15199,7 +15321,7 @@ function aiActivate(side, card, ab, then) {
     if (preview.some(a => a.target && !a.chosen && !a.target.upTo && a.skipped && aiAllTargets(a.target.test).length)) { cancel(); return; }
     aiPayActivation(side, card, ab, paid => {
       aiGame.mode = prevMode;
-      const acts = paid.sacrificed ? aiAbilityActs(side, card, ab, { sacrificed: paid.sacrificed }) : preview;
+      const acts = paid.sacrificed || (paid.exiled && paid.exiled.length) ? aiAbilityActs(side, card, ab, { sacrificed: paid.sacrificed, exiled: paid.exiled }) : preview;
       if (acts !== preview) { const pt = preview.filter(a => a.target || a.aiTarget), nt = acts.filter(a => a.target || a.aiTarget); nt.forEach((a, i) => { if (pt[i]) { a.chosen = pt[i].chosen; a.skipped = pt[i].skipped; if (pt[i].aiTarget) a.aiTarget = pt[i].aiTarget; } }); }
       aiPushStack({ side, card, ability: true, abilityText: ab.effect, acts });
       if (side === 'player') {
@@ -15275,7 +15397,7 @@ function aiAIUseAbilities(then) {
         aiActivate('ai', card, ab, () => aiAIUseAbilities(then));
         return;
       }
-      const good = /\breturn this card from your graveyard\b|\bdraws?\b|\bcreate\b|\+1\/\+1 counter|\breturn target [a-z ]*card from your graveyard|\bexile target [a-z ]*card from (?:a|an opponent's) graveyard|each opponent loses|deals \w+ damage to (?:any target|target|each opponent)|\bscry\b|\bmill\b|counter on/.test(e);
+      const good = /\breturn this card from your graveyard\b|\bdraws?\b|\bcreate\b|\+1\/\+1 counter|\breturn target [a-z ]*card from your graveyard|\bexile target [a-z ]*card from (?:a|an opponent's) graveyard|each opponent loses|deals \w+ damage to (?:any target|target|each opponent)|\bscry\b|\bmill\b|counter on|\bcopy those exiled cards\b/.test(e);
       const bad = /until end of turn|you lose (?:\d+|life)|each player|\bdiscard\b/.test(e) && !/\bdraw/.test(e);
       if (!good || bad) continue;
       if (/you lose life equal to the number of cards in your hand/.test(e) && A.hand.length > 3) continue;
@@ -15406,7 +15528,26 @@ function aiSkipCombat() { aiGame.mode = null; aiGame.inCombat = false; aiGame.st
 function aiMarkAttackers(side, attackers) {
   attackers.forEach(a => { if (a.attackTurn === aiGame.turn) a.attackCount = (a.attackCount || 0) + 1; else { a.attackTurn = aiGame.turn; a.attackCount = 1; } });
   aiGame.inCombat = true;
-  aiGame.lastCombat = { side, turn: aiGame.turn, uids: attackers.map(a => a.uid) };
+  aiGame.lastCombat = { side, turn: aiGame.turn, uids: attackers.map(a => a.uid), powers: Object.fromEntries(attackers.map(a => [a.uid, aiPT(a).power])) };
+}
+// "If you attacked with creatures with total power 6 or greater this combat" (pack tactics): the declared attackers'
+// power now, or as they last were if they have left the battlefield. Creatures put onto the battlefield attacking don't count (508.4)
+function aiAttackedPower(side) {
+  const lc = aiGame.lastCombat;
+  if (!lc || lc.side !== side || lc.turn !== aiGame.turn) return 0;
+  return lc.uids.reduce((s, u) => { const c = aiGame[side].battlefield.find(x => x.uid === u); return s + Math.max(0, c ? aiPT(c).power : (lc.powers || {})[u] || 0); }, 0);
+}
+// Attack triggers that put creatures onto the battlefield attacking (Minion of the Mighty) resolve right after attackers
+// are declared, before blockers (508.2, 509.1), so the new creature can be blocked and deals combat damage.
+// Yours open their choice at once; the AI's already resolved as they triggered.
+function aiResolveJoiners(side, done) {
+  if (side !== 'player') { done(); return; }
+  const next = () => {
+    const i = (aiGame.reminders || []).findIndex(r => (r.label === 'Attacks' || r.label === 'Attack') && /\bonto the battlefield (?:tapped and )?attacking\b/.test(r.text || ''));
+    if (i < 0 || aiGame.over) { done(); return; }
+    aiApplyReminder(i, next);
+  };
+  next();
 }
 // Hideaway: you pick the card to exile face down; the AI hides its most expensive nonland card
 function aiHideaway(side, land, n, next) {
@@ -15477,6 +15618,9 @@ function aiConfirmAttack() {
   aiFireTriggers('you-attack', 'player', {});
   aiGame.mode = null;
   aiGame.attackSel = [];
+  aiResolveJoiners('player', () => {
+  // Creatures put onto the battlefield attacking join the declared ones
+  attackers.push(...P.battlefield.filter(c => c.attacking && !attackers.includes(c)));
   const biggest = [...attackers].sort((a, b) => aiPermValue(b) - aiPermValue(a)).map(a => a.uid);
   aiAICastHeldInstant(aiIsRemovalText, biggest, () => {
     const still = attackers.filter(a => P.battlefield.includes(a));
@@ -15490,6 +15634,7 @@ function aiConfirmAttack() {
       if (aiGame.extraCombats > 0) { aiStartExtraCombat(); return; }
       aiRender();
     });
+  });
   });
 }
 
@@ -15667,11 +15812,16 @@ function aiAICombat(preset) {
   A.pool = aiKeptPool('ai');
   const P = aiGame.player;
   const potentialBlockers = P.battlefield.filter(c => aiIsCreature(c) && !c.tapped);
-  const eligible = A.battlefield.filter(aiCanAttack).filter(c => aiPT(c).power > 0);
+  // A 0-power creature only attacks for its attack trigger (Minion of the Mighty's pack tactics, once the others add up to 6 power)
+  const packOk = c => aiAbilityLines(c).some(l => /^whenever (?:this creature|[a-z ,'-]+?) attacks, if you attacked with creatures with total power (\w+) or greater/.test(l)
+    && A.battlefield.filter(x => x !== c && aiCanAttack(x) && aiPT(x).power > 0).reduce((s, x) => s + aiPT(x).power, 0) >= aiNum(l.match(/total power (\w+) or greater/)[1]));
+  const eligible = A.battlefield.filter(aiCanAttack).filter(c => aiPT(c).power > 0 || packOk(c));
   const totalPower = eligible.reduce((s, c) => s + aiPT(c).power, 0);
   if (preset === undefined && eligible.length && aiSmartOn()) { aiSmartAttackers(eligible, chosen => aiAICombat(chosen)); return; }
   const attackers = Array.isArray(preset) ? preset.filter(c => eligible.includes(c)) : eligible.filter(c => {
     if (totalPower >= P.life || aiHasKw(c, 'indestructible')) return true;
+    // Menace: one creature alone can't block it (702.110)
+    if (aiHasKw(c, 'menace') && potentialBlockers.filter(b => aiCanBlock(b, c)).length < 2) return true;
     const pt = aiPT(c);
     return !potentialBlockers.some(b => aiCanBlock(b, c) && (aiHasKw(b, 'deathtouch') || aiPT(b).power >= pt.toughness) && aiPT(b).toughness > pt.power);
   });
@@ -15682,6 +15832,8 @@ function aiAICombat(preset) {
   attackers.forEach(a => { aiFireTriggers('attacks', 'ai', { card: a }); aiFireTriggers('other-attacks', 'ai', { card: a, who: 'ai' }); aiFireTriggers('attacked', 'player', { card: a, who: 'ai' }); });
   aiFireTriggers('you-attack', 'ai', {});
   if (aiCheckState()) { aiRender(); return; }
+  // Creatures its triggers put onto the battlefield attacking (Minion of the Mighty) join the attack
+  attackers.push(...A.battlefield.filter(c => c.attacking && !attackers.includes(c)));
   const canBlock = potentialBlockers.some(b => attackers.some(a => aiCanBlock(b, a)));
   if (canBlock) {
     aiGame.mode = 'block';
@@ -15899,7 +16051,7 @@ const AI_TRIGGER_EVENTS = ['etb', 'attacks', 'dies', 'leaves', 'exiled', 'other-
 function aiCoverEffect(side, card, eff) {
   const sentences = aiExpandSubjects(eff).split(/(?<=\.)\s+/).map(x => x.trim()).filter(Boolean)
     .reduce((out, sn) => {
-      const glue = out.length && ((/^(?:if|when) you do,/.test(sn) && /\byou may /.test(out[out.length - 1])) || /^if it's |^you may play |^until (?:end of turn|the end of your next turn), you may play |^you may cast (?:it|that card|that spell) without paying |^if you don't, |^if the discovered card's |^at the beginning of your next end step, .+ for each of those cards that are still exiled/.test(sn));
+      const glue = out.length && ((/^(?:if|when) you do,/.test(sn) && /\byou may /.test(out[out.length - 1])) || /^if it's |^you may play |^until (?:end of turn|the end of your next turn), you may play |^you may cast (?:it|that card|that spell) without paying |^you may cast up to \w+ of the copies without paying |^if you don't, |^if the discovered card's |^at the beginning of your next end step, .+ for each of those cards that are still exiled/.test(sn));
       if (glue) out[out.length - 1] += ' ' + sn; else out.push(sn); return out;
     }, []);
   const got = [], missed = [];
@@ -15987,6 +16139,8 @@ function aiCoverLine(card, line) {
     for (const ev of AI_TRIGGER_EVENTS) { try { eff = aiTriggerEffect(ev, line, card, ev === 'other-etb' || ev === 'other-dies' || ev === 'other-attacks' || ev === 'attacked' || ev === 'other-gy' || ev === 'leaves' || ev === 'you-sac' || ev === 'group-damage' ? { ...ctx, cover: true, card: { name: '~other~', uid: 'x', tokenData: null, type_line: 'Creature' } } : ev === 'cast' || ev === 'opp-cast' ? { ...ctx, cover: true, card } : ctx); } catch (e) { eff = null; } if (eff) break; }
     if (!eff && /enters (un)?tapped,/.test(line)) eff = line.replace(/^[^,]+,\s*/, '');
     if (!eff) return { status: 'manual', what: 'Trigger condition not recognised (resolve by hand)' };
+    // An "intervening if" the engine checks when it triggers and again as it resolves (603.4)
+    eff = eff.replace(/^if (?:you attacked with creatures with total power \w+ or greater this combat), /, '');
     const { got, missed } = aiCoverEffect('player', card, eff);
     if (!got.length) return { status: 'manual', what: 'Triggers, but the effect must be done by hand' };
     return { status: missed.length ? 'partial' : 'auto', what: got.join('; '), missed };
@@ -16452,6 +16606,8 @@ function rvExplain(line, idx) {
   if (/mulligan|kept (?:7|\d+) cards|keeps \d|kept its opening hand/i.test(L)) return ['Mulligan', 'Before the game, each player may shuffle a bad hand away and draw 7 new cards (a mulligan). For each mulligan, they then put one card from that hand on the bottom of their library. In Commander the first mulligan is free.'];
   if ((m = L.match(/^Turn (\d+): (your|AI's) turn/))) return [`Turn ${m[1]} begins`, `${m[2] === 'your' ? 'Your' : "The AI's"} permanents untap, then the upkeep (some cards trigger here), then a card is drawn. After that comes the first main phase, where lands and most spells are played.`];
   if (/^(?:You played|AI plays) /.test(L)) return ['Playing a land', 'Each player may play one land per turn, during their own main phase, when nothing is waiting on the stack. Playing a land is not a spell, so nobody can respond to it.'];
+  if (/^(?:You|AI) cast .+? \(a copy\) for /.test(L)) return ['Casting a copy', "A copy of a card is cast like a spell, here without paying its mana cost. It isn't a card: a copied instant or sorcery just stops existing after it resolves, and a copied permanent becomes a token (rule 707.10)."];
+  if (/\(cost: boast/.test(L)) return ['Boast', 'A boast ability can be used only if the creature attacked this turn, and only once each turn (rule 702.142). Its cost is paid first, then it goes on the stack like any ability.'];
   if ((m = L.match(/^(You|AI) cast (.+?) for (.+?)(?: — tapped (.+))?$/))) {
     const t = typeOf(m[2]);
     const kind = /instant/.test(t) ? 'An instant can be cast at almost any time, even during the opponent\'s turn.' : /sorcery/.test(t) ? 'A sorcery can only be cast in its owner\'s main phase, when the stack is empty.' : /creature/.test(t) ? 'A creature can\'t attack or use tap abilities the turn it arrives (summoning sickness), unless it has haste.' : 'A permanent stays on the battlefield after it resolves.';
@@ -16473,6 +16629,9 @@ function rvExplain(line, idx) {
   if (/exile/i.test(L)) return ['Exile', 'Exiled cards are removed from the game, usually for good. Unlike the graveyard, most cards can\'t bring them back.'];
   if (/lifelink/.test(L)) return ['Lifelink', 'Damage dealt by a creature with lifelink also makes its controller gain that much life.'];
   if (/commander/i.test(L) && /tax|command zone/i.test(L)) return ['Commander', 'Your commander can be cast from the command zone. Each time it returns there, it costs {2} more to cast again (commander tax).'];
+  if (/onto the battlefield tapped and attacking|onto the battlefield attacking/.test(L)) return ['Joining the attack', "It enters already attacking, before blockers are chosen, so it can be blocked and deals combat damage. It was never declared as an attacker, so its own \"whenever this attacks\" abilities don't trigger (rule 508.4)."];
+  if (/nonland card was discarded|connives/.test(L)) return ['Connive', "To connive, the creature's controller draws a card, then discards a card. If the discarded card isn't a land, the creature gets a +1/+1 counter (rule 701.50)."];
+  if (/doesn't trigger: you attacked with creatures/.test(L)) return ['Pack tactics', 'Pack tactics checks the total power of the creatures you attacked with this combat. Below the number on the card, the ability does nothing.'];
   if ((m = L.match(/→ (.+)/))) return ['The effect happens', `This is part of resolving the step above: ${m[1].replace(/<[^>]+>/g, '')}.`];
   if (/^(Victory|Defeat)/.test(L)) return ['Game over', 'A player loses at 0 life, when they must draw from an empty library, or after 21 combat damage from one commander.'];
   // Indented lines continue the step above

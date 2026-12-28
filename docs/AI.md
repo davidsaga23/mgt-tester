@@ -40,11 +40,17 @@ Uses its abilities when they're available, with brakes:
 - It equips Equipment that isn't already on one of its creatures.
 - It also uses abilities that work **from its graveyard** ("return this card from your graveyard to the battlefield",
   Razorlash Transmogrant) whenever it can pay, including any cost discount the card allows.
+- **Boast** (Baron Helmut Zemo): uses it after combat when the creature attacked. For the "exile black cards with 15
+  black mana symbols" cost it exiles the cards with the most symbols first, just enough to reach 15, then casts the
+  copies with the highest mana value first (up to three).
 
 ### Attacking (`aiAICombat`)
 - Attacks with **everything** when its total power is lethal.
 - Otherwise a creature attacks unless one of your untapped blockers could **kill it and survive**.
 - Indestructible creatures always attack. Vigilance creatures stay untapped.
+- A **menace** creature attacks when you have fewer than two untapped creatures that could block it.
+- A **0-power** creature normally stays home, except one with pack tactics (Minion of the Mighty) when its other
+  ready attackers add up to the power the card asks for.
 
 ### Blocking your attack (`aiChooseBlocksAI`)
 For each attacker, strongest first:
@@ -84,6 +90,9 @@ For each attacker, strongest first:
 - **Sagas with read ahead** (`aiSagaEnter`): always starts at chapter I.
 - **"Choose X or Y" as it enters** (Outpost Siege, `aiChooseModeOnEntry`): picks the first option (Khans).
 - **"You may put it into its owner's library third from the top"** (God-Eternals): always does.
+- **"Put a Dragon creature card from your hand onto the battlefield tapped and attacking"** (Minion of the Mighty,
+  `aiPutFromHand`): always does, with its most valuable fitting card.
+- **Connive** (`aiConnive`): discards its least useful card, like other discards.
 
 ### Known weaknesses
 - No look-ahead: it decides one step at a time.

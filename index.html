@@ -1190,6 +1190,10 @@ img.mana{display:inline-block;width:1.05em;height:1.05em;vertical-align:-0.18em;
 /* AI DECK SUGGESTIONS (Phase 4.3) */
 .suggest-panel{position:fixed;inset:0;z-index:900;background:var(--bg);overflow-y:auto;transform:translateX(100%);transition:transform .3s ease;padding:16px 16px 80px}
 .suggest-panel.open{transform:translateX(0)}
+/* Card details and short notices opened from the side panels (Ask & suggest, Finder, Combos: layer 900) show above them */
+.modal-overlay{z-index:950}
+.modal-nav,.modal-nav-pos{z-index:960}
+.toast{z-index:1000}
 .suggest-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .suggest-head h3{margin:0;font-size:1.1rem;color:var(--gold)}
 .suggest-tabs{display:flex;gap:6px;margin-bottom:14px}

@@ -31,10 +31,16 @@ costs, targets and timing, and resolves everything.
    one when it has 4+ mana.
 5. Casts the **most expensive remaining option first** (creatures get a small tie-break bonus), lets the spell resolve,
    then repeats until nothing is left. X spells use the largest X it can pay.
+6. **Paying**: it taps free mana sources first, then uses rocks that cost mana to activate (Signets, Orb of
+   Dragonkind) when the free ones aren't enough. Mana with a spending limit (the Orb's "only for Dragons") is only
+   counted for the spells or abilities it allows, and is spent first on those.
 
 ### Activated abilities (`aiAIUseAbilities`)
 Uses its abilities when they're available, with brakes:
-- It won't sacrifice a mana rock or land for value until it has **7 (rocks) or 6 (lands) lands**.
+- It won't sacrifice a mana rock (including rocks with a mana cost, like Signets) or land for value until it has
+  **7 (rocks) or 6 (lands) lands**.
+- When an effect lets it look at the top cards and take one that fits ("you may reveal a Dragon card from among them"),
+  it takes the one with the highest mana value.
 - It only feeds sacrifice costs with **tokens and non-creatures**, unless the ability makes tokens.
 - It won't pay life below **12**, and won't discard with fewer than **4 cards** in hand.
 - It equips Equipment that isn't already on one of its creatures.

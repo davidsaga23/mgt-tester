@@ -18,7 +18,10 @@ with sync_playwright() as p:
     pg.tap(f"{sel}[data-uid='{uid}']"); pg.wait_for_timeout(450)
     single = pg.evaluate(f"({{tapped: aiGame.player.battlefield.find(c=>c.uid==='{uid}').tapped, modal: !!document.querySelector('.modal-overlay.active')}})")
     pg.evaluate(f"aiGame.player.battlefield.find(c=>c.uid==='{uid}').tapped=false; aiGame.player.pool={{}}; aiRender()"); pg.wait_for_timeout(300)
-    pg.tap(f"{sel}[data-uid='{uid}']"); pg.wait_for_timeout(80); pg.tap(f"{sel}[data-uid='{uid}']"); pg.wait_for_timeout(500)
+    # Two real taps on the same spot 80 ms apart (pg.tap would wait for the card's animation to settle between them,
+    # which can take longer than the double-tap window on a slow machine)
+    bb = pg.locator(f"{sel}[data-uid='{uid}']").bounding_box(); cx, cy = bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2
+    pg.touchscreen.tap(cx, cy); pg.wait_for_timeout(80); pg.touchscreen.tap(cx, cy); pg.wait_for_timeout(500)
     double = pg.evaluate(f"({{tapped: aiGame.player.battlefield.find(c=>c.uid==='{uid}').tapped, modal: !!document.querySelector('.modal-overlay.active')}})")
     print("single tap", single, "| double tap", double)
     if not single['tapped'] or single['modal']: bad.append('single tap should tap without opening details')

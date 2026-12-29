@@ -1673,6 +1673,8 @@ body::before{background:
 .ai-reminder button{border:none;background:var(--surface-3);color:var(--text);border-radius:var(--pill);padding:6px 12px;font-weight:700;font-size:.74rem;cursor:pointer}
 .pool-spend{background:none;border:none;padding:0;cursor:pointer;border-radius:50%}
 .pool-spend:hover .mana-sym{outline:2px solid #fff}
+.pool-only .mana-sym{outline:2px dashed #f0c060;outline-offset:1px}
+.ai-mana-note{font-size:12px;opacity:.8;margin:-4px 0 8px;text-align:center}
 .tk-face{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;padding:4px;
   background:linear-gradient(160deg,#3a3a46,#1d1d25);border:1px solid rgba(255,255,255,.18);border-radius:7px;color:#fff}
 .tk-face.c-B{background:linear-gradient(160deg,#4a4150,#17141b)}
@@ -11813,10 +11815,68 @@ function aiCostText(cost, x, tax) {
 // ---------- Mana sources ----------
 function aiIdentity(side) { return aiGame[side].identity || []; }
 
-// Options a permanent offers when tapped for mana: each option is a list of symbols ('C' or colours).
+// What "Add ..." produces: each option is a list of symbols ('C' or colours).
+// "{G}", "{W} or {U}", "{U}{B}", "one mana of any color", "two mana of any one color", "two mana in any combination of colors"
+function aiManaOutOpts(rest, side) {
+  const out = [];
+  const add = arr => { const k = arr.join(''); if (arr.length && !out.some(o => o.join('') === k)) out.push(arr); };
+  rest = rest.replace(/\{[^}]+\}/g, s => s.toUpperCase());
+  const n = /\btwo mana\b/i.test(rest) ? 2 : /\bthree mana\b/i.test(rest) ? 3 : 1;
+  if (/mana in any combination of colors/i.test(rest)) { aiColorCombos(AI_COLORS, n).forEach(add); return out; }
+  if (/mana of any (?:one )?color/i.test(rest)) {
+    const pool = /commander's color identity/i.test(rest) ? aiIdentity(side) : AI_COLORS;
+    pool.forEach(c => add(Array(n).fill(c)));
+    return out;
+  }
+  rest.split(/,?\s+or\s+|,\s+/).forEach(alt => add((alt.match(/\{([WUBRGC])\}/g) || []).map(s => s[1])));
+  return out;
+}
+// Every way to pick n colours, repeats allowed, in WUBRG order: (W,U), n=2 -> WW, WU, UU
+function aiColorCombos(colors, n) {
+  if (n <= 0) return [[]];
+  const out = [];
+  colors.forEach((c, i) => aiColorCombos(colors.slice(i), n - 1).forEach(r => out.push([c, ...r])));
+  return out;
+}
+// A mana ability line (605.1a): "{T}: Add {G}.", "{1}, {T}: Add {U}{B}." (Signets),
+// "{1}, {T}: Add two mana in any combination of colors. Spend this mana only to cast Dragon spells or activate abilities of Dragons."
+// Returns {tap, mana (extra mana cost or null), other (costs it can't pay), opts, only (spending limit), onlyUnknown}
+function aiParseManaLine(line, side) {
+  const l = line.toLowerCase().replace(/\([^)]*\)/g, '').trim();
+  const m = l.match(/^([^:"]+): add ([^.]+)\.?\s*(.*)$/);
+  if (!m) return null;
+  const r = { tap: false, mana: null, other: [], opts: aiManaOutOpts(m[2], side), only: null, onlyUnknown: false };
+  m[1].split(/,\s*/).forEach(p => {
+    if (!/^(\{[^}]+\})+$/.test(p)) { r.other.push(p); return; }
+    const syms = p.match(/\{[^}]+\}/g);
+    if (syms.includes('{t}')) r.tap = true;
+    const ms = syms.filter(y => y !== '{t}');
+    if (!ms.length) return;
+    if (ms.every(y => /^\{(\d+|[wubrgc]|[wubrg]\/[wubrg])\}$/.test(y))) r.mana = aiParseCost(ms.join('').toUpperCase());
+    else r.other.push(p);
+  });
+  // "Spend this mana only to cast Dragon spells or activate abilities of Dragons" (106.6)
+  const sp = m[3].match(/^spend this mana only to cast (?:an? )?([a-z ]+?) spells?(?: or activate abilities of ([a-z ]+?))?\.?$/);
+  if (sp && !/\b(?:chosen|that|with|named|those)\b/.test(m[3])) {
+    const abil = sp[2] ? sp[2].replace(/s$/, '') : null;
+    r.only = { cast: sp[1], abil, text: `${sp[1]} spells${abil ? ` or abilities of ${sp[2]}` : ''}` };
+    r.opts.forEach(o => { o.only = r.only; });
+  } else if (/^spend this mana only\b/.test(m[3])) r.onlyUnknown = true;
+  return r;
+}
+// Can mana with this spending limit pay for `use`? use = the card being cast, or {ability: source card}. No use (ward, "unless pays"...) = no.
+function aiRestrictOk(only, use) {
+  if (!only) return true;
+  if (!use) return false;
+  if (use.ability) return !!only.abil && aiMatchesDesc(use.ability, only.abil, null);
+  return aiMatchesDesc(use, only.cast, null);
+}
+
+// Options a permanent offers when tapped for mana (only "{T}: Add" lines with no other cost).
+// An option made by a line with a spending limit carries it as .only
 function aiManaOptions(card, side) {
   const opts = [];
-  const add = arr => { const k = arr.join(''); if (arr.length && !opts.some(o => o.join('') === k)) opts.push(arr); };
+  const add = arr => { const k = arr.join('') + (arr.only ? '|' + arr.only.text : ''); if (arr.length && !opts.some(o => o.join('') + (o.only ? '|' + o.only.text : '') === k)) opts.push(arr); };
   const tl = aiTypeLine(card);
   Object.keys(AI_BASICS).forEach(b => { if (new RegExp('\\b' + b + '\\b').test(tl)) add([AI_BASICS[b]]); });
   if (card.tokenData && card.tokenData.treasure) { AI_COLORS.forEach(c => add([c])); return opts; }
@@ -11825,21 +11885,26 @@ function aiManaOptions(card, side) {
   if (!opts.length && AI_BASICS[nm]) add([AI_BASICS[nm]]);
   const text = aiOracle(card).replace(/\([^)]*\)/g, '');
   text.split('\n').forEach(line => {
-    const m = line.match(/^\{T\}: Add ([^.]+)/);
-    if (!m) return;
-    const rest = m[1];
-    if (/mana of any color/i.test(rest)) {
-      const n = /two mana/i.test(rest) ? 2 : /three mana/i.test(rest) ? 3 : 1;
-      const pool = /commander's color identity/i.test(rest) ? aiIdentity(side) : AI_COLORS;
-      pool.forEach(c => add(Array(n).fill(c)));
-      return;
-    }
-    rest.split(/,?\s+or\s+|,\s+/).forEach(alt => {
-      const syms = (alt.match(/\{([WUBRGC])\}/g) || []).map(s => s[1]);
-      add(syms);
-    });
+    if (!/^\{T\}: Add /i.test(line)) return;
+    const ml = aiParseManaLine(line, side);
+    if (ml) ml.opts.forEach(add);
   });
   return opts;
+}
+// Mana abilities that also cost mana: "{1}, {T}: Add {U}{B}" (Signets), Orb of Dragonkind. [{idx, mana, opts, only}]
+function aiCostedManaAbilities(card) {
+  if (card.tokenData) return [];
+  const side = aiGame && aiGame.ai.battlefield.includes(card) ? 'ai' : 'player';
+  const out = [];
+  aiOracle(card).replace(/\([^)]*\)/g, '').split('\n').forEach((line, idx) => {
+    const ml = aiParseManaLine(line, side);
+    if (ml && ml.tap && ml.mana && !ml.other.length && ml.opts.length) out.push({ idx, line, mana: ml.mana, opts: ml.opts, only: ml.only });
+  });
+  return out;
+}
+function aiCanUseCostedMana(card) {
+  if (card.tapped) return false;
+  return !(aiIsCreature(card) && card.summonSick && !aiHasKw(card, 'haste'));
 }
 function aiCanTapForMana(card, side) {
   if (card.tapped) return false;
@@ -11848,28 +11913,65 @@ function aiCanTapForMana(card, side) {
 }
 function aiEmptyPool() { return { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 }; }
 function aiPoolTotal(pool) { return AI_MANA.reduce((s, k) => s + pool[k], 0); }
+function aiOnlyText(only) { return `only for ${only.text.replace(/\b([a-z])/g, (s, c) => c.toUpperCase()).replace(/\b(Spells|Or|Abilities|Of)\b/g, w => w.toLowerCase())}`; }
 
-// Work out which sources to tap to pay a cost. Returns {ok, taps:[{card, produce}], pool} without changing state.
-function aiPlanPayment(side, cost, x, tax) {
+// Work out which sources to tap to pay a cost. Returns {ok, taps:[{card, produce}], pool, rpool} without changing state.
+// use: what the mana is for (the card being cast, or {ability: card}); mana with a spending limit is only used when it fits.
+// Sources that cost mana themselves (Signets) are added one at a time when the free ones aren't enough (605.3a).
+function aiPlanPayment(side, cost, x, tax, use) {
   const S = aiGame[side];
-  const pool = { ...S.pool };
+  let st = { pool: { ...S.pool }, rpool: (S.rpool || []).slice(), off: new Set(), taps: [] };
+  let r = aiPlanBasic(side, cost, x, tax, use, st);
+  if (r.ok) return r;
+  const cands = [];
+  S.battlefield.forEach(c => { if (aiCanUseCostedMana(c)) aiCostedManaAbilities(c).forEach(ab => { if (!ab.only || aiRestrictOk(ab.only, use)) cands.push({ card: c, ab }); }); });
+  for (const s of cands) {
+    if (st.off.has(s.card.uid)) continue;
+    const off = new Set([...st.off, s.card.uid]);
+    const sub = aiPlanBasic(side, s.ab.mana, 0, 0, { ability: s.card }, { ...st, off });
+    if (!sub.ok) continue;
+    const opt = aiBestManaOpt(s.ab.opts, cost, sub.pool);
+    const next = { pool: { ...sub.pool }, rpool: sub.rpool.slice(), off: new Set([...off, ...sub.taps.map(t => t.card.uid)]), taps: [...sub.taps, { card: s.card, produce: opt, paidMana: s.ab.mana }] };
+    opt.forEach(k => { if (s.ab.only) next.rpool.push({ k, only: s.ab.only, src: s.card.name }); else next.pool[k]++; });
+    st = next;
+    r = aiPlanBasic(side, cost, x, tax, use, st);
+    if (r.ok) return r;
+  }
+  return { ok: false };
+}
+// The output that best covers the coloured mana still missing
+function aiBestManaOpt(opts, cost, pool) {
+  const miss = {};
+  AI_MANA.forEach(k => { miss[k] = Math.max(0, (cost.colored[k] || 0) - (pool[k] || 0)); });
+  const score = o => { const m = { ...miss }; let s = 0; o.forEach(k => { if (m[k] > 0) { m[k]--; s++; } }); return s * 10 + o.length; };
+  return opts.slice().sort((a, b) => score(b) - score(a))[0];
+}
+function aiPlanBasic(side, cost, x, tax, use, st) {
+  const S = aiGame[side];
+  const pool = { ...st.pool };
+  const rp = st.rpool.slice();
   const need = { ...cost.colored };
   let generic = cost.generic + (tax || 0) + (x || 0) * cost.x;
   const hybrid = cost.hybrid.map(h => [...h]);
-  const sources = S.battlefield.filter(c => aiCanTapForMana(c, side) && !(c.tokenData && c.tokenData.treasure)).map(c => ({ card: c, opts: aiManaOptions(c, side) }));
+  const sources = S.battlefield.filter(c => !st.off.has(c.uid) && aiCanTapForMana(c, side) && !(c.tokenData && c.tokenData.treasure))
+    .map(c => ({ card: c, opts: aiManaOptions(c, side).filter(o => !o.only || aiRestrictOk(o.only, use)) })).filter(s => s.opts.length);
   const used = new Set();
-  const taps = [];
+  const taps = st.taps.slice();
   const colorsOf = s => new Set(s.opts.flat());
-  const tap = (s, opt) => { used.add(s.card.uid); taps.push({ card: s.card, produce: opt }); opt.forEach(k => pool[k]++); };
+  const tap = (s, opt) => { used.add(s.card.uid); taps.push({ card: s.card, produce: opt }); opt.forEach(k => { if (opt.only) rp.push({ k, only: opt.only, src: s.card.name }); else pool[k]++; }); };
+  // Mana with a spending limit is spent first when it fits (it can't pay for much else)
+  const canR = e => aiRestrictOk(e.only, use);
+  const takeR = col => { const i = rp.findIndex(e => e.k === col && canR(e)); if (i < 0) return false; rp.splice(i, 1); return true; };
 
   const payColor = col => {
+    if (takeR(col)) return true;
     if (pool[col] > 0) { pool[col]--; return true; }
     const cands = sources.filter(s => !used.has(s.card.uid) && s.opts.some(o => o.includes(col)))
       .sort((a, b) => colorsOf(a).size - colorsOf(b).size);
     if (!cands.length) return false;
     const s = cands[0];
     tap(s, s.opts.find(o => o.every(k => k === col)) || s.opts.find(o => o.includes(col)));
-    pool[col]--;
+    if (!takeR(col)) pool[col]--;
     return true;
   };
 
@@ -11879,14 +11981,16 @@ function aiPlanPayment(side, cost, x, tax) {
   for (const col of order) for (let i = 0; i < need[col]; i++) if (!payColor(col)) return { ok: false };
   for (const h of hybrid) {
     const colorOpts = h.filter(o => !o.startsWith('*'));
+    if (colorOpts.some(c => takeR(c))) continue;
     if (colorOpts.some(c => pool[c] > 0)) { pool[colorOpts.find(c => pool[c] > 0)]--; continue; }
     if (colorOpts.some(c => payColor(c))) continue;
     const g = h.find(o => o.startsWith('*'));
     if (g) { generic += parseInt(g.slice(1), 10); continue; }
     return { ok: false };
   }
-  // Generic: floating mana first (colourless before colours), then the least flexible sources.
+  // Generic: floating mana first (limited mana, then colourless before colours), then the least flexible sources.
   const spendFloating = () => {
+    for (let i = rp.length - 1; i >= 0 && generic > 0; i--) if (canR(rp[i])) { rp.splice(i, 1); generic--; }
     for (const k of ['C', ...AI_COLORS]) while (generic > 0 && pool[k] > 0) { pool[k]--; generic--; }
   };
   spendFloating();
@@ -11898,24 +12002,26 @@ function aiPlanPayment(side, cost, x, tax) {
     spendFloating();
   }
   if (generic > 0) return { ok: false };
-  return { ok: true, taps, pool };
+  return { ok: true, taps, pool, rpool: rp };
 }
 function aiAvailableMana(side) {
   const S = aiGame[side];
   return aiPoolTotal(S.pool) + S.battlefield.filter(c => aiCanTapForMana(c, side))
-    .reduce((s, c) => s + Math.max(...aiManaOptions(c, side).map(o => o.length)), 0);
+    .reduce((s, c) => s + Math.max(...aiManaOptions(c, side).map(o => o.length)), 0)
+    + S.battlefield.filter(aiCanUseCostedMana).reduce((s, c) => s + Math.max(0, ...aiCostedManaAbilities(c).filter(a => !a.only).map(a => Math.max(...a.opts.map(o => o.length)) - aiCostValue(a.mana, 0))), 0);
 }
 function aiSpentNow(side) { const S = aiGame[side]; return S.spentTurn === aiGame.turn ? (S.spent || 0) : 0; }
 function aiApplyPayment(side, plan) {
-  { const S = aiGame[side], used = aiPoolTotal(S.pool) - aiPoolTotal(plan.pool) + plan.taps.reduce((n, t) => n + t.produce.length, 0);
+  { const S = aiGame[side], used = aiPoolTotal(S.pool) - aiPoolTotal(plan.pool) + (S.rpool || []).length - (plan.rpool || S.rpool || []).length + plan.taps.reduce((n, t) => n + t.produce.length - (t.paidMana ? aiCostValue(t.paidMana, 0) : 0), 0);
     if (S.spentTurn !== aiGame.turn) { S.spentTurn = aiGame.turn; S.spent = 0; } S.spent += Math.max(0, used); }
   plan.taps.forEach(t => { t.card.tapped = true; });
   aiGame[side].pool = plan.pool;
-  return plan.taps.map(t => `${t.card.name} (${t.produce.map(k => '{' + k + '}').join('')})`).join(', ');
+  if (plan.rpool) aiGame[side].rpool = plan.rpool;
+  return plan.taps.map(t => `${t.card.name} (${t.paidMana ? 'paid ' + aiCostText(t.paidMana, 0, 0) + ' for ' : ''}${t.produce.map(k => '{' + k + '}').join('')})`).join(', ');
 }
-function aiMaxX(side, cost, tax) {
+function aiMaxX(side, cost, tax, use) {
   let x = 0;
-  while (x < 30 && aiPlanPayment(side, cost, x + 1, tax).ok) x++;
+  while (x < 30 && aiPlanPayment(side, cost, x + 1, tax, use).ok) x++;
   return x;
 }
 
@@ -12904,6 +13010,12 @@ function aiParseEffect(side, src, text, ctx) {
       if (fits) { S.library.shift(); S.hand.push(top); aiLogEntry(`  → revealed ${top.name}, into the hand`); }
       else if (side === 'player') aiLogEntry(`  → the top card is ${top.name}; it stays on top`);
     });
+  }
+  // "Look at the top seven cards of your library. You may reveal a Dragon card from among them and put it into your hand.
+  //  Put the rest on the bottom of your library in a random order." (Orb of Dragonkind, and the many "dig for a creature / land" cards)
+  if ((m = t.match(/\blook at the top (\w+) cards of your library\. you may reveal an? ([a-z ]+?) card(?: or an? ([a-z ]+?) card)? from among them(?: and|\. you) put (?:it|that card) into your hand\. put the rest on the bottom of your library in (?:a random|any) order/)) && aiNum(m[1])) {
+    const n = aiNum(m[1]), desc = m[3] ? `${m[2]} or ${m[3]}` : m[2];
+    acts.push({ desc: `Look at the top ${n} cards: you may put a ${desc} card from among them into ${side === 'player' ? 'your' : 'its'} hand, the rest go to the bottom`, runAsync: next => aiLookTake(side, src, n, desc, next) });
   }
   // "Until end of turn, Nogi becomes a Dragon with base power and toughness 5/5 and gains flying"
   if (src && (m = t.match(new RegExp(`\\b(?:until end of turn, )?(${selfRe}|it) becomes an? ([a-z ]+?)(?: in addition to (?:its|his|her|their) other types)?(?: with base power and toughness (\\d+)\\/(\\d+))?(?:,? and gains ([a-z ,]+?))?(?: until end of turn)?(?:\\.|$)`)))) {
@@ -14536,7 +14648,7 @@ function aiPlayerHasResponse() {
   if (!aiGame || aiGame.over) return false;
   const P = aiGame.player;
   return P.hand.some(c => (aiIsInstant(c) || aiHasKw(c, 'flash')) && aiData(c) && aiTargetsAvailable('player', c).ok &&
-    aiCostOf(c) && aiPlanPayment('player', aiCostOf(c), 0, aiExtraCost('player', c, 'hand')).ok);
+    aiCostOf(c) && aiPlanPayment('player', aiCostOf(c), 0, aiExtraCost('player', c, 'hand'), c).ok);
 }
 // Resolve the stack, giving you a chance to respond to each AI object. `then` runs when it's empty.
 function aiStackSettle(then) {
@@ -14672,14 +14784,14 @@ function aiAIRespond() {
   if (value < 3 && !top.card.isCommander && !aimedAtAI) return;
   const A = aiGame.ai;
   const counter = A.hand.find(c => (aiIsInstant(c) || aiHasKw(c, 'flash')) && /\bcounter target\b/.test(aiOracle(c).toLowerCase()) &&
-    aiCostOf(c) && aiTargetsAvailable('ai', c).ok && aiPlanPayment('ai', aiCostOf(c), 0, aiExtraCost('ai', c, 'hand')).ok);
+    aiCostOf(c) && aiTargetsAvailable('ai', c).ok && aiPlanPayment('ai', aiCostOf(c), 0, aiExtraCost('ai', c, 'hand'), c).ok);
   if (counter) aiCastSpell('ai', counter, 'hand');
 }
 // Held instants (removal, tricks) cast at a chosen moment, aimed at a hinted target if possible
 function aiAICastHeldInstant(pick, hintUids, then) {
   const A = aiGame.ai;
   const c = A.hand.find(x => aiIsInstant(x) && pick(x) && aiCostOf(x) && aiTargetsAvailable('ai', x).ok &&
-    aiPlanPayment('ai', aiCostOf(x), 0, aiExtraCost('ai', x, 'hand')).ok);
+    aiPlanPayment('ai', aiCostOf(x), 0, aiExtraCost('ai', x, 'hand'), x).ok);
   if (!c) { then(); return; }
   aiGame.aiTargetHint = hintUids || null;
   const ok = aiCastSpell('ai', c, 'hand');
@@ -14712,8 +14824,9 @@ function aiCanAct() { return aiGame && !aiGame.over && aiGame.phase === 'playing
 function aiInMain() { return aiGame.step === 'main1' || aiGame.step === 'main2'; }
 function aiEmptyPoolStep(side) {
   const S = aiGame[side];
+  const hadR = (S.rpool || []).length;
   const kept = aiKeptPool(side);
-  if (aiPoolTotal(S.pool) > aiPoolTotal(kept)) aiLogEntry(`${aiWho(side)} lose${side === 'ai' ? 's' : ''} unspent mana as the step ends`);
+  if (aiPoolTotal(S.pool) > aiPoolTotal(kept) || (S.rpool || []).length < hadR) aiLogEntry(`${aiWho(side)} lose${side === 'ai' ? 's' : ''} unspent mana as the step ends`);
   S.pool = kept;
 }
 // "You don't lose unspent red mana as steps and phases end" (Leyline Tyrant): that colour stays in the pool
@@ -14726,6 +14839,7 @@ function aiKeptPool(side) {
     if (m) (m[1] ? [m[1] === 'colorless' ? 'C' : AI_COLOR_LETTER[m[1]]] : AI_MANA).forEach(k => colors.add(k));
   }));
   colors.forEach(k => { keep[k] = S.pool[k] || 0; });
+  S.rpool = (S.rpool || []).filter(e => colors.has(e.k));
   return keep;
 }
 
@@ -14779,7 +14893,7 @@ function aiCastSpell(side, card, from, opts) {
   const kick = free ? null : aiKicker(card);
   if (kick && opts.kicked === undefined) {
     const tx = from === 'commandZone' ? 2 * (card.casts || 0) : 0;
-    const canKick = aiPlanPayment(side, aiAddCosts(baseCost, kick), 0, tx + aiCostAdjust(side, card).delta).ok;
+    const canKick = aiPlanPayment(side, aiAddCosts(baseCost, kick), 0, tx + aiCostAdjust(side, card).delta, card).ok;
     if (!isPlayer) return aiCastSpell(side, card, from, { ...opts, kicked: canKick });
     if (canKick) { aiChooseKicker(card, from, opts); return true; }
     opts = { ...opts, kicked: false };
@@ -14811,9 +14925,9 @@ function aiCastSpell(side, card, from, opts) {
   if (!ta.ok) { if (isPlayer) showToast(`${card.name}: ${ta.why}`); return false; }
   let x = 0;
   if (cost.x) {
-    const max = aiMaxX(side, cost, tax);
+    const max = aiMaxX(side, cost, tax, card);
     if (isPlayer) {
-      if (!aiPlanPayment(side, cost, 0, tax).ok) { showToast(`Not enough mana for ${card.name} (${aiCostText(cost, 0, tax)} plus X)`); return false; }
+      if (!aiPlanPayment(side, cost, 0, tax, card).ok) { showToast(`Not enough mana for ${card.name} (${aiCostText(cost, 0, tax)} plus X)`); return false; }
       if (opts.x == null) {
         arAsk({ title: card.name, text: `Choose X (you can make up to ${max} right now).`, number: { min: 0, max, value: max }, cancel: 'Cancel' },
           v => { if (v != null) aiCastSpell(side, card, from, { ...opts, x: Math.max(0, Math.min(max, parseInt(v, 10) || 0)) }); });
@@ -14822,7 +14936,7 @@ function aiCastSpell(side, card, from, opts) {
       x = Math.max(0, Math.min(max, +opts.x || 0));
     } else x = max;
   }
-  if (!aiPlanPayment(side, cost, x, tax).ok) {
+  if (!aiPlanPayment(side, cost, x, tax, card).ok) {
     if (isPlayer) showToast(`Not enough mana: ${card.name} costs ${aiCostText(cost, x, tax)}, you have ${aiAvailableMana(side)} available`);
     return false;
   }
@@ -14830,7 +14944,7 @@ function aiCastSpell(side, card, from, opts) {
   const text = aiSpellText(card, opts.mode, opts.gift);
   const extra = aiExtraSpellCost(card);
   const finishCast = acts => {
-    const plan = aiPlanPayment(side, cost, x, tax);
+    const plan = aiPlanPayment(side, cost, x, tax, card);
     if (!plan.ok) { if (isPlayer) showToast('Not enough mana anymore'); aiRender(); return; }
     if (extra && !opts.extraPaid) {
       // Additional cost (601.2b): you choose what to discard / sacrifice; the AI gives up its least useful
@@ -15017,7 +15131,7 @@ function aiPlayerCastFromGraveyard(u) {
 function aiCycle(side, card) {
   const S = aiGame[side], cy = aiCycling(card);
   if (!cy || !S.hand.includes(card)) return false;
-  const plan = aiPlanPayment(side, cy.cost, 0, 0);
+  const plan = aiPlanPayment(side, cy.cost, 0, 0, { ability: card });
   if (!plan.ok) { if (side === 'player') showToast(`Not enough mana to cycle ${card.name} (${cy.costText})`); return false; }
   const paid = aiApplyPayment(side, plan);
   aiRemove(S.hand, card); S.graveyard.push(card);
@@ -15182,7 +15296,7 @@ function aiPlanAbilityMana(side, card, ab, exclude) {
   const mana = aiAbMana(side, card, ab);
   const hide = [...(ab.tap ? [card] : []), ...(exclude || [])].filter(c => !c.tapped);
   hide.forEach(c => { c.tapped = true; });
-  try { return aiPlanPayment(side, mana, 0, 0); } finally { hide.forEach(c => { c.tapped = false; }); }
+  try { return aiPlanPayment(side, mana, 0, 0, { ability: card }); } finally { hide.forEach(c => { c.tapped = false; }); }
 }
 function aiCanActivate(side, card, ab) {
   const S = aiGame[side];
@@ -15339,6 +15453,12 @@ function aiAbilityChooser(card, zone) {
   document.getElementById('aiManaChooser')?.remove();
   const abs = aiActivatedAbilities(card, zone);
   const manaOpts = !zone && aiCanTapForMana(card, 'player') ? aiManaOptions(card, 'player') : [];
+  const costedRows = zone ? '' : aiCostedManaAbilities(card).map((ab, i) => {
+    const why = !aiCanUseCostedMana(card) ? (card.tapped ? 'It is tapped' : 'Summoning sickness') : !aiPlanCostedMana('player', card, ab).ok ? `Not enough mana (${aiCostText(ab.mana, 0, 0)})` : '';
+    return `<button class="ai-ab-opt" ${why ? 'disabled' : ''} onclick="aiPlayerManaAbility('${card.uid}',${i})">
+      <span class="ai-ab-cost">${manaHtml(aiCostText(ab.mana, 0, 0) + ', {T}')}</span>
+      <span class="ai-ab-eff">${manaHtml(arCap(ab.line.replace(/^[^:]+:\s*/, '')))}</span>${why ? `<small>${why}</small>` : ''}</button>`;
+  }).join('');
   const ov = document.createElement('div');
   ov.id = 'aiManaChooser';
   ov.className = 'ai-mana-chooser';
@@ -15353,9 +15473,9 @@ function aiAbilityChooser(card, zone) {
       <span class="ai-ab-eff">Prepared: cast a copy of ${escapeHtml(cp.name)}. ${manaHtml(arCap(aiOracle(cp).replace(/\([^)]*\)/g, '').trim()))}</span></button>`; })() : '');
   ov.innerHTML = `<div class="ai-mana-sheet"><div class="ai-mana-title">${escapeHtml(card.name)}</div>
     ${manaOpts.length ? `<div class="ai-mana-opts">${manaOpts.map((o, i) => `<button onclick="aiAddMana('${card.uid}',${i})" title="Tap for mana">${o.map(aiManaSym).join('')}</button>`).join('')}</div>` : ''}
-    <div class="ai-ab-list">${rows}</div>
+    <div class="ai-ab-list">${costedRows}${rows}</div>
     ${zone === 'graveyard' && aiCanCastFromGraveyard('player', card) ? `<button class="ai-btn-secondary" onclick="this.closest('.ai-mana-chooser').remove();aiCastSpell('player', aiGame.player.graveyard.find(c => c.uid === '${card.uid}'), 'graveyard');aiRender()">Cast it from your graveyard</button>` : ''}
-    ${!zone && !card.tapped && !manaOpts.length && !(aiIsCreature(card) && card.summonSick && !aiHasKw(card, 'haste')) ? `<button class="ai-btn-secondary" onclick="this.closest('.ai-mana-chooser').remove();aiPlayerJustTap('${card.uid}')">Just tap it (do the effect by hand)</button>` : ''}
+    ${!zone && !card.tapped && !manaOpts.length && !costedRows && !(aiIsCreature(card) && card.summonSick && !aiHasKw(card, 'haste')) ? `<button class="ai-btn-secondary" onclick="this.closest('.ai-mana-chooser').remove();aiPlayerJustTap('${card.uid}')">Just tap it (do the effect by hand)</button>` : ''}
     <button class="ai-btn-secondary" onclick="this.closest('.ai-mana-chooser').remove()">Cancel</button></div>`;
   document.body.appendChild(ov);
 }
@@ -15365,6 +15485,50 @@ function aiPlayerActivate(u, idx, zone) {
   const ab = card && aiActivatedAbilities(card, zone).find(a => a.idx === idx);
   if (!ab) return;
   aiActivate('player', card, ab);
+  aiRender();
+}
+// Pay a mana ability's own cost ("{1}, {T}: Add ..."), without tapping the source to pay it
+function aiPlanCostedMana(side, card, ab) {
+  const was = card.tapped;
+  card.tapped = true;
+  try { return aiPlanPayment(side, ab.mana, 0, 0, { ability: card }); } finally { card.tapped = was; }
+}
+// You use a mana ability that costs mana (Signets, Orb of Dragonkind): choose what it makes, pay, tap it (605.3)
+function aiPlayerManaAbility(u, i, pick) {
+  document.getElementById('aiManaChooser')?.remove();
+  const P = aiGame.player;
+  const card = P.battlefield.find(c => c.uid === u);
+  const ab = card && aiCostedManaAbilities(card)[i];
+  if (!ab || !aiCanUseCostedMana(card)) return;
+  if (!aiPlanCostedMana('player', card, ab).ok) { showToast(`Not enough mana to pay ${aiCostText(ab.mana, 0, 0)}`); return; }
+  const finish = opt => {
+    const plan = aiPlanCostedMana('player', card, ab);
+    if (!opt || !plan.ok || card.tapped) return;
+    const paid = aiApplyPayment('player', plan);
+    card.tapped = true;
+    if (ab.only) { P.rpool = P.rpool || []; opt.forEach(k => P.rpool.push({ k, only: ab.only, src: card.name })); }
+    else opt.forEach(k => P.pool[k]++);
+    aiLogEntry(`You paid ${aiCostText(ab.mana, 0, 0)}${paid ? ' (tapped ' + paid + ')' : ''} and tapped ${card.name} for ${opt.map(k => '{' + k + '}').join('')}${ab.only ? ` (${aiOnlyText(ab.only)})` : ''}`);
+    aiRender();
+  };
+  if (pick != null || ab.opts.length === 1) { finish(ab.opts[pick || 0]); return; }
+  window.aiManaPickCb = idx => { document.getElementById('aiManaChooser')?.remove(); finish(ab.opts[idx]); };
+  const ov = document.createElement('div');
+  ov.id = 'aiManaChooser';
+  ov.className = 'ai-mana-chooser';
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  ov.innerHTML = `<div class="ai-mana-sheet"><div class="ai-mana-title">${escapeHtml(card.name)}: pay ${manaHtml(aiCostText(ab.mana, 0, 0))} for</div>
+    ${ab.only ? `<div class="ai-mana-note">${escapeHtml(arCap(aiOnlyText(ab.only)))}</div>` : ''}
+    <div class="ai-mana-opts">${ab.opts.map((o, j) => `<button onclick="aiManaPickCb(${j})">${o.map(aiManaSym).join('')}</button>`).join('')}</div>
+    <button class="ai-btn-secondary" onclick="this.closest('.ai-mana-chooser').remove()">Cancel</button></div>`;
+  document.body.appendChild(ov);
+}
+// Spend limited mana by hand (on an ability you're resolving yourself)
+function aiSpendRPool(i) {
+  const P = aiGame.player, e = (P.rpool || [])[i];
+  if (!e) return;
+  P.rpool.splice(i, 1);
+  aiLogEntry(`You spent {${e.k}} from your mana pool on an ability`);
   aiRender();
 }
 function aiPlayerJustTap(u) {
@@ -15383,7 +15547,7 @@ function aiAIUseAbilities(then) {
       if (card.actUsed && card.actUsed['ai' + ab.idx] === aiGame.turn) continue;
       if (!aiCanActivate('ai', card, ab).ok) continue;
       if (ab.sacSelf && !(aiIsArtifact(card) || aiIsEnchantment(card) || aiIsLand(card) || card.tokenData)) continue;
-      if (ab.sacSelf && aiManaOptions(card, 'ai').length && A.battlefield.filter(aiIsLand).length < 7) continue;
+      if (ab.sacSelf && (aiManaOptions(card, 'ai').length || aiCostedManaAbilities(card).length) && A.battlefield.filter(aiIsLand).length < 7) continue;
       if (ab.sacSelf && aiIsLand(card) && A.battlefield.filter(aiIsLand).length < 6) continue;
       if (ab.sac && aiSacPool('ai', card, ab).filter(c => c.tokenData || !aiIsCreature(c)).length < ab.sac.n && !/create .*tokens?/.test(ab.effect)) continue;
       if (aiAbilityLife('ai', ab) && A.life - aiAbilityLife('ai', ab) < 12) continue;
@@ -15420,7 +15584,7 @@ function aiPlayerTap(u) {
   if (aiGame.mode === 'attack') { aiToggleAttacker(u); return; }
   // Activated abilities: on your turn with nothing pending, or whenever you hold priority (instant speed)
   const abs = aiActivatedAbilities(card);
-  if ((abs.length || card.prepared) && !aiGame.over && aiGame.phase === 'playing' && ((aiCanAct() && !aiGame.mode) || aiGame.mode === 'priority')) { aiAbilityChooser(card); return; }
+  if ((abs.length || card.prepared || (aiCostedManaAbilities(card).length && !card.tapped)) && !aiGame.over && aiGame.phase === 'playing' && ((aiCanAct() && !aiGame.mode) || aiGame.mode === 'priority')) { aiAbilityChooser(card); return; }
   if (aiGame.mode === 'block' || !aiCanAct()) { showCard(card.name, 'battlefield'); return; }
   if (card.tapped) { showToast('Tapped permanents untap during your next untap step'); return; }
   if (aiCanTapForMana(card, 'player')) {
@@ -15444,8 +15608,9 @@ function aiAddMana(u, idx) {
   document.getElementById('aiManaChooser')?.remove();
   if (!card || !opt || card.tapped) return;
   card.tapped = true;
-  opt.forEach(k => P.pool[k]++);
-  aiLogEntry(`You tapped ${card.name} for ${opt.map(k => '{' + k + '}').join('')}`);
+  if (opt.only) { P.rpool = P.rpool || []; opt.forEach(k => P.rpool.push({ k, only: opt.only, src: card.name })); }
+  else opt.forEach(k => P.pool[k]++);
+  aiLogEntry(`You tapped ${card.name} for ${opt.map(k => '{' + k + '}').join('')}${opt.only ? ` (${aiOnlyText(opt.only)})` : ''}`);
   if (card.tokenData && card.tokenData.treasure) {
     aiRemove(P.battlefield, card); aiLogEntry('  → Treasure sacrificed');
     showToast(`Treasure: ${opt.map(k => '{' + k + '}').join('')} added to your mana pool (the mana symbols under your hand count)`);
@@ -15572,6 +15737,24 @@ function aiHideaway(side, land, n, next) {
     <div class="ar-look-list">${cards.map((c, i) => `<div class="ar-look-row"><img src="${cardImageUrl(c.name, 'small')}" alt="${escapeHtml(c.name)}" data-card-name="${escapeHtml(c.name)}" onclick="showCard('${escapeStr(c.name)}','ai-preview')">
       <div class="ar-look-body"><div class="cs-label">${escapeHtml(c.name)}</div><div class="tk-btns"><button class="hide-pick" onclick="arHideawayPick(${i})">Hide this one</button></div></div></div>`).join('')}</div></div>`;
   document.body.appendChild(ov);
+}
+// Look at the top N cards, you may take one that fits into your hand, the rest go to the bottom in a random order (701.20)
+function aiLookTake(side, src, n, desc, next) {
+  const S = aiGame[side], cards = S.library.slice(0, n), you = side === 'player';
+  if (!cards.length) { next(); return; }
+  const fits = cards.filter(c => aiMatchesDesc(c, desc, null));
+  const finish = pick => {
+    S.library.splice(0, cards.length);
+    const rest = cards.filter(c => c !== pick).sort(() => Math.random() - 0.5);
+    S.library.push(...rest);
+    if (pick) S.hand.push(pick);
+    aiLogEntry(`  → ${aiNameOf(side)} look${you ? '' : 's'} at the top ${cards.length}${you ? ` (${cards.map(c => c.name).join(', ')})` : ''}: ${pick ? `${pick.name} into ${you ? 'your' : 'its'} hand` : `no ${desc} card taken`}; ${rest.length} to the bottom`);
+    aiRender(); next();
+  };
+  if (!you) { finish(fits.sort((a, b) => aiMV(b) - aiMV(a))[0] || null); return; }
+  if (!fits.length) { finish(null); return; }
+  arAsk({ title: src ? src.name : 'Look at the top', cards: true, text: `The top ${cards.length}: ${cards.map(c => c.name).join(', ')}. You may put a ${desc} card into your hand. The rest go to the bottom in a random order.`,
+    options: fits.map((c, i) => ({ value: i, label: c.name, card: { name: c.name } })), cancel: 'Take none' }, v => finish(v == null ? null : fits[+v] || null));
 }
 // Additional combat phases (500.8, 505.1a). Untapping works during combat, and also when your trigger is resolved after it
 function aiUntapAttackers(side) {
@@ -15942,9 +16125,9 @@ function aiCastLoop(then) {
     const wipe = aiWipeImpact('ai', o.c);
     if (wipe && wipe.theirs <= wipe.mine) return null;
     const tax = aiExtraCost('ai', o.c, o.from);
-    const x = cost.x ? aiMaxX('ai', cost, tax) : 0;
+    const x = cost.x ? aiMaxX('ai', cost, tax, o.c) : 0;
     if (cost.x && x < 1) return null;
-    if (!aiPlanPayment('ai', cost, x, tax).ok) return null;
+    if (!aiPlanPayment('ai', cost, x, tax, o.c).ok) return null;
     const value = aiCostValue(cost, x) + tax;
     if (reserve && avail >= 4 && value > avail - reserve) return null;
     return { ...o, value: value + (aiIsCreature(o.c) ? 0.5 : 0) };
@@ -16051,7 +16234,8 @@ const AI_TRIGGER_EVENTS = ['etb', 'attacks', 'dies', 'leaves', 'exiled', 'other-
 function aiCoverEffect(side, card, eff) {
   const sentences = aiExpandSubjects(eff).split(/(?<=\.)\s+/).map(x => x.trim()).filter(Boolean)
     .reduce((out, sn) => {
-      const glue = out.length && ((/^(?:if|when) you do,/.test(sn) && /\byou may /.test(out[out.length - 1])) || /^if it's |^you may play |^until (?:end of turn|the end of your next turn), you may play |^you may cast (?:it|that card|that spell) without paying |^you may cast up to \w+ of the copies without paying |^if you don't, |^if the discovered card's |^at the beginning of your next end step, .+ for each of those cards that are still exiled/.test(sn));
+      const glue = out.length && ((/^(?:if|when) you do,/.test(sn) && /\byou may /.test(out[out.length - 1]))
+        || (/^look at the top \w+ cards of your library\b/.test(out[out.length - 1]) && /^(?:you may reveal an? |you put (?:it|that card) into your hand|put the rest on the bottom of your library)/.test(sn)) ||/^if it's |^you may play |^until (?:end of turn|the end of your next turn), you may play |^you may cast (?:it|that card|that spell) without paying |^you may cast up to \w+ of the copies without paying |^if you don't, |^if the discovered card's |^at the beginning of your next end step, .+ for each of those cards that are still exiled/.test(sn));
       if (glue) out[out.length - 1] += ' ' + sn; else out.push(sn); return out;
     }, []);
   const got = [], missed = [];
@@ -16127,6 +16311,9 @@ function aiCoverLine(card, line) {
   if (kwWords.every(w => AI_SUPPORTED_KW.includes(w))) return { status: 'auto', what: 'Keywords' };
   if (kwWords.every(w => AI_OTHER_KW.includes(w.split(/[ —-]/)[0]) || AI_OTHER_KW.includes(w.replace(/ [{\d].*$/, ''))))
     return { status: 'manual', what: `Keyword not simulated: ${kwWords.filter(w => !AI_SUPPORTED_KW.includes(w)).join(', ')}` };
+  { const ml = /: add\b/.test(line) ? aiParseManaLine(line, 'player') : null;
+    if (ml && ml.tap && ml.opts.length && !ml.other.length) return ml.onlyUnknown ? { status: 'partial', what: 'Mana ability (keep its spending limit yourself)', missed: ['the spending limit'] }
+      : { status: 'auto', what: ml.mana ? `Mana ability with a cost (click the card${ml.only ? '; the mana can only be spent as the card says' : ''})` : ml.only ? 'Mana ability (the mana can only be spent as the card says)' : 'Mana ability' }; }
   if (/^\{t\}: add\b|^add \{/.test(line) || /^\{t\}, [^:]*: add\b/.test(line)) return { status: 'auto', what: 'Mana ability' };
   if (/enters(?: the battlefield)? tapped/.test(line) && !/^when/.test(line)) {
     const u = line.match(/tapped unless (.+?)\.?$/);
@@ -16607,6 +16794,7 @@ function rvExplain(line, idx) {
   if ((m = L.match(/^Turn (\d+): (your|AI's) turn/))) return [`Turn ${m[1]} begins`, `${m[2] === 'your' ? 'Your' : "The AI's"} permanents untap, then the upkeep (some cards trigger here), then a card is drawn. After that comes the first main phase, where lands and most spells are played.`];
   if (/^(?:You played|AI plays) /.test(L)) return ['Playing a land', 'Each player may play one land per turn, during their own main phase, when nothing is waiting on the stack. Playing a land is not a spell, so nobody can respond to it.'];
   if (/^(?:You|AI) cast .+? \(a copy\) for /.test(L)) return ['Casting a copy', "A copy of a card is cast like a spell, here without paying its mana cost. It isn't a card: a copied instant or sorcery just stops existing after it resolves, and a copied permanent becomes a token (rule 707.10)."];
+  if (/^You (?:tapped .+? for \{|paid \{.+? and tapped .+? for \{)/.test(L)) return ['Making mana', `Tapping a land or another mana source adds mana to your pool. This is a mana ability: it doesn't use the stack, so nobody can respond to it (rule 605). Some sources ask for a cost first, like {1} for a Signet.${/only for /.test(L) ? ' This mana has a limit: it can only be spent on what the card says (here, ' + L.match(/only for ([^)]+)/)[1] + ').' : ''} Unspent mana empties at the end of each step.`];
   if (/\(cost: boast/.test(L)) return ['Boast', 'A boast ability can be used only if the creature attacked this turn, and only once each turn (rule 702.142). Its cost is paid first, then it goes on the stack like any ability.'];
   if ((m = L.match(/^(You|AI) cast (.+?) for (.+?)(?: — tapped (.+))?$/))) {
     const t = typeOf(m[2]);
@@ -17223,7 +17411,7 @@ function arCanPlay(c) {
   if (!fast && (window || !aiInMain() || (aiGame.stack || []).length)) return false;
   if (!aiTargetsAvailable('player', c).ok) return false;
   const cost = aiCostOf(c);
-  return !!cost && aiPlanPayment('player', cost, 0, aiExtraCost('player', c, 'hand')).ok;
+  return !!cost && aiPlanPayment('player', cost, 0, aiExtraCost('player', c, 'hand'), c).ok;
 }
 function arWhyNot(c) {
   const window = aiGame.mode === 'priority' || aiGame.mode === 'block';
@@ -17237,13 +17425,13 @@ function arWhyNot(c) {
   if (!ta.ok) return ta.why;
   const cost = aiCostOf(c);
   const ex = aiExtraCost('player', c, 'hand');
-  if (cost && !aiPlanPayment('player', cost, 0, ex).ok) return `Needs ${aiCostText(cost, 0, ex)}; you have ${aiAvailableMana('player')} mana available`;
+  if (cost && !aiPlanPayment('player', cost, 0, ex, c).ok) return `Needs ${aiCostText(cost, 0, ex)}; you have ${aiAvailableMana('player')} mana available`;
   return '';
 }
 function arCanCastCommander(c) {
   if (!aiCanAct() || aiGame.mode || !aiInMain()) return false;
   const cost = aiCostOf(c);
-  return !!cost && aiPlanPayment('player', cost, 0, aiExtraCost('player', c, 'commandZone')).ok;
+  return !!cost && aiPlanPayment('player', cost, 0, aiExtraCost('player', c, 'commandZone'), c).ok;
 }
 
 function arFace(c, size) {
@@ -17500,7 +17688,8 @@ function arBattlefield(side) {
 function arHud(side) {
   const S = aiGame[side];
   const you = side === 'player';
-  const pool = you ? AI_MANA.filter(k => S.pool[k]).map(k => Array(S.pool[k]).fill(`<button class="pool-spend" onclick="aiSpendPool('${k}')" title="Spend on an ability">${aiManaSym(k)}</button>`).join('')).join('') : '';
+  const pool = you ? AI_MANA.filter(k => S.pool[k]).map(k => Array(S.pool[k]).fill(`<button class="pool-spend" onclick="aiSpendPool('${k}')" title="Spend on an ability">${aiManaSym(k)}</button>`).join('')).join('')
+    + (S.rpool || []).map((e, i) => `<button class="pool-spend pool-only" onclick="aiSpendRPool(${i})" title="${escapeHtml(e.src + ': ' + aiOnlyText(e.only))}">${aiManaSym(e.k)}</button>`).join('') : '';
   const cmd = Object.entries(S.cmdDamage).map(([n, v]) => `<span class="ar-cmd-dmg" title="Commander damage from ${escapeHtml(n)}">⚔ ${v}</span>`).join('');
   return `<div class="ar-hud ${you ? 'you' : 'opp'}">
     <div class="ar-avatar${S.life <= 10 ? ' low' : ''}${you ? '' : ' lvl-' + arLevel().key}${aiGame.mode === 'target' && aiGame.targeting && aiGame.targeting.action.target.test({ type: 'player', side }) ? ' targetable' : ''}" data-avatar="${side}" onclick="arClickAvatar('${side}')">
@@ -18144,7 +18333,7 @@ document.addEventListener('mouseover', e => {
   if (!c || aiIsLand(c)) return;
   const cost = aiCostOf(c);
   if (!cost) return;
-  const plan = aiPlanPayment('player', cost, 0, aiExtraCost('player', c, u ? 'hand' : 'commandZone'));
+  const plan = aiPlanPayment('player', cost, 0, aiExtraCost('player', c, u ? 'hand' : 'commandZone'), c);
   if (plan.ok) plan.taps.forEach(t => document.querySelectorAll(`.ar-card[data-uid="${t.card.uid}"], .ar-pile[data-uids*="${t.card.uid}"]`).forEach(el => el.classList.add('will-tap')));
 });
 // Keyboard: Space = big button, Enter = end turn, Esc = cancel selection (Arena's shortcuts)

@@ -53,6 +53,7 @@ def call(path, body=None, token=None):
 try:
     call("health.php")
     cur = db.cursor()
+    cur.execute("DELETE FROM app_settings WHERE k IN ('claude_allow', 'claude_month_limit_mxn', 'claude_free_all')")
     def mkuser(name, paid):
         cur.execute("SELECT id FROM users WHERE username=%s", (name,)); r = cur.fetchone()
         if r: cur.execute("DELETE FROM sessions WHERE user_id=%s", (r[0],)); cur.execute("DELETE FROM claude_usage WHERE user_id=%s", (r[0],)); cur.execute("DELETE FROM claude_game_charges WHERE user_id=%s", (r[0],)); cur.execute("DELETE FROM users WHERE id=%s", (r[0],))
@@ -76,9 +77,9 @@ try:
     st2, _ = call("explain.php", dict(q, step="Big Ogre blocks Grey Bear"), token=tok)
     cur.execute("SELECT COALESCE(SUM(uses),0) FROM claude_usage WHERE user_id=%s", (uid,))
     ok(st2 == 200 and int(cur.fetchone()[0]) == 1, "two questions about the same game count as one use")
-    st3, _ = call("explain.php", dict(q, game="g999"), token=tok)
+    st3, j3 = call("explain.php", dict(q, game="g999"), token=tok)
     cur.execute("SELECT COALESCE(SUM(uses),0) FROM claude_usage WHERE user_id=%s", (uid,))
-    ok(st3 == 200 and int(cur.fetchone()[0]) == 2, "another game counts as a second use")
+    ok(st3 == 200 and int(cur.fetchone()[0]) == 2, f"another game counts as a second use ({st3} {j3})")
     st, j = call("explain.php", dict(q, step=""), token=tok)
     ok(st == 400, f"an empty step is refused ({st})")
 finally:

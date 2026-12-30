@@ -265,6 +265,11 @@ if (isset($in['game']) && is_array($in['game'])) {
         'labels' => ['engine-gap', 'game-review'],
     ]);
     $ok = $s === 201 && isset($issue['number']);
+    if (!$ok && !empty(config()['github']['token'])) {
+        // Don't tell the player it was sent when GitHub refused it: the full log would be lost.
+        error_log('mtg-api engine_reports: game review not filed, GitHub status ' . $s . ' ' . mb_substr((string) ($issue['message'] ?? ''), 0, 200));
+        fail('Could not deliver the game to Claude right now. Please try again in a minute.', 502);
+    }
     json_out(['ok' => true, 'issue_number' => $ok ? (int) $issue['number'] : null, 'issue_url' => $ok ? ($issue['html_url'] ?? null) : null,
         'github' => !empty(config()['github']['token'])]);
 }

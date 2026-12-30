@@ -6,8 +6,10 @@
  *   POST api/ai_opponent.php  {level: "smart"|"smart_plus", kind: "main"|"attack"|"block", state: {...}, options: [...]}
  *     -> {ok, choice, ids, pairs, why}
  *
- * Signed-in users with the paid plan (or the shared passcode). A game counts once against the monthly plan
- * allowance (Smart+ counts more); a daily per-decision cap stays as a safety net.
+ * Signed-in users with the paid plan (or the shared passcode). A game counts once against its monthly allowance
+ * (Smart and Smart+ each have their own); a daily per-decision cap stays as a safety net. Smart+ asks the stronger
+ * model only for blocks, attacks with several possible attackers and the first choice of a main phase, and the small
+ * model for the rest.
  * Uses the same Anthropic key as the deck comparison (config 'anthropic' => ['api_key' => ...]).
  */
 require __DIR__ . '/bootstrap.php';
@@ -31,13 +33,7 @@ if (!rate_limit_allow('ai_opp:' . $user['id'], $cap, 86400)) {
 }
 
 $in = read_json_body();
-$level = (string) ($in['level'] ?? 'smart');
-$model = OPP_MODELS[$level] ?? OPP_MODELS['smart'];
-
-// Paid plan (or the shared passcode): a game counts once, at its first decision. Smart+ uses the bigger model, so it counts more.
-$gameKey = preg_replace('/[^A-Za-z0-9_.:-]/', '', (string) ($in['game'] ?? ''));
-$weight = $level === 'smart_plus' ? max(1, (int) ($cfg['claude_plan']['smart_plus_weight'] ?? 20)) : 1;
-claude_gate($weight, $level . ':' . ($gameKey !== '' ? $gameKey : gmdate('Y-m-d-H')));
+$level = (string) ($in['level'] ?? 'smart') === 'smart_plus' ? 'smart_plus' : 'smart';
 $kind = (string) ($in['kind'] ?? '');
 if (!in_array($kind, ['main', 'attack', 'block'], true)) {
     fail('Unknown decision kind');
@@ -47,6 +43,30 @@ $options = $in['options'] ?? null;
 if (!is_array($state) || !is_array($options)) {
     fail('Missing state or options');
 }
+
+// Paid plan (or the shared passcode): a game counts once against its own monthly allowance (60 Smart, 40 Smart+ by default).
+// When the Smart+ games are used up, the game carries on as a Smart game instead of stopping.
+$gameKey = preg_replace('/[^A-Za-z0-9_.:-]/', '', (string) ($in['game'] ?? ''));
+$gameKey = $gameKey !== '' ? $gameKey : gmdate('Y-m-d-H');
+$downgraded = false;
+$gate = claude_gate_try($level, $level . ':' . $gameKey);
+if (!isset($gate['how']) && $level === 'smart_plus' && ($gate['extra']['code'] ?? '') === 'monthly_cap') {
+    $level = 'smart';
+    $downgraded = true;
+    $gate = claude_gate_try('smart', 'smart:' . $gameKey);
+}
+if (!isset($gate['how'])) {
+    fail($gate['error'], $gate['status'], $gate['extra']);
+}
+
+// Which model decides. Smart: always the small, fast one. Smart+: the stronger model for the moves that shape the game
+// (every block, attacks with two or more possible attackers, and the first choice of a main phase when there are two or
+// more spells to choose from); the small one for the rest of the phase and for one-creature attacks.
+$realChoices = count(array_filter($options, fn($o) => is_array($o) && ($o['id'] ?? '') !== 'pass'));
+$strong = $level === 'smart_plus' && ($kind === 'block'
+    || ($kind === 'attack' && $realChoices >= 2)
+    || ($kind === 'main' && $realChoices >= 2 && !empty($in['first'])));
+$model = $strong ? OPP_MODELS['smart_plus'] : OPP_MODELS['smart'];
 $payload = json_encode(['decision' => $kind, 'state' => $state, 'options' => $options], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 if (strlen($payload) > 60000) {
     fail('Board too large to send', 413);
@@ -93,14 +113,18 @@ $base = [
     ]],
 ];
 $headers = ['x-api-key: ' . $apiKey, 'anthropic-version: 2023-06-01'];
+$apiUrl = rtrim((string) ($cfg['anthropic']['api_base'] ?? 'https://api.anthropic.com'), '/') . '/v1/messages';   // api_base: tests only
 
 // First try structured JSON output; if the model rejects that option, ask for JSON in plain text instead.
 $body = $base + ['output_config' => ['format' => ['type' => 'json_schema', 'schema' => $schema]]];
-[$status, $resp, $err] = http_json('https://api.anthropic.com/v1/messages', $body, $headers, 25);
+[$status, $resp, $err] = http_json($apiUrl, $body, $headers, 25);
 if ($err === null && $status === 400) {
     $body = $base;
     $body['messages'][0]['content'][0]['text'] .= "\n\nReply with only a JSON object with keys choice, ids, pairs, why.";
-    [$status, $resp, $err] = http_json('https://api.anthropic.com/v1/messages', $body, $headers, 25);
+    [$status, $resp, $err] = http_json($apiUrl, $body, $headers, 25);
+}
+if ($err === null && $status === 200 && is_array($resp)) {
+    claude_record($level, (string) ($resp['model'] ?? $model), $resp['usage'] ?? null);
 }
 if ($err !== null) {
     fail('Could not reach the Anthropic API: ' . $err, 502);
@@ -132,4 +156,5 @@ json_out([
     'pairs' => array_values(array_filter(is_array($d['pairs'] ?? null) ? $d['pairs'] : [], 'is_array')),
     'why' => mb_substr((string) ($d['why'] ?? ''), 0, 240),
     'model' => $model,
+    'downgraded' => $downgraded,
 ]);

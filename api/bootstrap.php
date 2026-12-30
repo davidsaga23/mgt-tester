@@ -62,10 +62,17 @@ function config(): array
         ];
         $cfg['anthropic'] += ['api_key' => '', 'model' => 'claude-sonnet-5'];
         $cfg['mercadopago'] = (array) ($cfg['mercadopago'] ?? []) + ['access_token' => '', 'webhook_secret' => ''];
-        $cfg['claude_plan'] = (array) ($cfg['claude_plan'] ?? []) + ['price_mxn' => 49, 'monthly_uses' => 100, 'smart_plus_weight' => 20];
+        // monthly_uses and smart_plus_weight are from the older single-counter plan and are no longer used.
+        $cfg['claude_plan'] = (array) ($cfg['claude_plan'] ?? []) + ['price_mxn' => 49, 'monthly_uses' => 100, 'smart_plus_weight' => 20,
+            'fx_mxn' => 19.9, 'min_margin' => 0.10, 'iva' => 0.16, 'mp_pct' => 0.0349, 'mp_fixed_mxn' => 4];
+        // What one month of the plan includes (games count once each). The admin page can change these.
+        $cfg['claude_plan']['allow'] = (array) ($cfg['claude_plan']['allow'] ?? []) + CLAUDE_ALLOW_DEFAULT;
     }
     return $cfg;
 }
+
+const CLAUDE_FEATURES = ['smart', 'smart_plus', 'advice', 'compare', 'explain', 'photo'];
+const CLAUDE_ALLOW_DEFAULT = ['smart' => 60, 'smart_plus' => 40, 'advice' => 20, 'compare' => 5, 'explain' => 10, 'photo' => 60];
 
 function config_present(): bool
 {
@@ -223,6 +230,29 @@ function ensure_schema(PDO $pdo): void
         month   CHAR(7)      NOT NULL,
         uses    INT UNSIGNED NOT NULL DEFAULT 0,
         PRIMARY KEY (user_id, month)
+    )' . $suffix);
+    ensure_column($pdo, 'claude_usage', 'cost_usd', 'DECIMAL(12,6) NOT NULL DEFAULT 0');
+    // Uses per feature per month (a game counts once), and every Claude call with its real tokens and cost
+    $pdo->exec('CREATE TABLE IF NOT EXISTS claude_feature_usage (
+        user_id INT UNSIGNED NOT NULL,
+        month   CHAR(7)      NOT NULL,
+        feature VARCHAR(16)  NOT NULL,
+        uses    INT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (user_id, month, feature)
+    )' . $suffix);
+    $pdo->exec('CREATE TABLE IF NOT EXISTS claude_calls (
+        id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id     INT UNSIGNED DEFAULT NULL,
+        feature     VARCHAR(16)  NOT NULL,
+        model       VARCHAR(64)  NOT NULL,
+        in_tok      INT UNSIGNED NOT NULL DEFAULT 0,
+        out_tok     INT UNSIGNED NOT NULL DEFAULT 0,
+        cache_read  INT UNSIGNED NOT NULL DEFAULT 0,
+        cache_write INT UNSIGNED NOT NULL DEFAULT 0,
+        cost_usd    DECIMAL(12,6) NOT NULL DEFAULT 0,
+        created_at  DATETIME     NOT NULL,
+        KEY by_time (created_at),
+        KEY by_user (user_id, created_at)
     )' . $suffix);
     $pdo->exec('CREATE TABLE IF NOT EXISTS claude_game_charges (
         user_id  INT UNSIGNED NOT NULL,
@@ -928,15 +958,18 @@ function search_cards(string $query, int $limit = 30): array
 // ---------------------------------------------------------------- paid Claude plan
 
 /**
- * Where this user stands with Claude features: paid (or admin), this month's uses and the cap.
- * Admins have no cap. A per-user cap (users.plan_uses) overrides the plan default.
+ * Where this user stands with Claude features: paid (or admin), what the plan includes this month (allow), what they
+ * used (used_by), and the fair-use meter (what their Claude calls cost against the most they may cost: 90% of what
+ * they pay after IVA and Mercado Pago, so every subscriber leaves at least a 10% margin).
+ * users.plan_uses, when set from the admin page, scales the allowances in percent (100 = normal, 200 = double).
  */
 function claude_plan_status(?array $user): array
 {
     $cfg = config();
+    $allow = claude_allowances();
     $out = ['signed_in' => (bool) $user, 'paid' => false, 'admin' => false, 'free' => null, 'free_all' => claude_free_for_all(), 'until' => null, 'source' => null,
-        'used' => 0, 'cap' => (int) $cfg['claude_plan']['monthly_uses'], 'price_mxn' => (int) $cfg['claude_plan']['price_mxn'],
-        'smart_plus_weight' => (int) $cfg['claude_plan']['smart_plus_weight'],
+        'used' => 0, 'allow' => $allow, 'used_by' => array_fill_keys(CLAUDE_FEATURES, 0), 'scale' => 100, 'fair' => null,
+        'price_mxn' => (int) $cfg['claude_plan']['price_mxn'], 'app_paused' => claude_app_paused(),
         'mp_enabled' => $cfg['mercadopago']['access_token'] !== '', 'mp_status' => null];
     $pdo = db();
     if (!$user || !$pdo) {
@@ -954,21 +987,132 @@ function claude_plan_status(?array $user): array
     $out['source'] = $r['plan_source'];
     $out['mp_status'] = $r['mp_status'];
     if ($r['plan_uses'] !== null) {
-        $out['cap'] = (int) $r['plan_uses'];
+        $out['scale'] = max(0, (int) $r['plan_uses']);
+        foreach ($out['allow'] as $k => $n) {
+            $out['allow'][$k] = (int) round($n * $out['scale'] / 100);
+        }
     }
-    $u = $pdo->prepare('SELECT uses FROM claude_usage WHERE user_id = ? AND month = ?');
-    $u->execute([(int) $user['id'], gmdate('Y-m')]);
-    $out['used'] = (int) ($u->fetchColumn() ?: 0);
+    $month = gmdate('Y-m');
+    $u = $pdo->prepare('SELECT uses, cost_usd FROM claude_usage WHERE user_id = ? AND month = ?');
+    $u->execute([(int) $user['id'], $month]);
+    $row = $u->fetch() ?: ['uses' => 0, 'cost_usd' => 0];
+    $out['used'] = (int) $row['uses'];
+    $f = $pdo->prepare('SELECT feature, uses FROM claude_feature_usage WHERE user_id = ? AND month = ?');
+    $f->execute([(int) $user['id'], $month]);
+    foreach ($f->fetchAll() as $fr) {
+        $out['used_by'][$fr['feature']] = (int) $fr['uses'];
+    }
     // Free access from the admin panel: one person (plan_free) or everyone (app setting). No monthly limit.
     if ((int) $r['plan_free']) {
-        $out['paid'] = true; $out['free'] = 'gift'; $out['cap'] = null;
+        $out['paid'] = true; $out['free'] = 'gift'; $out['allow'] = null;
     } elseif ($out['free_all']) {
-        $out['paid'] = true; $out['free'] = 'everyone'; $out['cap'] = null;
+        $out['paid'] = true; $out['free'] = 'everyone'; $out['allow'] = null;
     }
     if ($out['admin']) {
-        $out['cap'] = null;
+        $out['allow'] = null;
+    }
+    if ($out['paid'] && !$out['free'] && !$out['admin']) {
+        $cap = claude_fair_cap_mxn() * $out['scale'] / 100;
+        $used = (float) $row['cost_usd'] * (float) $cfg['claude_plan']['fx_mxn'];
+        $out['fair'] = ['used_mxn' => round($used, 2), 'cap_mxn' => round($cap, 2), 'pct' => $cap > 0 ? min(100, (int) floor($used / $cap * 100)) : 100];
     }
     return $out;
+}
+
+/** What one month of the plan includes, per feature (config defaults, changed from the admin page). */
+function claude_allowances(): array
+{
+    $allow = config()['claude_plan']['allow'];
+    $custom = json_decode((string) app_setting('claude_allow', ''), true);
+    $out = [];
+    foreach (CLAUDE_FEATURES as $k) {
+        $out[$k] = max(0, (int) (is_array($custom) && isset($custom[$k]) ? $custom[$k] : ($allow[$k] ?? 0)));
+    }
+    return $out;
+}
+
+/** What one month's payment leaves after IVA and the Mercado Pago fee (MXN). */
+function claude_plan_net_mxn(): float
+{
+    $p = config()['claude_plan'];
+    $price = (float) $p['price_mxn'];
+    $iva = (float) $p['iva'];
+    return $price / (1 + $iva) - ((float) $p['mp_pct'] * $price + (float) $p['mp_fixed_mxn']) * (1 + $iva);
+}
+
+/** The most one subscriber's Claude calls may cost in a month, so even the heaviest user leaves the minimum margin. */
+function claude_fair_cap_mxn(): float
+{
+    return max(0.0, claude_plan_net_mxn() * (1 - (float) config()['claude_plan']['min_margin']));
+}
+
+/** USD per million tokens: [input, output, cache write (5 min), cache read]. Unknown models are priced as Opus, to be safe. */
+function claude_prices(string $model): array
+{
+    $m = strtolower($model);
+    if (str_starts_with($m, 'claude-haiku-5-5')) return [0.10, 0.50, 0.125, 0.01];
+    if (str_starts_with($m, 'claude-sonnet-5-6') || str_starts_with($m, 'claude-sonnet-5-5')) return [2, 10, 2.5, 0.10];
+    if (str_starts_with($m, 'claude-sonnet-5')) return [2, 10, 2.5, 0.20];
+    return [4, 20, 5, 0.20];
+}
+
+/** What one Messages API response cost, from the usage block it returned. */
+function claude_cost_usd(string $model, array $usage): float
+{
+    [$pi, $po, $pw, $pr] = claude_prices($model);
+    $in = (int) ($usage['input_tokens'] ?? 0);
+    $out = (int) ($usage['output_tokens'] ?? 0);
+    $cw = (int) ($usage['cache_creation_input_tokens'] ?? 0);
+    $cr = (int) ($usage['cache_read_input_tokens'] ?? 0);
+    $mult = str_starts_with(strtolower($model), 'claude-haiku-5-5') && $in + $cw + $cr > 100000 ? 5 : 1; // Haiku 5.5: prompts over 100k cost 5x
+    return $mult * ($in * $pi + $out * $po + $cw * $pw + $cr * $pr) / 1e6;
+}
+
+/** Log one Claude call with its real tokens and cost, and add the cost to the user's month. */
+function claude_record(string $feature, string $model, $usage): void
+{
+    $pdo = db();
+    if (!$pdo || !is_array($usage)) {
+        return;
+    }
+    $user = current_user();
+    $uid = $user ? (int) $user['id'] : null;
+    $cost = claude_cost_usd($model, $usage);
+    try {
+        $pdo->prepare('INSERT INTO claude_calls (user_id, feature, model, in_tok, out_tok, cache_read, cache_write, cost_usd, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())')
+            ->execute([$uid, mb_substr($feature, 0, 16), mb_substr($model, 0, 64), (int) ($usage['input_tokens'] ?? 0), (int) ($usage['output_tokens'] ?? 0),
+                (int) ($usage['cache_read_input_tokens'] ?? 0), (int) ($usage['cache_creation_input_tokens'] ?? 0), $cost]);
+        if ($uid) {
+            $pdo->prepare('INSERT INTO claude_usage (user_id, month, uses, cost_usd) VALUES (?, ?, 0, ?) ON DUPLICATE KEY UPDATE cost_usd = cost_usd + VALUES(cost_usd)')
+                ->execute([$uid, gmdate('Y-m'), $cost]);
+        }
+    } catch (PDOException $e) {
+        error_log('mtg-api claude_record: ' . $e->getMessage());
+    }
+}
+
+/** What all Claude calls cost this calendar month (USD). */
+function claude_month_spend_usd(): float
+{
+    $pdo = db();
+    if (!$pdo) {
+        return 0.0;
+    }
+    $st = $pdo->prepare('SELECT COALESCE(SUM(cost_usd), 0) FROM claude_calls WHERE created_at >= ?');
+    $st->execute([gmdate('Y-m-01 00:00:00')]);
+    return (float) $st->fetchColumn();
+}
+
+/** The admin's monthly limit for the whole app (MXN, 0 = none). When reached, Claude features pause until the 1st. */
+function claude_app_limit_mxn(): float
+{
+    return max(0.0, (float) app_setting('claude_month_limit_mxn', '0'));
+}
+
+function claude_app_paused(): bool
+{
+    $limit = claude_app_limit_mxn();
+    return $limit > 0 && claude_month_spend_usd() * (float) config()['claude_plan']['fx_mxn'] >= $limit;
 }
 
 function app_setting(string $k, ?string $default = null): ?string
@@ -997,53 +1141,89 @@ function claude_free_for_all(): bool
     return app_setting('claude_free_all', '0') === '1';
 }
 
-/** Count Claude uses for a user this month. */
-function claude_charge(int $userId, int $weight): void
+/** Count one use of a feature for a user this month. */
+function claude_charge(int $userId, string $feature, int $n = 1): void
 {
     $pdo = db();
-    if (!$pdo || $weight <= 0) {
+    if (!$pdo || $n <= 0) {
         return;
     }
+    $month = gmdate('Y-m');
     $pdo->prepare('INSERT INTO claude_usage (user_id, month, uses) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE uses = uses + VALUES(uses)')
-        ->execute([$userId, gmdate('Y-m'), $weight]);
+        ->execute([$userId, $month, $n]);
+    $pdo->prepare('INSERT INTO claude_feature_usage (user_id, month, feature, uses) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE uses = uses + VALUES(uses)')
+        ->execute([$userId, $month, $feature, $n]);
 }
 
+const CLAUDE_FEATURE_NAMES = ['smart' => 'Smart games', 'smart_plus' => 'Smart+ games', 'advice' => 'Ask Claude questions',
+    'compare' => 'deck comparisons', 'explain' => 'Rewind explanations', 'photo' => 'card photo lookups'];
+
 /**
- * Gate for every feature that spends Claude credit. Allowed when:
- *   a) the signed-in user has the paid plan (or is an admin) and this use fits in their monthly cap, or
- *   b) the request carries the shared app passcode (the backup way in).
- * $gameKey: for the Smart opponent, a game is charged once (its first decision), not per decision.
- * Returns how the request got in: 'plan', 'admin' or 'passcode'. Fails with a clear message otherwise.
+ * The gate check without stopping the request: ['how' => 'plan'|'admin'|'passcode'] when allowed,
+ * else ['status' => ..., 'error' => ..., 'extra' => [...]]. See claude_gate().
  */
-function claude_gate(int $weight, ?string $gameKey = null): string
+function claude_gate_try(string $feature, ?string $gameKey = null): array
 {
     $cfg = config();
     $user = current_user();
     $st = claude_plan_status($user);
+    if ($st['app_paused'] && !$st['admin']) {
+        return ['status' => 503, 'error' => 'Claude features are resting until the 1st of next month. The classic AI plays meanwhile.', 'extra' => ['code' => 'app_budget']];
+    }
     if ($user && $st['paid']) {
         if ($st['admin']) {
-            return 'admin';
+            return ['how' => 'admin'];
         }
         $pdo = db();
-        $charge = $weight;
+        $gameKey = $gameKey !== null ? mb_substr($gameKey, 0, 80) : null;
+        $charge = 1;
         if ($gameKey !== null && $pdo) {
-            $ins = $pdo->prepare('INSERT IGNORE INTO claude_game_charges (user_id, game_key, created_at) VALUES (?, ?, NOW())');
-            $ins->execute([(int) $user['id'], mb_substr($gameKey, 0, 80)]);
-            $charge = $ins->rowCount() ? $weight : 0;   // later decisions of the same game are free
+            $chk = $pdo->prepare('SELECT 1 FROM claude_game_charges WHERE user_id = ? AND game_key = ?');
+            $chk->execute([(int) $user['id'], $gameKey]);
+            $charge = $chk->fetchColumn() ? 0 : 1;   // later decisions of the same game are free
         }
-        if ($charge > 0 && $st['cap'] !== null && $st['used'] + $charge > $st['cap']) {
-            fail("You have used this month's " . $st['cap'] . ' Claude uses. They reset on the 1st.', 429, ['code' => 'monthly_cap', 'plan' => $st]);
+        if (!$st['free']) {
+            if ($st['fair'] && $st['fair']['used_mxn'] >= $st['fair']['cap_mxn']) {
+                return ['status' => 429, 'error' => "You've reached this month's fair-use limit for Claude. It resets on the 1st; the classic AI plays meanwhile.",
+                    'extra' => ['code' => 'fair_use', 'plan' => $st]];
+            }
+            $allow = (int) ($st['allow'][$feature] ?? 0);
+            if ($charge > 0 && $st['used_by'][$feature] + $charge > $allow) {
+                return ['status' => 429, 'error' => "You've used all $allow of this month's " . (CLAUDE_FEATURE_NAMES[$feature] ?? 'Claude uses') . '. They reset on the 1st.',
+                    'extra' => ['code' => 'monthly_cap', 'feature' => $feature, 'plan' => $st]];
+            }
         }
-        claude_charge((int) $user['id'], $charge);
-        return 'plan';
+        if ($charge > 0 && $gameKey !== null && $pdo) {
+            $pdo->prepare('INSERT IGNORE INTO claude_game_charges (user_id, game_key, created_at) VALUES (?, ?, NOW())')->execute([(int) $user['id'], $gameKey]);
+        }
+        claude_charge((int) $user['id'], $feature, $charge);
+        return ['how' => 'plan'];
     }
     $passcode = (string) ($cfg['app_passcode'] ?? '');
     $given = (string) ($_SERVER['HTTP_X_APP_KEY'] ?? '');
     if ($passcode !== '' && $given !== '' && hash_equals($passcode, $given)) {
-        return 'passcode';
+        return ['how' => 'passcode'];
     }
     $msg = $user ? 'Claude features need the paid plan.' : 'Sign in and get the paid plan to use Claude features.';
-    fail($msg, 402, ['code' => 'plan_required', 'plan' => $st]);
+    return ['status' => 402, 'error' => $msg, 'extra' => ['code' => 'plan_required', 'plan' => $st]];
+}
+
+/**
+ * Gate for every feature that spends Claude credit ($feature: one of CLAUDE_FEATURES). Allowed when:
+ *   a) the signed-in user has the paid plan (or is an admin), the feature's monthly allowance isn't used up and their
+ *      Claude cost this month is under the fair-use ceiling (admins and free gifts skip both), or
+ *   b) the request carries the shared app passcode (the backup way in).
+ * Nobody but admins gets in once the app's monthly spending limit is reached.
+ * $gameKey: a Smart game or a game's Rewind questions count once, not per call.
+ * Returns how the request got in: 'plan', 'admin' or 'passcode'. Fails with a clear message otherwise.
+ */
+function claude_gate(string $feature, ?string $gameKey = null): string
+{
+    $r = claude_gate_try($feature, $gameKey);
+    if (isset($r['how'])) {
+        return $r['how'];
+    }
+    fail($r['error'], $r['status'], $r['extra']);
 }
 
 /** Call the Mercado Pago REST API with the server's access token. Returns [status, decoded body or null, error or null]. */

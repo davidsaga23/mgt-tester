@@ -22,6 +22,11 @@ h1 small{font-size:.75rem;color:var(--text-dim);font-weight:500;letter-spacing:0
 a{color:var(--purple-light)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:14px}
 .card h2{font-size:1rem;margin-bottom:4px;letter-spacing:-.01em}
+.cost-table{width:100%;border-collapse:collapse;font-size:.8rem;margin:6px 0 12px}
+.cost-table th,.cost-table td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.cost-table td.n,.cost-table th.n{text-align:right}
+.cost-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.cost-row input{width:90px}
 .card p.sub{font-size:.8rem;color:var(--text-muted);margin-bottom:12px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin-bottom:16px}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 10px;text-align:center}
@@ -83,6 +88,7 @@ dd{color:var(--text-muted);overflow-wrap:anywhere}
     <div class="stats" id="stats"></div>
 
     <div class="card" id="freeAllCard"></div>
+    <div class="card" id="costCard"></div>
 
     <div class="card">
       <h2>New invite link</h2>
@@ -190,6 +196,7 @@ function renderStats() {
   document.getElementById('stats').innerHTML = cells
     .map(([n, label]) => `<div class="stat"><b>${n}</b><span>${label}</span></div>`).join('');
   renderFreeAll();
+  renderCosts();
 }
 
 function renderFreeAll() {
@@ -197,8 +204,38 @@ function renderFreeAll() {
   document.getElementById('freeAllCard').innerHTML = `<h2>Claude plan ${on ? '<span class="pill used">Free for everyone</span>' : ''}</h2>
     <p class="sub">${on
       ? 'Every signed-in player can use Ask Claude, Compare and the Smart opponent for free, with no monthly limit. Your Anthropic bill has no ceiling while this is on.'
-      : `Players pay MX$${data.plan ? data.plan.price_mxn : 49}/month for ${data.plan ? data.plan.monthly_uses : 100} Claude uses. You can make it free for one player in Players, or for everyone here.`}</p>
+      : `Players pay MX$${data.plan ? data.plan.price_mxn : 49}/month. You can make it free for one player in Players, or for everyone here.`}</p>
     <button class="btn${on ? ' danger' : ' primary'}" onclick="setFreeAll(${on ? 'false' : 'true'})">${on ? 'End free access for everyone' : 'Make Claude free for everyone'}</button>`;
+}
+const FEATURE_NAMES = { smart: 'Smart games', smart_plus: 'Smart+ games', advice: 'Ask Claude questions', compare: 'Deck comparisons', explain: 'Rewind explanations', photo: 'Card photo lookups' };
+const mxn = v => 'MX$' + Number(v || 0).toFixed(2);
+// Claude costs this month, from the real token counts of every call; the app-wide limit; what the plan includes
+function renderCosts() {
+  const c = data.costs, al = (data.plan && data.plan.allow) || {};
+  if (!c) { document.getElementById('costCard').innerHTML = ''; return; }
+  const rows = (list, label) => list.length ? `<table class="cost-table"><tr><th>${label}</th><th class="n">Calls</th><th class="n">Tokens in / out</th><th class="n">Cost</th></tr>${list.map(r =>
+    `<tr><td>${esc(FEATURE_NAMES[r.name] || r.name)}</td><td class="n">${r.calls}</td><td class="n">${r.in_tok.toLocaleString()} / ${r.out_tok.toLocaleString()}</td><td class="n">${mxn(r.mxn)}</td></tr>`).join('')}</table>` : '';
+  const top = c.top_users.length ? `<table class="cost-table"><tr><th>Player</th><th class="n">Uses</th><th class="n">Cost</th><th class="n">Of the fair-use ceiling</th></tr>${c.top_users.map(u =>
+    `<tr><td>${esc(u.name)}</td><td class="n">${u.uses}</td><td class="n">${mxn(u.mxn)}</td><td class="n">${c.fair_cap_mxn ? Math.round(u.mxn / c.fair_cap_mxn * 100) + '%' : ''}</td></tr>`).join('')}</table>` : '';
+  document.getElementById('costCard').innerHTML = `<h2>Claude costs, ${esc(c.month)} ${c.paused ? '<span class="pill revoked">Paused: limit reached</span>' : ''}</h2>
+    <p class="sub">${mxn(c.total_mxn)} so far this month (US$${c.total_usd.toFixed(2)}), from the real tokens of every call. One subscription leaves ${mxn(c.net_per_sub_mxn)} after IVA and Mercado Pago; each subscriber's Claude stops at ${mxn(c.fair_cap_mxn)} a month (90% of that), so even the heaviest player leaves you at least 10%.</p>
+    ${rows(c.by_feature, 'Feature')}${rows(c.by_model, 'Model')}${top}
+    <div class="cost-row"><label for="limitMxn">Monthly limit for the whole app (MXN, 0 = none)</label><input id="limitMxn" type="number" min="0" step="50" value="${c.limit_mxn || 0}"><button class="btn" onclick="saveLimit()">Save</button></div>
+    <p class="sub" style="margin-top:6px">When this month's total reaches it, Claude features pause for everyone except admins until the 1st, and the classic AI plays.</p>
+    <h2 style="margin-top:14px">What the plan includes each month</h2>
+    <div class="cost-row">${Object.keys(FEATURE_NAMES).map(k => `<label>${FEATURE_NAMES[k]} <input data-allow="${k}" type="number" min="0" value="${al[k] ?? 0}"></label>`).join('')}</div>
+    <div class="cost-row"><button class="btn" onclick="saveAllowances()">Save allowances</button></div>`;
+}
+async function saveLimit() {
+  const v = parseFloat(document.getElementById('limitMxn').value || '0') || 0;
+  try { await api({ action: 'set_claude_limit', mxn: v }); data = await api(); renderCosts(); toast(v ? 'Monthly limit saved' : 'No monthly limit'); }
+  catch (e) { alert(e.message); }
+}
+async function saveAllowances() {
+  const allow = {};
+  document.querySelectorAll('[data-allow]').forEach(i => { allow[i.dataset.allow] = parseInt(i.value || '0', 10) || 0; });
+  try { await api({ action: 'set_allowances', allow }); data = await api(); renderCosts(); toast('Allowances saved'); }
+  catch (e) { alert(e.message); }
 }
 async function setFreeAll(on) {
   if (!confirm(on ? 'Make Claude features free for every signed-in player, with no monthly limit? Every use is paid from your Anthropic credit.' : 'End free access for everyone? Players will need the paid plan again.')) return;
@@ -251,14 +288,14 @@ function renderList() {
         <dt>Shared decks</dt><dd>${u.shares}</dd>
         ${u.invite_label ? `<dt>Invited as</dt><dd>${esc(u.invite_label)}</dd>` : ''}
         <dt>Claude plan</dt><dd>${u.is_admin ? 'Admin, no limit' : u.plan_free ? 'Free, no end date, no limit' : u.plan_active ? `Until ${day(u.plan_until)}${u.plan_source === 'mercadopago' ? ' · Mercado Pago' + (u.mp_status ? ' (' + esc(u.mp_status) + ')' : '') : ' · switched on by hand'}` : (u.plan_until ? `Ended ${day(u.plan_until)}` : 'No')}</dd>
-        <dt>Claude uses</dt><dd>${u.uses_month} this month${u.is_admin ? '' : ` of ${u.plan_uses ?? (data.plan ? data.plan.monthly_uses : 100)}${u.plan_uses != null ? ' (custom)' : ''}`}</dd>
+        <dt>Claude uses</dt><dd>${u.uses_month} this month, costing ${mxn(u.cost_month_mxn)}${u.is_admin || u.plan_free ? '' : u.plan_uses != null ? ` (allowance ${u.plan_uses}% of normal)` : ''}</dd>
         ${u.mp_email ? `<dt>Mercado Pago email</dt><dd>${esc(u.mp_email)}</dd>` : ''}
       </dl>
       <div class="row-actions">
         ${u.is_admin ? '' : `<button class="btn${u.plan_free ? ' danger' : ''}" onclick="setFree(${u.id}, ${u.plan_free ? 'false' : 'true'})">${u.plan_free ? 'Remove free plan' : 'Make plan free'}</button>
         <button class="btn" onclick="setPlan(${u.id}, 1)">${u.plan_active ? '+1 month' : 'Give 1 month'}</button>
         ${u.plan_active ? `<button class="btn danger" onclick="setPlan(${u.id}, 0)">End plan</button>` : ''}
-        <button class="btn" onclick="setUses(${u.id}, ${u.plan_uses ?? 'null'})">Monthly limit</button>`}
+        <button class="btn" onclick="setUses(${u.id}, ${u.plan_uses ?? 'null'})">Allowance size</button>`}
         <button class="btn${u.is_admin ? ' danger' : ''}" onclick="setAdmin(${u.id}, ${u.is_admin ? 'false' : 'true'})">
           ${u.is_admin ? 'Remove admin' : 'Make admin'}</button>
       </div>
@@ -330,15 +367,14 @@ async function setPlan(userId, months) {
   } catch (e) { alert(e.message); }
 }
 async function setUses(userId, current) {
-  const def = data.plan ? data.plan.monthly_uses : 100;
-  const v = prompt(`Claude uses per month for this player. Leave empty for the plan default (${def}).`, current ?? '');
+  const v = prompt('Size of this player\'s monthly allowance, in percent of the normal plan (200 = double, 50 = half). Leave empty for normal.', current ?? '');
   if (v === null) return;
   try {
     // months: -1 keeps the plan dates untouched
     await api({ action: 'set_plan', user_id: userId, months: -1, uses: v.trim() === '' ? null : parseInt(v, 10) });
     data = await api();
     renderList();
-    toast('Limit saved');
+    toast('Allowance saved');
   } catch (e) { alert(e.message); }
 }
 

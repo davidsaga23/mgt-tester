@@ -20,6 +20,41 @@ if (!$pdo) {
 $me = require_admin();
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
+/**
+ * What Claude cost this month, from the real token counts of every call: total, per feature, per model, the 10 most
+ * expensive players, the app-wide limit, and what one subscription leaves (net of IVA and Mercado Pago, and the most
+ * one subscriber's Claude may cost to keep the minimum margin).
+ */
+function claude_cost_summary(PDO $pdo, float $fx): array
+{
+    $from = gmdate('Y-m-01 00:00:00');
+    $q = function (string $col) use ($pdo, $from, $fx) {
+        $st = $pdo->prepare("SELECT $col AS k, COUNT(*) AS calls, SUM(in_tok) AS in_tok, SUM(out_tok) AS out_tok, SUM(cost_usd) AS usd
+            FROM claude_calls WHERE created_at >= ? GROUP BY $col ORDER BY usd DESC");
+        $st->execute([$from]);
+        return array_map(fn($r) => ['name' => $r['k'], 'calls' => (int) $r['calls'], 'in_tok' => (int) $r['in_tok'], 'out_tok' => (int) $r['out_tok'],
+            'mxn' => round((float) $r['usd'] * $fx, 2)], $st->fetchAll());
+    };
+    $top = $pdo->prepare('SELECT u.id, u.username, u.display_name, cu.cost_usd, cu.uses FROM claude_usage cu JOIN users u ON u.id = cu.user_id
+        WHERE cu.month = ? AND cu.cost_usd > 0 ORDER BY cu.cost_usd DESC LIMIT 10');
+    $top->execute([gmdate('Y-m')]);
+    $total = claude_month_spend_usd();
+    return [
+        'month' => gmdate('Y-m'),
+        'total_mxn' => round($total * $fx, 2),
+        'total_usd' => round($total, 4),
+        'by_feature' => $q('feature'),
+        'by_model' => $q('model'),
+        'top_users' => array_map(fn($r) => ['id' => (int) $r['id'], 'name' => $r['display_name'] ?: $r['username'], 'uses' => (int) $r['uses'],
+            'mxn' => round((float) $r['cost_usd'] * $fx, 2)], $top->fetchAll()),
+        'limit_mxn' => claude_app_limit_mxn(),
+        'paused' => claude_app_paused(),
+        'net_per_sub_mxn' => round(claude_plan_net_mxn(), 2),
+        'fair_cap_mxn' => round(claude_fair_cap_mxn(), 2),
+        'fx_mxn' => $fx,
+    ];
+}
+
 // ---------------------------------------------------------------- read
 
 if ($method === 'GET') {
@@ -56,9 +91,11 @@ if ($method === 'GET') {
     }
 
     $month = gmdate('Y-m');
+    $fx = (float) $cfg['claude_plan']['fx_mxn'];
     $users = $pdo->query("SELECT u.id, u.username, u.display_name, u.created_at, u.last_login, u.is_admin,
             u.plan_until, u.plan_source, u.plan_uses, u.mp_status, u.mp_email, u.plan_free, (u.plan_until IS NOT NULL AND u.plan_until > NOW()) AS plan_active,
             (SELECT cu.uses FROM claude_usage cu WHERE cu.user_id = u.id AND cu.month = " . $pdo->quote($month) . ") AS uses_month,
+            (SELECT cu.cost_usd FROM claude_usage cu WHERE cu.user_id = u.id AND cu.month = " . $pdo->quote($month) . ") AS cost_month,
             (SELECT COUNT(*) FROM shared_decks s WHERE s.user_id = u.id) AS shares,
             (SELECT i.label FROM invites i WHERE i.used_by = u.id ORDER BY i.id LIMIT 1) AS invite_label
         FROM users u ORDER BY u.id")->fetchAll();
@@ -78,6 +115,7 @@ if ($method === 'GET') {
         'mp_status' => $u['mp_status'],
         'mp_email' => $u['mp_email'],
         'uses_month' => (int) ($u['uses_month'] ?? 0),
+        'cost_month_mxn' => round((float) ($u['cost_month'] ?? 0) * $fx, 2),
         'plan_free' => (bool) (int) $u['plan_free'],
     ], $users);
 
@@ -89,8 +127,9 @@ if ($method === 'GET') {
         'invite_valid_days' => invite_valid_days(),
         'invites' => $rows,
         'users' => $people,
-        'plan' => ['price_mxn' => (int) $cfg['claude_plan']['price_mxn'], 'monthly_uses' => (int) $cfg['claude_plan']['monthly_uses'],
+        'plan' => ['price_mxn' => (int) $cfg['claude_plan']['price_mxn'], 'allow' => claude_allowances(),
             'mp_enabled' => $cfg['mercadopago']['access_token'] !== '', 'free_all' => claude_free_for_all()],
+        'costs' => claude_cost_summary($pdo, $fx),
         'stats' => [
             'users' => count($people),
             'waiting' => count(array_filter($rows, fn($r) => $r['state'] === 'waiting')),
@@ -188,7 +227,8 @@ if ($action === 'set_plan') {
             plan_source = COALESCE(plan_source, 'manual') WHERE id = ?")->execute([$months, $id]);
     } elseif ($months === 0) {
         $pdo->prepare('UPDATE users SET plan_until = NULL, plan_source = NULL WHERE id = ?')->execute([$id]);
-    }   // months < 0: only the monthly limit changes
+    }   // months < 0: only the allowance size changes
+    // uses: this player's allowances in percent of the normal plan (100 = normal, 200 = double); empty = normal
     if (array_key_exists('uses', $in)) {
         $uses = $in['uses'] === null || $in['uses'] === '' ? null : max(0, (int) $in['uses']);
         $pdo->prepare('UPDATE users SET plan_uses = ? WHERE id = ?')->execute([$uses, $id]);
@@ -196,4 +236,25 @@ if ($action === 'set_plan') {
     json_out(['ok' => true]);
 }
 
-fail('Unknown action; use create_invite, revoke_invite, set_admin, set_plan, set_free or set_free_all', 422);
+if ($action === 'set_claude_limit') {
+    // The most Claude may cost the whole app in a calendar month (MXN); 0 = no limit. When reached, Claude features
+    // pause for everyone but admins until the 1st, and the classic AI plays.
+    $mxn = max(0, round((float) ($in['mxn'] ?? 0), 2));
+    set_app_setting('claude_month_limit_mxn', (string) $mxn);
+    json_out(['ok' => true, 'limit_mxn' => claude_app_limit_mxn(), 'paused' => claude_app_paused()]);
+}
+
+if ($action === 'set_allowances') {
+    // What one month of the plan includes, per feature (games count once each)
+    $allow = is_array($in['allow'] ?? null) ? $in['allow'] : [];
+    $cur = claude_allowances();
+    foreach (CLAUDE_FEATURES as $k) {
+        if (array_key_exists($k, $allow)) {
+            $cur[$k] = max(0, min(10000, (int) $allow[$k]));
+        }
+    }
+    set_app_setting('claude_allow', json_encode($cur));
+    json_out(['ok' => true, 'allow' => claude_allowances()]);
+}
+
+fail('Unknown action; use create_invite, revoke_invite, set_admin, set_plan, set_free, set_free_all, set_claude_limit or set_allowances', 422);

@@ -1673,6 +1673,10 @@ body::before{background:
 .ai-reminder button{border:none;background:var(--surface-3);color:var(--text);border-radius:var(--pill);padding:6px 12px;font-weight:700;font-size:.74rem;cursor:pointer}
 .pool-spend{background:none;border:none;padding:0;cursor:pointer;border-radius:50%}
 .pool-spend:hover .mana-sym{outline:2px solid #fff}
+.plan-uses{display:grid;gap:6px;margin-top:10px}
+.plan-use{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:.8rem}
+.plan-use .plan-meter{grid-column:1 / -1;margin:0}
+.plan-fair{margin-top:4px}
 .pool-only .mana-sym{outline:2px dashed #f0c060;outline-offset:1px}
 .ai-mana-note{font-size:12px;opacity:.8;margin:-4px 0 8px;text-align:center}
 .tk-face{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;padding:4px;
@@ -5927,7 +5931,7 @@ async function identifyPhoto(file) {
     }
     renderSearchResults(found, status);
   } catch (e) {
-    results.innerHTML = `<div class="empty-state"><p>Photo lookup failed: ${escapeHtml(e.message)}</p></div>`;
+    results.innerHTML = e.status === 402 ? planNeededHtml('Photo lookup uses Claude, which is part of the Claude plan.') : `<div class="empty-state"><p>Photo lookup failed: ${escapeHtml(e.message)}</p></div>`;
   }
 }
 
@@ -5937,6 +5941,7 @@ function postPhoto(blob) {
   const headers = {};
   const key = localStorage.getItem('mtg_app_key');
   if (key) headers['X-App-Key'] = key;
+  if (auth && auth.token) headers['X-Auth-Token'] = auth.token;
   return fetch(`${API_BASE}/identify.php`, { method: 'POST', body: fd, headers });
 }
 
@@ -6781,22 +6786,29 @@ async function renderProfile() {
 let claudePlan = null;
 async function loadPlan() { const j = await apiCall('billing.php'); claudePlan = j.plan; return claudePlan; }
 function planDate(d) { try { return new Date(String(d).replace(' ', 'T') + 'Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch (e) { return d; } }
+const PLAN_FEATURES = [['smart', 'Smart games'], ['smart_plus', 'Smart+ games'], ['advice', 'Ask Claude questions'], ['compare', 'Deck comparisons'], ['explain', 'Rewind explanations'], ['photo', 'Card photo lookups']];
+// "60 Smart games, 40 Smart+ games, ..." from what the plan includes
+function planIncludesText(allow) { return PLAN_FEATURES.filter(([k]) => allow && allow[k]).map(([k, l]) => `${allow[k]} ${l.toLowerCase().replace('smart', 'Smart').replace('ask claude', 'Ask Claude').replace('rewind', 'Rewind')}`).join(', '); }
 function renderPlanBox() {
   const box = document.getElementById('planBox');
   const P = claudePlan;
   if (!box || !P) return;
-  const what = 'Ask Claude about your decks, Compare decks and the Smart opponent.';
+  const paused = P.app_paused ? '<div class="section-subtitle" style="margin:8px 0 0">Claude features are resting until the 1st. The classic AI plays meanwhile.</div>' : '';
   if (P.admin) { box.innerHTML = `<div class="plan-row"><span class="plan-pill on">Admin</span><span>Unlimited Claude. ${P.used} used this month.</span></div>`; return; }
-  if (P.free) { box.innerHTML = `<div class="plan-row"><span class="plan-pill on">Free</span><span>${P.free === 'gift' ? 'The owner of this app gave you the Claude plan for free.' : 'Claude features are free for everyone right now.'} No monthly limit. ${P.used} used this month.</span></div>`; return; }
+  if (P.free) { box.innerHTML = `<div class="plan-row"><span class="plan-pill on">Free</span><span>${P.free === 'gift' ? 'The owner of this app gave you the Claude plan for free.' : 'Claude features are free for everyone right now.'} No monthly limit. ${P.used} used this month.</span></div>${paused}`; return; }
   if (P.paid) {
-    const pct = P.cap ? Math.min(100, Math.round(P.used / P.cap * 100)) : 0;
+    const ub = P.used_by || {}, al = P.allow || {};
+    const rows = PLAN_FEATURES.filter(([k]) => al[k]).map(([k, l]) => { const u = ub[k] || 0, pct = Math.min(100, Math.round(u / al[k] * 100));
+      return `<div class="plan-use"><span>${l}</span><span>${u} of ${al[k]}</span><div class="plan-meter"><i style="width:${pct}%"></i></div></div>`; }).join('');
+    const fair = P.fair ? `<div class="plan-use plan-fair"><span>Fair use</span><span>${P.fair.pct}%</span><div class="plan-meter"><i style="width:${P.fair.pct}%"></i></div></div>
+      <div class="section-subtitle" style="margin:2px 0 0">What Claude costs for your account this month. At 100% the classic AI plays until the 1st, even if games are left.</div>` : '';
     box.innerHTML = `<div class="plan-row"><span class="plan-pill on">Active</span><span>Until ${escapeHtml(planDate(P.until))}${P.source === 'mercadopago' ? (P.mp_status === 'authorized' ? ', renews monthly' : P.mp_status === 'cancelled' ? ', cancelled (no more charges)' : '') : ''}</span></div>
-      <div class="plan-meter"><i style="width:${pct}%"></i></div>
-      <div class="section-subtitle" style="margin:4px 0 0">${P.used} of ${P.cap} Claude uses this month. A Smart+ game counts as ${P.smart_plus_weight}. Resets on the 1st.</div>
+      <div class="plan-uses">${rows}${fair}</div>
+      <div class="section-subtitle" style="margin:4px 0 0">This month's allowance. Resets on the 1st. When Smart+ games run out, games continue as Smart.</div>${paused}
       ${P.source === 'mercadopago' && P.mp_status === 'authorized' ? '<button class="btn-sm" style="margin-top:10px" onclick="planCancel()">Cancel subscription</button>' : ''}`;
     return;
   }
-  let h = `<div class="plan-row"><span class="plan-pill">Free</span><span><strong>MX$${P.price_mxn}/month</strong> for ${P.cap} Claude uses a month: ${what}</span></div>`;
+  let h = `<div class="plan-row"><span class="plan-pill">Free</span><span>The rules engine and the classic opponent are free. <strong>MX$${P.price_mxn}/month</strong> adds Claude: ${escapeHtml(planIncludesText(P.allow))} a month.</span></div>`;
   if (P.mp_status === 'pending') h += `<div class="section-subtitle" style="margin:8px 0 0">Waiting for your Mercado Pago payment. <a href="#" onclick="event.preventDefault();planRefresh()">Check again</a></div>`;
   if (P.mp_enabled) h += `<form class="plan-form" onsubmit="event.preventDefault();planSubscribe()">
       <input id="planEmail" type="email" required placeholder="Your Mercado Pago email" autocomplete="email">
@@ -14356,7 +14368,7 @@ function aiPickOpponentDeck() {
       </div>
       <div class="ai-friend ai-level">
         <label>Opponent strength</label>
-        <div class="ai-level-row">${[['classic', 'Classic', 'Rules of thumb, free, instant'], ['smart', 'Smart', 'Claude Haiku, about 3¢ a game'], ['smart_plus', 'Smart+', 'Claude Sonnet, about 65¢ a game']].map(([v, l, d]) =>
+        <div class="ai-level-row">${[['classic', 'Classic', 'Rules of thumb, free, instant'], ['smart', 'Smart', 'Claude Haiku, in the Claude plan'], ['smart_plus', 'Smart+', 'Claude Sonnet for key moves, in the Claude plan']].map(([v, l, d]) =>
           `<button class="${aiOppLevel() === v ? 'on' : ''}" onclick="aiSetOppLevel('${v}')"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
         <div class="ai-friend-info ai-rec" id="aiRecStats"></div>
         <div class="ai-friend-info">${aiOppLevel() === 'classic' ? 'The classic AI follows fixed rules of thumb.' : (auth && auth.token ? "Claude chooses the AI's spells, attacks and blocks from the legal moves the game allows, and tells you why. Uses the site's Anthropic credits; if it's unavailable the classic AI takes over." : 'Sign in to use the Smart opponent; until then the classic AI plays.')}</div>
@@ -17520,13 +17532,13 @@ function aiUnstick(how) {
 function aiOppLevel() { try { return localStorage.getItem('mtg_ai_level') || 'classic'; } catch (e) { return 'classic'; } }
 function aiSetOppLevel(v) { try { localStorage.setItem('mtg_ai_level', v); } catch (e) {} if (aiGame) { aiGame.smartFails = 0; aiGame.smartOff = false; aiRender(); showToast(`Opponent: ${{ classic: 'Classic', smart: 'Smart (Claude Haiku)', smart_plus: 'Smart+ (Claude Sonnet)' }[v]}`); } else aiPickOpponentDeck(); }
 function aiSmartOn() { return aiOppLevel() !== 'classic' && !!(auth && auth.token) && aiGame && !aiGame.smartOff && !aiGame.over; }
-function aiCardBrief(c) {
+function aiCardBrief(c, maxText) {
   const d = aiData(c) || {};
   const o = { name: c.tokenData ? `${c.name} token` : c.name };
   if (d.mana_cost) o.cost = d.mana_cost;
   o.type = c.tokenData ? (c.tokenData.type || 'Token') : (d.type_line || '');
   const txt = (aiOracle(c) || '').replace(/\s+/g, ' ').trim();
-  if (txt) o.text = txt.slice(0, 320);
+  if (txt) o.text = txt.slice(0, maxText || 320);
   if (aiIsCreature(c)) { const pt = aiPT(c); o.pt = `${pt.power}/${pt.toughness}`; }
   if (c.tapped) o.tapped = true;
   if (c.summonSick && aiIsCreature(c) && !aiHasKw(c, 'haste')) o.summoningSick = true;
@@ -17536,26 +17548,28 @@ function aiCardBrief(c) {
 }
 function aiSmartState() {
   const A = aiGame.ai, P = aiGame.player;
-  const tail = arr => arr.slice(-8).map(c => c.name);
+  const tail = arr => arr.slice(-5).map(c => c.name);
+  const brief = c => aiCardBrief(c, 160);   // permanents: shorter text keeps each decision small (the AI's hand stays in full)
   return {
     turn: aiGame.turn, step: aiGame.step, activePlayer: aiGame.activePlayer === 'ai' ? 'you' : 'opponent',
-    you: { life: A.life, manaAvailable: aiAvailableMana('ai'), landPlayedThisTurn: !!A.landPlayed, hand: A.hand.map(aiCardBrief),
-      battlefield: A.battlefield.map(aiCardBrief), commandZone: A.commandZone.map(aiCardBrief), graveyardCount: A.graveyard.length, graveyardRecent: tail(A.graveyard),
+    you: { life: A.life, manaAvailable: aiAvailableMana('ai'), landPlayedThisTurn: !!A.landPlayed, hand: A.hand.map(c => aiCardBrief(c)),
+      battlefield: A.battlefield.map(brief), commandZone: A.commandZone.map(brief), graveyardCount: A.graveyard.length, graveyardRecent: tail(A.graveyard),
       libraryCount: A.library.length, commanderDamageTaken: A.cmdDamage || {} },
-    opponent: { life: P.life, handCount: P.hand.length, battlefield: P.battlefield.map(aiCardBrief), commandZone: P.commandZone.map(aiCardBrief),
+    opponent: { life: P.life, handCount: P.hand.length, battlefield: P.battlefield.map(brief), commandZone: P.commandZone.map(brief),
       graveyardCount: P.graveyard.length, graveyardRecent: tail(P.graveyard), libraryCount: P.library.length, commanderDamageTaken: P.cmdDamage || {} }
   };
 }
-async function aiSmartAsk(kind, options) {
+async function aiSmartAsk(kind, options, extra) {
   if (!aiSmartOn()) return null;
   const g = aiGame;
   g.thinking = true; aiRender();
   try {
     const r = await Promise.race([
-      apiCall('ai_opponent.php', { json: { level: aiOppLevel(), kind, game: String(g.gid || ''), state: aiSmartState(), options }, headers: appKeyHeaders() }),
+      apiCall('ai_opponent.php', { json: { level: aiOppLevel(), kind, game: String(g.gid || ''), state: aiSmartState(), options, ...(extra || {}) }, headers: appKeyHeaders() }),
       new Promise((_, no) => setTimeout(() => no(new Error('took too long')), 20000))
     ]);
     g.smartFails = 0;
+    if (r && r.downgraded && !g.downgradeNoted) { g.downgradeNoted = true; showToast("This month's Smart+ games are used up, so the AI plays this game as Smart."); }
     return r;
   } catch (e) {
     g.smartFails = (g.smartFails || 0) + 1;
@@ -17573,7 +17587,10 @@ function aiSmartSay(why) {
 function aiSmartMain(options, then) {
   const opts = options.map((o, i) => ({ id: 'o' + i, action: o.from === 'commandZone' ? 'cast your commander' : o.from === 'graveyard' ? 'cast from your graveyard' : o.from === 'prepared' ? 'cast a copy of a prepared creature\'s spell' : 'cast', card: aiCardBrief(o.c) }));
   opts.push({ id: 'pass', action: 'stop casting for this phase (keep mana and cards)' });
-  aiSmartAsk('main', opts).then(r => {
+  // Smart+ asks the stronger model for the first choice of each main phase (the plan), the faster one for the rest
+  const phase = `${aiGame.turn}:${aiGame.step}`, first = aiGame.smartMainPhase !== phase;
+  aiGame.smartMainPhase = phase;
+  aiSmartAsk('main', opts, { first }).then(r => {
     if (!aiGame || aiGame.over) return;
     let pick = options[0];
     if (r && r.choice === 'pass') { aiSmartSay(r.why); aiRender(); then(); return; }

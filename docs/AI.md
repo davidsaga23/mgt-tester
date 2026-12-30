@@ -5,7 +5,7 @@ This file documents the AI match opponent in plain language. The rules themselve
 the AI decides, update this file in the same commit.**
 
 There are three opponent strengths, chosen in the AI deck picker under *Opponent strength* (saved in the browser as
-`mtg_ai_level`): **Classic**, **Smart** (Claude Haiku) and **Smart+** (Claude Sonnet).
+`mtg_ai_level`): **Classic**, **Smart** (Claude Haiku) and **Smart+** (Claude Sonnet for key moves, Haiku for the rest).
 
 The game engine is always the referee. Neither AI can make an illegal move: the engine lists what is legal, applies
 costs, targets and timing, and resolves everything.
@@ -109,8 +109,9 @@ For each attacker, strongest first:
 
 ## 2. Smart opponent
 
-Needs the paid Claude plan (or the shared passcode). A game counts as one monthly use (Smart+ counts more,
-`claude_plan.smart_plus_weight`); without the plan the classic AI plays the game.
+Needs the paid Claude plan (or the shared passcode). A game counts once against its own monthly allowance (60 Smart and
+40 Smart+ games by default, changed on the admin page). When the Smart+ games run out, the game plays as Smart; when
+both run out, or the player's monthly fair-use ceiling is reached, the classic AI plays the game.
  (Claude picks among legal moves)
 
 Front end: `aiSmartMain`, `aiSmartAttackers`, `aiSmartBlocks`, `aiSmartAsk`, `aiSmartState`. Server: `api/ai_opponent.php`.
@@ -118,15 +119,18 @@ Front end: `aiSmartMain`, `aiSmartAttackers`, `aiSmartBlocks`, `aiSmartAsk`, `ai
 - **Decision points:** what to cast next in the main phase (or stop), which creatures attack, how to block.
   Everything else (mulligans, lands, abilities, targets, responses) still uses the classic rules above.
 - **What Claude sees** (`aiSmartState`): turn and step, both life totals, commander damage, the AI's hand,
-  both battlefields with card texts, power and toughness, and tapped state, graveyard counts plus recent cards, and
-  library sizes. **Your hand is never sent, only how many cards you hold.**
+  both battlefields with card texts (up to 160 characters for permanents, 320 for the AI's hand and its choices),
+  power and toughness, and tapped state, graveyard counts plus the 5 most recent cards, and library sizes. **Your hand is never sent, only how many cards you hold.**
 - **What it returns:** an option id from the list, attacker ids, or blocker and attacker pairs, plus a one-sentence
   reason that appears on the board and in the log ("AI's thinking: …").
 - **Validation:** anything not in the legal list is ignored (unknown ids, illegal blocks, menace with one blocker).
 - **Fallback:** a slow (over 20 s) or failed answer falls back to the classic decision. After two failures in a game,
   or on a limit or no-key error, Smart pauses for that game.
-- **Models:** Smart uses `claude-haiku-5-5`, Smart+ uses `claude-sonnet-5-6`. The instructions part of the prompt is
-  cached to lower cost.
+- **Models:** Smart uses `claude-haiku-5-5` for every decision. Smart+ uses `claude-sonnet-5-6` for the moves that
+  shape the game: every block, attacks with two or more possible attackers, and the first choice of each main phase
+  when there are two or more spells to choose from (the front end sends `first: true` for it). The rest of the phase
+  and one-creature attacks use Haiku. This keeps about 65% of Smart+ decisions on Sonnet and costs about 40% less.
+  The instructions part of the prompt is marked for caching. Every call's real tokens and cost are logged (`claude_calls`).
 - **Limits:** signed-in users only; 600 decisions per user per day (3,000 for admins). Uses the server's Anthropic key
   (`config['anthropic']['api_key']`, the same one the deck comparison uses).
 

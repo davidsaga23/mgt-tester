@@ -28,7 +28,7 @@ if (!rate_limit_allow('explain:' . $user['id'], EXPLAIN_DAILY, 86400)) {
 }
 $in = read_json_body();
 $gameKey = preg_replace('/[^A-Za-z0-9_.:-]/', '', (string) ($in['game'] ?? ''));
-claude_gate(1, 'explain:' . ($gameKey !== '' ? $gameKey : gmdate('Y-m-d-H')));
+claude_gate('explain', 'explain:' . ($gameKey !== '' ? $gameKey : gmdate('Y-m-d-H')));
 
 $clean = function ($v, int $max): string {
     return mb_substr(trim(preg_replace('/<[^>]+>/', '', (string) $v)), 0, $max);
@@ -76,6 +76,9 @@ $body = [
 ];
 $base = rtrim((string) ($cfg['anthropic']['api_base'] ?? 'https://api.anthropic.com'), '/');
 [$status, $resp, $err] = http_json($base . '/v1/messages', $body, ['x-api-key: ' . $apiKey, 'anthropic-version: 2023-06-01'], 30);
+if ($err === null && $status === 200 && is_array($resp)) {
+    claude_record('explain', (string) ($resp['model'] ?? EXPLAIN_MODEL), $resp['usage'] ?? null);
+}
 if ($err !== null) {
     fail('Could not reach the Anthropic API: ' . $err, 502);
 }

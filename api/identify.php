@@ -6,7 +6,7 @@
  * structured JSON output), then resolves each guessed name against Scryfall through
  * the cache. Response: { ok, candidates: [{name, confidence, set_hint, resolved}], cards: [...] }
  *
- * Protected by an optional passcode (config app_passcode -> X-App-Key header) and a
+ * Part of the Claude plan (claude_gate('photo'): counted per lookup, or the shared passcode), plus a
  * per-IP hourly rate limit, because every call costs API credit.
  */
 require __DIR__ . '/bootstrap.php';
@@ -24,14 +24,8 @@ if (!function_exists('curl_init')) {
     fail('PHP curl extension is missing on this server.', 503);
 }
 
-// ---- passcode
-$passcode = (string) ($cfg['app_passcode'] ?? '');
-if ($passcode !== '') {
-    $given = (string) ($_SERVER['HTTP_X_APP_KEY'] ?? '');
-    if ($given === '' || !hash_equals($passcode, $given)) {
-        fail('Passcode required', 401);
-    }
-}
+// ---- who may use it: the Claude plan (or the shared passcode); the free plan has no Claude features
+// (checked and counted just before calling Claude, so a bad upload doesn't use up a lookup)
 
 // ---- rate limit
 $limit = (int) ($cfg['identify_limit_per_hour'] ?? 60);
@@ -141,7 +135,12 @@ if (preg_match('/^claude-(opus-5|fable|mythos)/', $model)) {
     $headers[] = 'anthropic-beta: server-side-fallback-2026-07-01';
 }
 
-[$status, $resp, $err] = http_json('https://api.anthropic.com/v1/messages', $body, $headers, 60);
+claude_gate('photo');
+$apiUrl = rtrim((string) ($cfg['anthropic']['api_base'] ?? 'https://api.anthropic.com'), '/') . '/v1/messages';   // api_base: tests only
+[$status, $resp, $err] = http_json($apiUrl, $body, $headers, 60);
+if ($err === null && $status === 200 && is_array($resp)) {
+    claude_record('photo', (string) ($resp['model'] ?? $model), $resp['usage'] ?? null);
+}
 
 if ($err !== null) {
     fail('Could not reach the Anthropic API: ' . $err, 502);

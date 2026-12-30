@@ -33,7 +33,7 @@ if (!function_exists('curl_init')) {
 }
 
 // ---- paid plan (or the shared passcode as a backup); one use per request
-$access = claude_gate(1);
+$access = claude_gate('compare');
 
 // ---- rate limit
 $limit = (int) ($cfg['compare_limit_per_hour'] ?? 10);
@@ -295,6 +295,9 @@ if (preg_match('/^claude-(opus-5|fable|mythos)/', $model)) {
 }
 
 [$status, $resp, $err] = http_json('https://api.anthropic.com/v1/messages', $body, $headers, 150);
+if ($err === null && $status === 200 && is_array($resp)) {
+    claude_record('compare', (string) ($resp['model'] ?? $model), $resp['usage'] ?? null);
+}
 
 if ($err !== null) {
     fail('Could not reach the Anthropic API: ' . $err, 502);

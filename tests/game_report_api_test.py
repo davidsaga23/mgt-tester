@@ -29,6 +29,9 @@ class GHHandler(http.server.BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         GH["issues"].append((self.path, body, self.headers.get("Authorization")))
         n = len(GH["issues"])
+        if body.get("title") == "Game review: refused":   # GitHub saying no (a missing label, an expired token...)
+            b = json.dumps({"message": "Validation Failed"}).encode()
+            self.send_response(422); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b); return
         b = json.dumps({"number": 100 + n, "html_url": f"https://github.example/issues/{100 + n}"}).encode()
         self.send_response(201); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
 gh_port = free_port()
@@ -73,8 +76,10 @@ try:
     ok("AI's Doom Blade destroys your Lathliss" in text and "earlier lines left out" in text and len(text) < 65000, f"the newest log lines are kept within GitHub's size limit ({len(text)} characters)")
     cur.execute("SELECT COUNT(*) FROM engine_reports WHERE user_id=%s AND context='game review'", (uid,))
     ok(cur.fetchone()[0] == 1, "the report is also stored in the database")
-    codes = [call("engine_reports.php", {"game": {"title": "t", "log": ["a"]}}, token=tok)[0] for _ in range(6)]
-    ok(codes[:5] == [200] * 5 and codes[5] == 429, f"6 games a day per player: {codes}")
+    st, j = call("engine_reports.php", {"game": {"title": "refused", "log": ["a"]}}, token=tok)
+    ok(st == 502 and "try again" in j.get("error", ""), f"when GitHub refuses the game, the player is told to try again, not that it was sent ({st} {j.get('error')})")
+    codes = [call("engine_reports.php", {"game": {"title": "t", "log": ["a"]}}, token=tok)[0] for _ in range(5)]
+    ok(codes[:4] == [200] * 4 and codes[4] == 429, f"6 games a day per player: {codes}")
 finally:
     php.terminate()
 print(f"{len(bad)} failed")
